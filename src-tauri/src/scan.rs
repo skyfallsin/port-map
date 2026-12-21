@@ -659,8 +659,9 @@ pub fn trend_ma(first_uah: i64, last_uah: i64, secs: u64) -> Option<f64> {
     Some((last_uah - first_uah) as f64 / 1000.0 / (secs as f64 / 3600.0))
 }
 
-pub fn battery_state(status: i64, net_ma: Option<f64>) -> &'static str {
-    if status == 5 {
+pub fn battery_state(status: i64, level: i64, net_ma: Option<f64>) -> &'static str {
+    // Some devices keep reporting "charging" at 100%.
+    if status == 5 || (level >= 100 && net_ma.map_or(true, |ma| ma > -75.0)) {
         return "full";
     }
     match net_ma {
@@ -747,7 +748,7 @@ fn attach_adb(ports: &mut [Port], unplaced: &mut [Device]) {
             dev.name = m;
             dev.name_rank = 2;
         }
-        dev.state = battery_state(bat.status, net).into();
+        dev.state = battery_state(bat.status, bat.level, net).into();
         let watts = (bat.max_current_ua as f64 / 1e6) * (bat.max_voltage_uv as f64 / 1e6);
         dev.battery = Some(DeviceBattery {
             percent: bat.level,

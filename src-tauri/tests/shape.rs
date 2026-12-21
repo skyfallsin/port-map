@@ -215,14 +215,17 @@ fn trend_matches_the_rates_measured_by_hand() {
 
 #[test]
 fn battery_state_follows_the_trend_when_there_is_one() {
-    assert_eq!(battery_state(2, Some(950.0)), "charging");
-    assert_eq!(battery_state(2, Some(10.0)), "holding");
+    assert_eq!(battery_state(2, 50, Some(950.0)), "charging");
+    assert_eq!(battery_state(2, 50, Some(10.0)), "holding");
     // Plugged in and reporting "charging", but losing ground.
-    assert_eq!(battery_state(2, Some(-400.0)), "draining");
-    assert_eq!(battery_state(5, Some(0.0)), "full");
+    assert_eq!(battery_state(2, 50, Some(-400.0)), "draining");
+    assert_eq!(battery_state(5, 50, Some(0.0)), "full");
     // No trend yet: fall back to what the device reports.
-    assert_eq!(battery_state(2, None), "charging");
-    assert_eq!(battery_state(3, None), "draining");
+    assert_eq!(battery_state(2, 50, None), "charging");
+    assert_eq!(battery_state(3, 50, None), "draining");
+    // Recorded 2026-12-21: the Quest at 100% still reports "charging".
+    assert_eq!(battery_state(2, 100, None), "full");
+    assert_eq!(battery_state(2, 100, Some(-300.0)), "draining");
 }
 
 #[test]
