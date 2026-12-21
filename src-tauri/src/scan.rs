@@ -46,6 +46,12 @@ pub struct MacBattery {
     pub net_w: f64,
     pub external: bool,
     pub minutes_remaining: Option<i64>,
+    #[serde(skip)]
+    pub ma: i64,
+    #[serde(skip)]
+    pub mv: i64,
+    #[serde(skip)]
+    pub full_flag: bool,
 }
 
 #[derive(Serialize, Clone, Default, Debug)]
@@ -594,7 +600,53 @@ pub fn parse_mac_battery(root: &Value) -> Option<MacBattery> {
         net_w: (ma as f64 / 1000.0) * (mv as f64 / 1000.0),
         external,
         minutes_remaining: minutes,
+        ma,
+        mv,
+        full_flag: full,
     })
+}
+
+/// The Mac's battery state while plugged in, judged on the average current over the last
+/// minute. One reading is not enough: a full battery covers short bursts of load and then
+/// tops itself back up, so single readings swing between large negative and positive values.
+pub fn settle_mac_battery(b: &mut MacBattery, avg_ma: Option<f64>) {
+    if !b.external {
+        return;
+    }
+    let full = b.full_flag || b.percent >= 100;
+    b.state = match avg_ma {
+        Some(ma) if ma > 50.0 => "charging",
+        Some(ma) if ma < -50.0 => "draining",
+        Some(_) if full => "full",
+        Some(_) => "holding",
+        // Not enough readings yet: say only what one reading can support.
+        None if full => "full",
+        None if b.ma > 50 => "charging",
+        None => "holding",
+    }
+    .into();
+    b.net_w = match avg_ma {
+        Some(ma) => (ma / 1000.0) * (b.mv as f64 / 1000.0),
+        None if b.ma > 0 => b.net_w,
+        None => 0.0,
+    };
+}
+
+fn mac_average_ma(b: &MacBattery) -> Option<f64> {
+    static H: OnceLock<Mutex<(bool, VecDeque<(Instant, i64)>)>> = OnceLock::new();
+    let mut h = H.get_or_init(|| Mutex::new((false, VecDeque::new()))).lock().unwrap();
+    // Plugging in or unplugging starts a fresh window.
+    if h.0 != b.external {
+        h.0 = b.external;
+        h.1.clear();
+    }
+    let now = Instant::now();
+    h.1.push_back((now, b.ma));
+    while h.1.front().is_some_and(|(t, _)| now.duration_since(*t) > Duration::from_secs(90)) {
+        h.1.pop_front();
+    }
+    let span = now.duration_since(h.1.front()?.0).as_secs();
+    (span >= 40).then(|| h.1.iter().map(|(_, ma)| *ma as f64).sum::<f64>() / h.1.len() as f64)
 }
 
 /// Watts the Mac measures going out of each USB-C port, keyed by port number.
@@ -887,7 +939,11 @@ pub fn snapshot(demo: bool) -> Snapshot {
     let machine = Machine {
         name: run_text("scutil", &["--get", "ComputerName"], short).unwrap_or_else(|| "This Mac".into()),
         model: run_text("sysctl", &["-n", "hw.model"], short).unwrap_or_default(),
-        battery: battery_plist.as_ref().and_then(parse_mac_battery),
+        battery: battery_plist.as_ref().and_then(parse_mac_battery).map(|mut b| {
+            let avg = mac_average_ma(&b);
+            settle_mac_battery(&mut b, avg);
+            b
+        }),
     };
 
     let mut ports = run_plist("ioreg", &["-a", "-r", "-c", "IOPort", "-l"])
@@ -992,6 +1048,7 @@ pub fn demo_snapshot() -> Snapshot {
                 net_w: 41.0,
                 external: true,
                 minutes_remaining: Some(61),
+                ..Default::default()
             }),
         },
         ports: vec![

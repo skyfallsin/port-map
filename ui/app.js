@@ -11,15 +11,11 @@ const ICONS = {
   audio: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
   network: '<rect x="4" y="5" width="16" height="12" rx="2"/><path d="M8 17v2h8v-2M8 9v3M12 9v3M16 9v3"/>',
   charger: '<path d="M13 2 5 13h6l-1 9 8-11h-6z"/>',
+  laptop: '<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 18.5h19"/>',
+  wall: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9.5 9.5v3M14.5 9.5v3M12 15.5v1"/>',
+  socket: '<rect x="3" y="8.5" width="18" height="7" rx="3.5"/><path d="M8 12h8"/>',
   device: '<rect x="8" y="3" width="8" height="12" rx="1.5"/><path d="M10.5 7h.01M13.5 7h.01M12 15v6"/>',
 };
-const SOCKETS = {
-  'USB-C': '<svg class="socket" width="20" height="10" viewBox="0 0 20 10" aria-hidden="true"><rect width="20" height="10" rx="5" fill="currentColor"/></svg>',
-  'MagSafe 3': '<svg class="socket" width="20" height="10" viewBox="0 0 20 10" aria-hidden="true"><rect width="20" height="10" rx="3" fill="currentColor"/><path d="M4 5h12" stroke="#c9a24a" stroke-width="1.6" stroke-dasharray="1.6 1.8"/></svg>',
-  'HDMI': '<svg class="socket" width="20" height="10" viewBox="0 0 20 10" aria-hidden="true"><path d="M0 0h20v6l-3 4H3L0 6z" fill="currentColor"/></svg>',
-  'SD Card': '<svg class="socket" width="20" height="10" viewBox="0 0 20 10" aria-hidden="true"><rect y="3" width="20" height="4" rx="1" fill="currentColor"/></svg>',
-};
-
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -79,105 +75,142 @@ function detailText(d) {
   return text ? text[0].toUpperCase() + text.slice(1) : '';
 }
 
-function deviceNode(d, mac, port) {
-  const state = d.state === 'supplying' ? supplierState(mac) : d.state;
-  const li = el('li', `device ${state}`);
+const svg = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 
+// One row of the tree. `flow` is 'down' (power moving away from the wall), or absent.
+function row({ icon, state, title, status, detail, battery, flow, quiet, children }) {
+  const li = el('li', `node ${state || 'none'}${quiet ? ' quiet' : ''}`);
   const wire = el('div', 'wire');
-  const live = d.state === 'supplying' || (d.battery && d.state !== 'full');
-  if (live) wire.classList.add('flow');
-  if (d.state === 'supplying') wire.classList.add('inward');
+  if (flow) wire.classList.add('flow');
   li.append(wire);
-
   const badge = el('div', 'badge');
-  badge.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[d.kind] || ICONS.device}</svg>`;
+  badge.innerHTML = svg(ICONS[icon] || ICONS.device);
   li.append(badge);
 
   const info = el('div', 'info');
-  info.append(el('p', 'name', (d.guessed ? 'Probably ' : '') + (d.name || 'Unnamed device')));
-  const status = el('p', 'status');
-  if (d.battery) {
-    const meter = el('span', 'meter');
-    meter.setAttribute('role', 'img');
-    meter.setAttribute('aria-label', `Battery ${d.battery.percent} percent`);
-    const fill = el('span');
-    fill.style.width = `${Math.max(3, Math.min(100, d.battery.percent))}%`;
-    meter.append(fill);
-    status.append(meter, document.createTextNode(`${d.battery.percent}%. `));
-  }
-  status.append(document.createTextNode(statusText(d, port)));
-  info.append(status);
-  const detail = detailText(d);
+  info.append(el('p', 'name', title));
   if (detail) info.append(el('p', 'detail', detail));
   li.append(info);
 
-  if (d.children && d.children.length) {
+  const read = el('div', 'reading');
+  if (status) read.append(el('p', 'status', status));
+  if (battery != null) {
+    const meter = el('div', 'meter');
+    meter.setAttribute('role', 'img');
+    meter.setAttribute('aria-label', `Battery ${battery} percent`);
+    const fill = el('span');
+    fill.style.width = `${Math.max(2, Math.min(100, battery))}%`;
+    meter.append(fill);
+    read.append(meter);
+  }
+  li.append(read);
+
+  if (children && children.length) {
     const ul = el('ul', 'children');
-    d.children.forEach((c) => ul.append(deviceNode(c, mac)));
+    ul.append(...children);
     li.append(ul);
   }
   return li;
 }
 
-function portNode(p, mac, sameKindCount) {
-  const li = el('li', 'port');
-  const label = el('div', 'port-label');
-  label.append(el('p', 'name', sameKindCount > 1 ? `${p.kind} ${p.number}` : p.kind));
-  const sub = p.power_in
-    ? `Taking ${watts(p.power_in.watts)}`
-    : p.draw_w != null && p.offers_w != null ? `Giving ${watts(p.draw_w)} of ${watts(p.offers_w)}`
-    : p.draw_w != null ? `Giving ${watts(p.draw_w)}`
-    : p.offers_w != null ? `Gives up to ${watts(p.offers_w)}` : '';
-  if (sub) label.append(el('p', 'sub', sub));
-  label.insertAdjacentHTML('beforeend', SOCKETS[p.kind] || SOCKETS['USB-C']);
-  li.append(label);
-
-  const body = el('div', 'port-body');
-  if (p.devices.length) {
-    const ul = el('ul', 'tree');
-    p.devices.forEach((d) => ul.append(deviceNode(d, mac, p)));
-    body.append(ul);
-  } else {
-    body.append(el('p', 'port-empty', 'Nothing plugged in'));
-  }
-  li.append(body);
-  return li;
+function deviceRow(d, mac, port) {
+  return row({
+    icon: d.kind,
+    state: d.state,
+    title: (d.guessed ? 'Probably ' : '') + (d.name || 'Unnamed device'),
+    status: (d.battery ? `${d.battery.percent}%  ` : '') + statusText(d, port),
+    detail: detailText(d),
+    battery: d.battery ? d.battery.percent : null,
+    flow: !!d.battery && d.state !== 'full',
+    children: (d.children || []).map((c) => deviceRow(c, mac, null)),
+  });
 }
 
-function renderMac(machine) {
-  document.getElementById('machine-name').textContent = machine.name || 'This Mac';
-  document.getElementById('machine-model').textContent = machine.model || '';
-  const box = document.getElementById('mac-battery');
-  const b = machine.battery;
-  box.hidden = !b;
-  if (!b) return;
-  box.className = `mac-battery ${b.state}`;
-  document.getElementById('mac-fill').style.width = `${Math.max(4, b.percent)}%`;
+function portRow(p, mac, label) {
+  if (!p.devices.length) {
+    return row({
+      icon: 'socket',
+      quiet: true,
+      title: label,
+      status: p.offers_w != null ? `Empty, gives up to ${watts(p.offers_w)}` : 'Empty',
+    });
+  }
+  const giving = p.draw_w != null && p.offers_w != null ? `Giving ${watts(p.draw_w)} of ${watts(p.offers_w)}`
+    : p.draw_w != null ? `Giving ${watts(p.draw_w)}`
+    : p.offers_w != null ? `Gives up to ${watts(p.offers_w)}` : '';
+  return row({
+    icon: 'socket',
+    state: 'powered',
+    title: label,
+    status: giving,
+    children: p.devices.map((d) => deviceRow(d, mac, p)),
+  });
+}
+
+function macStatus(b) {
+  if (!b) return '';
   const w = watts(Math.abs(b.net_w));
-  const line = {
-    charging: `${b.percent}%, charging at ${w}`,
-    full: `${b.percent}%, full`,
-    holding: `${b.percent}%, holding level`,
-    draining: `${b.percent}%, losing ${w} while plugged in`,
-    on_battery: `${b.percent}%, on battery, using ${w}`,
-  }[b.state];
-  document.getElementById('mac-battery-line').textContent = line;
   const left = b.minutes_remaining;
-  document.getElementById('mac-battery-sub').textContent = !left
-    ? ''
-    : b.state === 'charging' ? `About ${duration(left)} until full` : b.external ? '' : `About ${duration(left)} left`;
+  return {
+    charging: `Charging at ${w}` + (left ? `, about ${duration(left)} until full` : ''),
+    full: 'Full',
+    holding: 'Holding level',
+    draining: `Losing ${w} while plugged in`,
+    on_battery: `On battery, using ${w}` + (left ? `, about ${duration(left)} left` : ''),
+  }[b.state];
+}
+
+// The tree starts at the wall and follows the power: wall, whatever feeds the Mac,
+// the Mac, then everything the Mac feeds.
+function buildTree(snap) {
+  const mac = snap.machine.battery;
+  const counts = {};
+  snap.ports.forEach((p) => (counts[p.kind] = (counts[p.kind] || 0) + 1));
+  const label = (p) => (counts[p.kind] > 1 ? `${p.kind} ${p.number}` : p.kind);
+
+  const feed = snap.ports.find((p) => p.power_in && p.devices.length);
+  const macRow = (via) => row({
+    icon: 'laptop',
+    state: mac ? mac.state : 'powered',
+    title: snap.machine.name || 'This Mac',
+    status: (mac ? `${mac.percent}%  ` : '') + macStatus(mac),
+    detail: via ? `Plugged in at ${label(via)}, taking ${watts(via.power_in.watts)}` : '',
+    battery: mac ? mac.percent : null,
+    flow: !!via,
+    children: snap.ports.filter((p) => p !== via).map((p) => portRow(p, mac, label(p))),
+  });
+
+  if (!feed) return [macRow(null)];
+
+  const source = feed.devices[0];
+  const sourceRow = row({
+    icon: source.kind,
+    state: supplierState(mac),
+    title: source.name,
+    status: `Sending ${watts(feed.power_in.watts)} to this Mac`,
+    detail: source.link === 'Thunderbolt' ? 'Thunderbolt link' : '',
+    flow: true,
+    children: [
+      macRow(feed),
+      ...(source.children || []).map((c) => deviceRow(c, mac, null)),
+      ...feed.devices.slice(1).map((d) => deviceRow(d, mac, null)),
+    ],
+  });
+  return [row({
+    icon: 'wall',
+    state: 'powered',
+    title: 'Wall outlet',
+    detail: 'Assumed. This Mac cannot see power cords, only that power is arriving.',
+    children: [sourceRow],
+  })];
 }
 
 function render(snap) {
-  renderMac(snap.machine);
   document.getElementById('sample-note').hidden = !snap.demo;
-  const counts = {};
-  snap.ports.forEach((p) => (counts[p.kind] = (counts[p.kind] || 0) + 1));
-  const list = document.getElementById('ports');
-  list.replaceChildren(...snap.ports.map((p) => portNode(p, snap.machine.battery, counts[p.kind])));
+  document.getElementById('ports').replaceChildren(...buildTree(snap));
   const section = document.getElementById('unplaced-section');
   section.hidden = !snap.unplaced.length;
-  document.getElementById('unplaced').replaceChildren(...snap.unplaced.map((d) => deviceNode(d, snap.machine.battery)));
+  document.getElementById('unplaced').replaceChildren(...snap.unplaced.map((d) => deviceRow(d, snap.machine.battery, null)));
 }
 
 async function read() {

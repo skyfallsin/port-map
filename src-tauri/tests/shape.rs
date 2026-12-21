@@ -351,3 +351,50 @@ fn measured_power_out_lands_on_the_port_that_is_giving_it() {
     let p3 = ports.iter().find(|p| p.kind == "USB-C" && p.number == 3).unwrap();
     assert_eq!(p3.draw_w, None);
 }
+
+#[test]
+fn one_odd_reading_does_not_turn_a_full_plugged_in_mac_red() {
+    // Recorded 2026-12-21: at 100% on the display's 94 W, one reading showed about 44 W
+    // leaving the battery; readings before and after were zero.
+    let reading = |ma: i64, pct: i64, full: bool| {
+        parse_mac_battery(&plist(&format!(
+            "<array><dict><key>CurrentCapacity</key><integer>{pct}</integer>\
+             <key>Amperage</key><integer>{ma}</integer><key>Voltage</key><integer>12600</integer>\
+             <key>ExternalConnected</key><true/><key>FullyCharged</key><{}/></dict></array>",
+            if full { "true" } else { "false" }
+        )))
+        .unwrap()
+    };
+
+    // No minute of readings yet: never "draining" from a single sample.
+    let mut spike = reading(-3500, 100, true);
+    settle_mac_battery(&mut spike, None);
+    assert_eq!((spike.state.as_str(), spike.net_w), ("full", 0.0));
+    let mut low = reading(-3500, 60, false);
+    settle_mac_battery(&mut low, None);
+    assert_eq!(low.state, "holding");
+
+    // A spike inside a quiet minute averages out.
+    let mut spike = reading(-3500, 100, true);
+    settle_mac_battery(&mut spike, Some(-30.0));
+    assert_eq!(spike.state, "full");
+
+    // A minute of real loss while plugged in is still reported.
+    let mut losing = reading(-1200, 97, false);
+    settle_mac_battery(&mut losing, Some(-1100.0));
+    assert_eq!(losing.state, "draining");
+    assert!((losing.net_w + 13.86).abs() < 0.01);
+
+    let mut gaining = reading(10, 80, false);
+    settle_mac_battery(&mut gaining, Some(2400.0));
+    assert_eq!(gaining.state, "charging");
+
+    // Unplugged: left alone.
+    let mut unplugged = parse_mac_battery(&plist(
+        "<array><dict><key>CurrentCapacity</key><integer>70</integer><key>Amperage</key><integer>-1600</integer>\
+         <key>Voltage</key><integer>12000</integer><key>ExternalConnected</key><false/></dict></array>",
+    ))
+    .unwrap();
+    settle_mac_battery(&mut unplugged, Some(-1600.0));
+    assert_eq!(unplugged.state, "on_battery");
+}
