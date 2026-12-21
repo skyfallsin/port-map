@@ -253,3 +253,17 @@ fn link_labels_and_icons() {
     assert_eq!(guess_kind("Magic Keyboard", "Apple", false), "keyboard");
     assert_eq!(guess_kind("Widget", "Acme", false), "device");
 }
+
+#[test]
+fn an_attached_device_with_no_data_link_says_so() {
+    // Recorded 2026-12-21: Quest cable in USB-C 1, power wires active, no USB device.
+    let ports_plist = plist(
+        "<array><dict><key>PortTypeDescription</key><string>USB-C</string><key>PortNumber</key><integer>1</integer>\
+         <key>ConnectionActive</key><true/><key>TransportsActive</key><array><string>CC</string></array></dict></array>",
+    );
+    let mut ports = parse_ports(&ports_plist);
+    place(&mut ports, vec![], &HashMap::new());
+    let d = &ports[0].devices[0];
+    assert_eq!(d.name, "Unidentified device");
+    assert!(d.note.as_deref().unwrap().contains("has not started a data link"));
+}

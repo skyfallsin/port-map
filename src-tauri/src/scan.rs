@@ -79,6 +79,8 @@ pub struct Device {
     /// Watts this device is sending to the Mac.
     pub supplies_w: Option<f64>,
     pub battery: Option<DeviceBattery>,
+    /// A plain sentence shown under the device when there is something to explain.
+    pub note: Option<String>,
     /// charging | holding | draining | full | powered | supplying | none
     pub state: String,
     pub children: Vec<Device>,
@@ -517,16 +519,24 @@ pub fn place(
     // Ports that carry no USB tree still show that something is there.
     for p in ports.iter_mut() {
         if p.connected && p.devices.is_empty() {
-            let (name, kind) = match p.kind.as_str() {
-                "HDMI" => ("Display", "display"),
-                "SD Card" => ("SD card", "card"),
-                _ if p.transports.iter().any(|t| t == "DisplayPort") => ("Display", "display"),
-                _ => ("Connected device", "device"),
+            let display = p.kind == "HDMI" || p.transports.iter().any(|t| t == "DisplayPort");
+            let (name, kind, note) = if display {
+                ("Display", "display", None)
+            } else if p.kind == "SD Card" {
+                ("SD card", "card", None)
+            } else {
+                // The cable and the device answer on the power wires, but no USB device appeared.
+                (
+                    "Unidentified device",
+                    "device",
+                    Some("Attached, but it has not started a data link, so this Mac cannot tell what it is. A device that is switched off charges without one.".to_string()),
+                )
             };
             p.devices.push(Device {
                 name: name.into(),
                 kind: kind.into(),
                 state: "none".into(),
+                note,
                 ..Default::default()
             });
         }

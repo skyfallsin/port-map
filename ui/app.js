@@ -46,7 +46,7 @@ function supplierState(mac) {
 function statusText(d) {
   const b = d.battery;
   if (d.state === 'supplying') return `Sending ${watts(d.supplies_w)} to this Mac`;
-  if (!b) return d.state === 'none' ? 'Connected' : 'Powered, no battery to read';
+  if (!b) return d.state === 'none' ? (d.note ? 'No data link' : 'Connected') : 'Powered, no battery to read';
   const rate = b.net_ma == null ? '' : `, ${b.net_ma >= 0 ? 'gaining' : 'losing'} about ${amps(b.net_ma)}`;
   switch (d.state) {
     case 'full': return 'Full';
@@ -58,6 +58,7 @@ function statusText(d) {
 
 function detailText(d) {
   const parts = [];
+  if (d.note) return d.note;
   if (d.link) parts.push(d.link === 'Thunderbolt' ? 'Thunderbolt link' : `${d.link} link`);
   const b = d.battery;
   if (b && b.negotiated_w != null) parts.push(`taking up to ${watts(b.negotiated_w)}`);

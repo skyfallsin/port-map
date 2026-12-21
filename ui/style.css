@@ -123,7 +123,7 @@ main { flex: 1; }
 .info { padding: 0 0 0 12px; min-width: 0; }
 .info .name { font-weight: 600; overflow-wrap: anywhere; }
 .info .status { color: var(--state, var(--ink)); font-weight: 550; }
-.info .detail { font-size: 12px; color: var(--muted); }
+.info .detail { font-size: 12px; color: var(--muted); max-width: 62ch; }
 .meter { display: inline-block; vertical-align: middle; width: 64px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--wire) 45%, transparent); margin-right: 8px; overflow: hidden; }
 .meter > span { display: block; height: 100%; background: var(--state); }
 
