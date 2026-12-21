@@ -1,0 +1,188 @@
+{
+  "machine": {
+    "name": "Sample MacBook Pro",
+    "model": "Mac15,9",
+    "battery": {
+      "percent": 79,
+      "state": "charging",
+      "net_w": 41.0,
+      "external": true,
+      "minutes_remaining": 61
+    }
+  },
+  "ports": [
+    {
+      "kind": "MagSafe 3",
+      "number": 1,
+      "connected": false,
+      "transports": [],
+      "power_in": null,
+      "offers_w": null,
+      "devices": []
+    },
+    {
+      "kind": "USB-C",
+      "number": 1,
+      "connected": true,
+      "transports": [
+        "CC",
+        "CIO"
+      ],
+      "power_in": {
+        "watts": 94.0,
+        "volts": 20.0,
+        "amps": 4.7
+      },
+      "offers_w": 15.0,
+      "devices": [
+        {
+          "name": "Studio Display",
+          "vendor": "Apple Inc.",
+          "kind": "display",
+          "link": "Thunderbolt",
+          "offered_w": null,
+          "supplies_w": 94.0,
+          "battery": null,
+          "state": "supplying",
+          "children": [
+            {
+              "name": "Anker USB-C Hub Device",
+              "vendor": "Anker",
+              "kind": "hub",
+              "link": "5 Gb/s",
+              "offered_w": 7.5,
+              "supplies_w": null,
+              "battery": null,
+              "state": "powered",
+              "children": [
+                {
+                  "name": "USB3.0 Card Reader",
+                  "vendor": "Generic",
+                  "kind": "card",
+                  "link": "5 Gb/s",
+                  "offered_w": null,
+                  "supplies_w": null,
+                  "battery": null,
+                  "state": "powered",
+                  "children": []
+                },
+                {
+                  "name": "Pixel 8",
+                  "vendor": "Google",
+                  "kind": "phone",
+                  "link": "480 Mb/s",
+                  "offered_w": null,
+                  "supplies_w": null,
+                  "battery": {
+                    "percent": 23,
+                    "negotiated_w": 7.5,
+                    "weak": true,
+                    "net_ma": -410.0,
+                    "trend_secs": 300,
+                    "temp_c": 37.0
+                  },
+                  "state": "draining",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "usb video",
+              "vendor": "",
+              "kind": "camera",
+              "link": "480 Mb/s",
+              "offered_w": 7.5,
+              "supplies_w": null,
+              "battery": null,
+              "state": "powered",
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "USB-C",
+      "number": 2,
+      "connected": true,
+      "transports": [
+        "CC",
+        "USB2"
+      ],
+      "power_in": null,
+      "offers_w": 15.0,
+      "devices": [
+        {
+          "name": "Galaxy Tab",
+          "vendor": "Samsung",
+          "kind": "phone",
+          "link": "480 Mb/s",
+          "offered_w": 15.0,
+          "supplies_w": null,
+          "battery": {
+            "percent": 61,
+            "negotiated_w": 15.0,
+            "weak": false,
+            "net_ma": 20.0,
+            "trend_secs": 420,
+            "temp_c": 35.0
+          },
+          "state": "holding",
+          "children": []
+        }
+      ]
+    },
+    {
+      "kind": "USB-C",
+      "number": 3,
+      "connected": true,
+      "transports": [
+        "CC",
+        "USB3"
+      ],
+      "power_in": null,
+      "offers_w": 15.0,
+      "devices": [
+        {
+          "name": "Quest 3S",
+          "vendor": "Oculus",
+          "kind": "headset",
+          "link": "5 Gb/s",
+          "offered_w": 15.0,
+          "supplies_w": null,
+          "battery": {
+            "percent": 38,
+            "negotiated_w": 15.0,
+            "weak": false,
+            "net_ma": 950.0,
+            "trend_secs": 480,
+            "temp_c": 42.0
+          },
+          "state": "charging",
+          "children": []
+        }
+      ]
+    },
+    {
+      "kind": "HDMI",
+      "number": 1,
+      "connected": false,
+      "transports": [],
+      "power_in": null,
+      "offers_w": null,
+      "devices": []
+    },
+    {
+      "kind": "SD Card",
+      "number": 1,
+      "connected": false,
+      "transports": [],
+      "power_in": null,
+      "offers_w": null,
+      "devices": []
+    }
+  ],
+  "unplaced": [],
+  "demo": true,
+  "taken_at_ms": 1797828710770
+}

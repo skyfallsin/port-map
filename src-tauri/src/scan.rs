@@ -1,0 +1,845 @@
+//! Reads the Mac's physical ports, the devices on each, and how each one is powered.
+//!
+//! Sources, all read-only:
+//!   ioreg -c IOPort              physical ports, what is active on each, power coming in
+//!   ioreg -p IOUSB               USB device tree, link speeds, per-port current limits
+//!   ioreg -c AppleSmartBattery   the Mac's own battery
+//!   system_profiler Thunderbolt  name of the device on a Thunderbolt port
+//!   adb                          battery of Android devices that have USB debugging on
+//!
+//! Parsing and shaping are pure functions over plist values so they can be tested from fixtures.
+
+use plist::Value;
+use serde::Serialize;
+use std::collections::{HashMap, VecDeque};
+use std::io::{Cursor, Read};
+use std::process::{Command, Stdio};
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+// ---------- what the window receives ----------
+
+#[derive(Serialize, Clone, Default, Debug)]
+pub struct Snapshot {
+    pub machine: Machine,
+    pub ports: Vec<Port>,
+    /// USB devices that could not be tied to a physical port.
+    pub unplaced: Vec<Device>,
+    pub demo: bool,
+    pub taken_at_ms: u64,
+}
+
+#[derive(Serialize, Clone, Default, Debug)]
+pub struct Machine {
+    pub name: String,
+    pub model: String,
+    pub battery: Option<MacBattery>,
+}
+
+#[derive(Serialize, Clone, Default, Debug)]
+pub struct MacBattery {
+    pub percent: i64,
+    /// charging | holding | draining | full | on_battery
+    pub state: String,
+    /// Watts into the battery (negative when it is emptying).
+    pub net_w: f64,
+    pub external: bool,
+    pub minutes_remaining: Option<i64>,
+}
+
+#[derive(Serialize, Clone, Default, Debug)]
+pub struct Port {
+    pub kind: String,
+    pub number: i64,
+    pub connected: bool,
+    pub transports: Vec<String>,
+    pub power_in: Option<PowerIn>,
+    /// Most this port offers a plugged-in device, in watts.
+    pub offers_w: Option<f64>,
+    pub devices: Vec<Device>,
+}
+
+#[derive(Serialize, Clone, Default, Debug, PartialEq)]
+pub struct PowerIn {
+    pub watts: f64,
+    pub volts: f64,
+    pub amps: f64,
+}
+
+#[derive(Serialize, Clone, Default, Debug)]
+pub struct Device {
+    pub name: String,
+    pub vendor: String,
+    /// Icon to draw: headset, hub, display, card, storage, camera, keyboard, pointer, phone,
+    /// audio, network, charger, device
+    pub kind: String,
+    pub link: Option<String>,
+    /// Most the port it sits on offers it, in watts.
+    pub offered_w: Option<f64>,
+    /// Watts this device is sending to the Mac.
+    pub supplies_w: Option<f64>,
+    pub battery: Option<DeviceBattery>,
+    /// charging | holding | draining | full | powered | supplying | none
+    pub state: String,
+    pub children: Vec<Device>,
+
+    #[serde(skip)]
+    pub serial: String,
+    #[serde(skip)]
+    pub location: i64,
+    #[serde(skip)]
+    pub is_hub: bool,
+    #[serde(skip)]
+    pub raw_vendor: String,
+    #[serde(skip)]
+    pub child_limit_ma: Option<i64>,
+    #[serde(skip)]
+    pub link_bps: i64,
+}
+
+#[derive(Serialize, Clone, Default, Debug)]
+pub struct DeviceBattery {
+    pub percent: i64,
+    /// Watts the device agreed to take from the port.
+    pub negotiated_w: Option<f64>,
+    /// The device itself says the charger is too weak.
+    pub weak: bool,
+    /// Milliamps into the battery, measured from its charge counter over `trend_secs`.
+    pub net_ma: Option<f64>,
+    pub trend_secs: Option<u64>,
+    pub temp_c: Option<f64>,
+}
+
+// ---------- small helpers ----------
+
+fn run(cmd: &str, args: &[&str], timeout: Duration) -> Option<Vec<u8>> {
+    let mut child = Command::new(cmd)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut out = child.stdout.take()?;
+    let reader = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = out.read_to_end(&mut buf);
+        buf
+    });
+    let start = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                let buf = reader.join().ok()?;
+                return status.success().then_some(buf);
+            }
+            Ok(None) if start.elapsed() > timeout => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(15)),
+            Err(_) => return None,
+        }
+    }
+}
+
+fn run_text(cmd: &str, args: &[&str], timeout: Duration) -> Option<String> {
+    run(cmd, args, timeout).map(|b| String::from_utf8_lossy(&b).trim().to_string())
+}
+
+fn run_plist(cmd: &str, args: &[&str]) -> Option<Value> {
+    let bytes = run(cmd, args, Duration::from_secs(6))?;
+    if bytes.is_empty() {
+        return None;
+    }
+    Value::from_reader(Cursor::new(bytes)).ok()
+}
+
+fn get<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
+    v.as_dictionary()?.get(key)
+}
+fn s(v: &Value, key: &str) -> String {
+    get(v, key).and_then(|x| x.as_string()).unwrap_or("").trim().to_string()
+}
+fn i(v: &Value, key: &str) -> Option<i64> {
+    let x = get(v, key)?;
+    x.as_signed_integer()
+        .or_else(|| x.as_unsigned_integer().map(|u| u as i64))
+        .or_else(|| x.as_real().map(|r| r as i64))
+}
+fn b(v: &Value, key: &str) -> Option<bool> {
+    get(v, key)?.as_boolean()
+}
+fn kids(v: &Value) -> &[Value] {
+    get(v, "IORegistryEntryChildren")
+        .and_then(|x| x.as_array())
+        .map(|a| a.as_slice())
+        .unwrap_or(&[])
+}
+
+pub fn link_label(bps: i64) -> Option<String> {
+    match bps {
+        x if x <= 0 => None,
+        x if x >= 1_000_000_000 => Some(format!("{} Gb/s", trim_num(x as f64 / 1e9))),
+        x => Some(format!("{} Mb/s", trim_num(x as f64 / 1e6))),
+    }
+}
+fn trim_num(n: f64) -> String {
+    if (n - n.round()).abs() < 0.05 {
+        format!("{}", n.round() as i64)
+    } else {
+        format!("{:.1}", n)
+    }
+}
+
+pub fn guess_kind(name: &str, vendor: &str, is_hub: bool) -> &'static str {
+    let n = format!("{} {}", name, vendor).to_lowercase();
+    let has = |words: &[&str]| words.iter().any(|w| n.contains(w));
+    if has(&["quest", "oculus", "vive", "headset vr"]) {
+        "headset"
+    } else if is_hub || has(&[" hub", "dock"]) {
+        "hub"
+    } else if has(&["display", "monitor"]) {
+        "display"
+    } else if has(&["card reader", "sd card"]) {
+        "card"
+    } else if has(&["video", "camera", "webcam", "facetime", "capture"]) {
+        "camera"
+    } else if has(&["keyboard"]) {
+        "keyboard"
+    } else if has(&["mouse", "trackpad", "trackball"]) {
+        "pointer"
+    } else if has(&["iphone", "ipad", "pixel", "galaxy", "android", "phone"]) {
+        "phone"
+    } else if has(&["audio", "microphone", "speaker", "headphone", "dac", "headset"]) {
+        "audio"
+    } else if has(&["ethernet", "lan", "network"]) {
+        "network"
+    } else if has(&["ssd", "disk", "drive", "storage", "flash"]) {
+        "storage"
+    } else {
+        "device"
+    }
+}
+
+// ---------- USB tree ----------
+
+/// A top-level USB controller and the devices under it.
+#[derive(Debug, Default)]
+pub struct Controller {
+    pub location: i64,
+    /// Carried over Thunderbolt, so its devices sit behind a Thunderbolt device.
+    pub tunnelled: bool,
+    pub limit_ma: Option<i64>,
+    pub devices: Vec<Device>,
+}
+
+pub fn parse_usb(root: &Value) -> Vec<Controller> {
+    kids(root)
+        .iter()
+        .map(|c| {
+            let limit = i(c, "kUSBWakePortCurrentLimit");
+            let class = format!("{} {}", s(c, "IOObjectClass"), s(c, "IORegistryEntryName"));
+            Controller {
+                location: i(c, "locationID").unwrap_or(-1),
+                tunnelled: class.contains("XHCITR"),
+                limit_ma: limit,
+                devices: shape(kids(c), limit)
+                    .into_iter()
+                    .filter(|d| d.kind != "billboard")
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
+/// Turns raw registry nodes into what a person sees plugged in.
+///
+/// A hub shows up twice (once for USB 2, once for USB 3) and often carries a tiny
+/// "billboard" device that only exists to hold its real name. Both are folded into one hub.
+/// Two identical hubs side by side would be folded together too; the registry gives no way
+/// to tell that case apart.
+fn shape(nodes: &[Value], parent_limit_ma: Option<i64>) -> Vec<Device> {
+    let mut out: Vec<Device> = Vec::new();
+    for n in nodes {
+        let name = {
+            let p = s(n, "USB Product Name");
+            if p.is_empty() { s(n, "IORegistryEntryName") } else { p }
+        };
+        let vendor = s(n, "USB Vendor Name");
+        let class = i(n, "bDeviceClass").unwrap_or(0);
+        let own_limit = i(n, "kUSBWakePortCurrentLimit");
+        let mut children = shape(kids(n), own_limit);
+        let is_hub = class == 9 || name.to_lowercase().ends_with("hub");
+        let bps = i(n, "UsbLinkSpeed").unwrap_or(0);
+
+        let mut dev = Device {
+            kind: String::new(),
+            link: link_label(bps),
+            link_bps: bps,
+            offered_w: parent_limit_ma.map(|ma| ma as f64 * 5.0 / 1000.0),
+            state: "powered".into(),
+            serial: s(n, "USB Serial Number"),
+            location: i(n, "locationID").unwrap_or(-1),
+            is_hub,
+            raw_vendor: vendor.clone(),
+            child_limit_ma: own_limit,
+            name,
+            vendor,
+            ..Default::default()
+        };
+
+        if is_hub {
+            // A billboard child (class 17) carries the hub's real name.
+            if let Some(pos) = children.iter().position(|c| c.kind == "billboard") {
+                let tag = children.remove(pos);
+                dev.name = tag.name;
+                dev.vendor = tag.vendor;
+            }
+        }
+        // A billboard with no hub around it is not something a person plugged in.
+        children.retain(|c| c.kind != "billboard");
+        dev.kind = if class == 17 {
+            "billboard".into()
+        } else {
+            guess_kind(&dev.name, &dev.vendor, is_hub).into()
+        };
+        dev.children = children;
+
+        out.push(dev);
+    }
+    merge_twins(out)
+}
+
+/// Folds the USB 2 and USB 3 halves of one hub (same maker, same parent) into one device.
+fn merge_twins(devs: Vec<Device>) -> Vec<Device> {
+    let mut out: Vec<Device> = Vec::new();
+    for mut dev in devs {
+        let twin = if dev.is_hub {
+            out.iter_mut().find(|d| d.is_hub && d.raw_vendor == dev.raw_vendor)
+        } else {
+            None
+        };
+        let Some(twin) = twin else {
+            out.push(dev);
+            continue;
+        };
+        // Keep the half that learned its real name from a billboard.
+        if dev.vendor != dev.raw_vendor && twin.vendor == twin.raw_vendor {
+            twin.name = dev.name.clone();
+            twin.vendor = dev.vendor.clone();
+            twin.kind = dev.kind.clone();
+        }
+        if dev.link_bps > twin.link_bps {
+            twin.link_bps = dev.link_bps;
+            twin.link = dev.link.clone();
+        }
+        twin.child_limit_ma = match (twin.child_limit_ma, dev.child_limit_ma) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        let mut all = std::mem::take(&mut twin.children);
+        all.append(&mut dev.children);
+        // Halves of a hub further down only become neighbours once their parents are joined.
+        twin.children = merge_twins(all);
+    }
+    out
+}
+
+// ---------- physical ports ----------
+
+fn find_power_in(node: &Value) -> Option<PowerIn> {
+    if let Some(win) = get(node, "WinningPowerSourceOption") {
+        if b(node, "Active") != Some(false) {
+            let mw = i(win, "Max Power (mW)").unwrap_or(0);
+            let mv = i(win, "Voltage (mV)").unwrap_or(0);
+            let ma = i(win, "Max Current (mA)").unwrap_or(0);
+            if mw > 0 {
+                return Some(PowerIn {
+                    watts: mw as f64 / 1000.0,
+                    volts: mv as f64 / 1000.0,
+                    amps: ma as f64 / 1000.0,
+                });
+            }
+        }
+    }
+    kids(node).iter().find_map(find_power_in)
+}
+
+pub fn parse_ports(root: &Value) -> Vec<Port> {
+    let empty = Vec::new();
+    let mut ports: Vec<Port> = root
+        .as_array()
+        .unwrap_or(&empty)
+        .iter()
+        .filter(|n| !s(n, "PortTypeDescription").is_empty())
+        .map(|n| Port {
+            kind: s(n, "PortTypeDescription"),
+            number: i(n, "PortNumber").unwrap_or(0),
+            connected: b(n, "ConnectionActive").unwrap_or(false),
+            transports: get(n, "TransportsActive")
+                .and_then(|a| a.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_string().map(String::from)).collect())
+                .unwrap_or_default(),
+            power_in: find_power_in(n),
+            ..Default::default()
+        })
+        .collect();
+    let rank = |k: &str| match k {
+        "MagSafe 3" => 0,
+        "USB-C" => 1,
+        "HDMI" => 2,
+        _ => 3,
+    };
+    ports.sort_by_key(|p| (rank(&p.kind), p.number));
+    ports
+}
+
+/// Thunderbolt receptacle number -> (device name, vendor).
+pub fn parse_thunderbolt(json: &serde_json::Value) -> HashMap<i64, (String, String)> {
+    let mut out = HashMap::new();
+    let Some(buses) = json.get("SPThunderboltDataType").and_then(|v| v.as_array()) else {
+        return out;
+    };
+    for bus in buses {
+        let Some(obj) = bus.as_object() else { continue };
+        let receptacle = obj.values().find_map(|v| {
+            v.as_object()?.iter().find_map(|(k, val)| {
+                k.contains("receptacle_id").then(|| val.as_str()?.parse::<i64>().ok()).flatten()
+            })
+        });
+        let device = obj.get("_items").and_then(|v| v.as_array()).and_then(|a| a.first());
+        if let (Some(r), Some(d)) = (receptacle, device) {
+            let name = d.get("_name").and_then(|v| v.as_str()).unwrap_or("Thunderbolt device");
+            let vendor = d.get("vendor_name_key").and_then(|v| v.as_str()).unwrap_or("");
+            out.insert(r, (name.to_string(), vendor.to_string()));
+        }
+    }
+    out
+}
+
+/// Hangs USB devices on the physical port they came in through.
+///
+/// Built-in controllers map to USB-C ports by position: the controller at location
+/// 0x0N000000 serves USB-C port N+1. A controller carried over Thunderbolt belongs to
+/// the one port with a Thunderbolt link up; with more than one such port the devices are
+/// returned as unplaced.
+pub fn place(
+    ports: &mut [Port],
+    controllers: Vec<Controller>,
+    thunderbolt: &HashMap<i64, (String, String)>,
+) -> Vec<Device> {
+    let mut unplaced = Vec::new();
+    let tb_ports: Vec<i64> = ports
+        .iter()
+        .filter(|p| p.kind == "USB-C" && p.transports.iter().any(|t| t == "CIO"))
+        .map(|p| p.number)
+        .collect();
+
+    // Name the device on each Thunderbolt port first.
+    for p in ports.iter_mut().filter(|p| tb_ports.contains(&p.number) && p.kind == "USB-C") {
+        let (name, vendor) = thunderbolt
+            .get(&p.number)
+            .cloned()
+            .unwrap_or(("Thunderbolt device".into(), String::new()));
+        p.devices.push(Device {
+            kind: guess_kind(&name, &vendor, false).into(),
+            link: Some("Thunderbolt".into()),
+            state: "powered".into(),
+            name,
+            vendor,
+            ..Default::default()
+        });
+    }
+
+    for c in controllers {
+        if c.tunnelled {
+            let target = (tb_ports.len() == 1)
+                .then(|| ports.iter_mut().find(|p| p.kind == "USB-C" && p.number == tb_ports[0]))
+                .flatten();
+            let Some(port) = target else {
+                unplaced.extend(c.devices);
+                continue;
+            };
+            let host = port.devices.first_mut().expect("thunderbolt device was added above");
+            for d in c.devices {
+                // The Thunderbolt device's own internal hub is the device itself, not a guest.
+                if d.is_hub {
+                    let per_port = d.child_limit_ma.map(|ma| ma as f64 * 5.0 / 1000.0);
+                    for mut child in d.children {
+                        if child.name == host.name {
+                            continue;
+                        }
+                        child.offered_w = child.offered_w.or(per_port);
+                        host.children.push(child);
+                    }
+                } else if d.name != host.name {
+                    host.children.push(d);
+                }
+            }
+        } else {
+            if c.devices.is_empty() {
+                // Still record what the empty port would offer.
+                if let Some(p) = builtin_port(ports, c.location) {
+                    p.offers_w = c.limit_ma.map(|ma| ma as f64 * 5.0 / 1000.0);
+                }
+                continue;
+            }
+            match builtin_port(ports, c.location) {
+                Some(p) => {
+                    p.offers_w = c.limit_ma.map(|ma| ma as f64 * 5.0 / 1000.0);
+                    p.devices.extend(c.devices);
+                }
+                None => unplaced.extend(c.devices),
+            }
+        }
+    }
+
+    // Whatever sends power into a port is shown as the supplier.
+    for p in ports.iter_mut() {
+        let Some(pin) = p.power_in.clone() else { continue };
+        match p.devices.first_mut() {
+            Some(d) => {
+                d.supplies_w = Some(pin.watts);
+                d.state = "supplying".into();
+            }
+            None => p.devices.push(Device {
+                name: format!("{} W charger", pin.watts.round() as i64),
+                kind: "charger".into(),
+                supplies_w: Some(pin.watts),
+                state: "supplying".into(),
+                ..Default::default()
+            }),
+        }
+    }
+
+    // Ports that carry no USB tree still show that something is there.
+    for p in ports.iter_mut() {
+        if p.connected && p.devices.is_empty() {
+            let (name, kind) = match p.kind.as_str() {
+                "HDMI" => ("Display", "display"),
+                "SD Card" => ("SD card", "card"),
+                _ if p.transports.iter().any(|t| t == "DisplayPort") => ("Display", "display"),
+                _ => ("Connected device", "device"),
+            };
+            p.devices.push(Device {
+                name: name.into(),
+                kind: kind.into(),
+                state: "none".into(),
+                ..Default::default()
+            });
+        }
+    }
+    unplaced
+}
+
+fn builtin_port(ports: &mut [Port], location: i64) -> Option<&mut Port> {
+    if location < 0 {
+        return None;
+    }
+    let number = (location >> 24) + 1;
+    ports.iter_mut().find(|p| p.kind == "USB-C" && p.number == number)
+}
+
+// ---------- the Mac's own battery ----------
+
+pub fn parse_mac_battery(root: &Value) -> Option<MacBattery> {
+    let n = root.as_array()?.first()?;
+    let percent = i(n, "CurrentCapacity")?;
+    let ma = i(n, "Amperage").unwrap_or(0);
+    let mv = i(n, "Voltage").unwrap_or(0);
+    let external = b(n, "ExternalConnected").unwrap_or(false);
+    let full = b(n, "FullyCharged").unwrap_or(false);
+    let state = if !external {
+        "on_battery"
+    } else if ma > 50 {
+        "charging"
+    } else if ma < -50 {
+        "draining"
+    } else if full || percent >= 100 {
+        "full"
+    } else {
+        "holding"
+    };
+    let minutes = i(n, "TimeRemaining").filter(|m| *m > 0 && *m < 6000);
+    Some(MacBattery {
+        percent,
+        state: state.into(),
+        net_w: (ma as f64 / 1000.0) * (mv as f64 / 1000.0),
+        external,
+        minutes_remaining: minutes,
+    })
+}
+
+// ---------- Android devices over adb ----------
+
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct AdbBattery {
+    pub level: i64,
+    /// Android BatteryManager status: 2 charging, 3 discharging, 4 not charging, 5 full.
+    pub status: i64,
+    pub max_current_ua: i64,
+    pub max_voltage_uv: i64,
+    pub weak: bool,
+    pub counter_uah: Option<i64>,
+    pub temp_tenths: Option<i64>,
+}
+
+pub fn parse_dumpsys_battery(text: &str) -> Option<AdbBattery> {
+    let mut m: HashMap<String, String> = HashMap::new();
+    for line in text.lines() {
+        if let Some((k, v)) = line.split_once(':') {
+            m.insert(k.trim().to_lowercase(), v.trim().to_string());
+        }
+    }
+    let num = |k: &str| m.get(k).and_then(|v| v.parse::<i64>().ok());
+    Some(AdbBattery {
+        level: num("level")?,
+        status: num("status")?,
+        max_current_ua: num("max charging current").unwrap_or(0),
+        max_voltage_uv: num("max charging voltage").unwrap_or(0),
+        weak: m.get("weak charger").map(|v| v == "true").unwrap_or(false),
+        counter_uah: num("charge counter"),
+        temp_tenths: num("temperature"),
+    })
+}
+
+/// Milliamps into the battery from two charge-counter readings, or None when the readings
+/// are too close together to trust (the counter moves in coarse steps).
+pub fn trend_ma(first_uah: i64, last_uah: i64, secs: u64) -> Option<f64> {
+    if secs < 120 {
+        return None;
+    }
+    Some((last_uah - first_uah) as f64 / 1000.0 / (secs as f64 / 3600.0))
+}
+
+pub fn battery_state(status: i64, net_ma: Option<f64>) -> &'static str {
+    if status == 5 {
+        return "full";
+    }
+    match net_ma {
+        Some(ma) if ma > 75.0 => "charging",
+        Some(ma) if ma < -75.0 => "draining",
+        Some(_) => "holding",
+        None if status == 2 => "charging",
+        None => "draining",
+    }
+}
+
+type History = HashMap<String, VecDeque<(Instant, i64)>>;
+fn history() -> &'static Mutex<History> {
+    static H: OnceLock<Mutex<History>> = OnceLock::new();
+    H.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn adb_path() -> Option<String> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    [
+        "/opt/homebrew/bin/adb".to_string(),
+        "/usr/local/bin/adb".to_string(),
+        format!("{home}/Library/Android/sdk/platform-tools/adb"),
+    ]
+    .into_iter()
+    .find(|p| std::path::Path::new(p).exists())
+}
+
+fn find_by_serial<'a>(devs: &'a mut [Device], serial: &str) -> Option<&'a mut Device> {
+    for d in devs.iter_mut() {
+        if !d.serial.is_empty() && d.serial == serial {
+            return Some(d);
+        }
+        if let Some(hit) = find_by_serial(&mut d.children, serial) {
+            return Some(hit);
+        }
+    }
+    None
+}
+
+fn attach_adb(ports: &mut [Port], unplaced: &mut [Device]) {
+    let Some(adb) = adb_path() else { return };
+    let Some(list) = run_text(&adb, &["devices", "-l"], Duration::from_secs(4)) else { return };
+    let mut seen: Vec<String> = Vec::new();
+    for line in list.lines().skip(1) {
+        let mut parts = line.split_whitespace();
+        let (Some(serial), Some("device")) = (parts.next(), parts.next()) else { continue };
+        let model = parts
+            .find_map(|p| p.strip_prefix("model:"))
+            .map(|m| m.replace('_', " "));
+        let Some(text) = run_text(&adb, &["-s", serial, "shell", "dumpsys", "battery"], Duration::from_secs(4))
+        else {
+            continue;
+        };
+        let Some(bat) = parse_dumpsys_battery(&text) else { continue };
+
+        let target = ports
+            .iter_mut()
+            .find_map(|p| find_by_serial(&mut p.devices, serial))
+            .or_else(|| find_by_serial(unplaced, serial));
+        let Some(dev) = target else { continue };
+
+        // The trend restarts when the device moves to another port.
+        let key = format!("{serial}@{}", dev.location);
+        seen.push(key.clone());
+        let mut net = None;
+        let mut span = None;
+        if let Some(counter) = bat.counter_uah {
+            let mut h = history().lock().unwrap();
+            let q = h.entry(key).or_default();
+            let now = Instant::now();
+            q.push_back((now, counter));
+            while q.front().is_some_and(|(t, _)| now.duration_since(*t) > Duration::from_secs(600)) {
+                q.pop_front();
+            }
+            if let Some((t0, c0)) = q.front() {
+                let secs = now.duration_since(*t0).as_secs();
+                net = trend_ma(*c0, counter, secs);
+                span = net.map(|_| secs);
+            }
+        }
+
+        if let Some(m) = model {
+            dev.name = m;
+        }
+        dev.state = battery_state(bat.status, net).into();
+        let watts = (bat.max_current_ua as f64 / 1e6) * (bat.max_voltage_uv as f64 / 1e6);
+        dev.battery = Some(DeviceBattery {
+            percent: bat.level,
+            negotiated_w: (watts > 0.0).then_some(watts),
+            weak: bat.weak,
+            net_ma: net,
+            trend_secs: span,
+            temp_c: bat.temp_tenths.map(|t| t as f64 / 10.0),
+        });
+    }
+    history().lock().unwrap().retain(|k, _| seen.contains(k));
+}
+
+// ---------- putting it together ----------
+
+pub fn snapshot(demo: bool) -> Snapshot {
+    let taken_at_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    if demo {
+        return Snapshot { taken_at_ms, ..demo_snapshot() };
+    }
+
+    let short = Duration::from_secs(3);
+    let machine = Machine {
+        name: run_text("scutil", &["--get", "ComputerName"], short).unwrap_or_else(|| "This Mac".into()),
+        model: run_text("sysctl", &["-n", "hw.model"], short).unwrap_or_default(),
+        battery: run_plist("ioreg", &["-a", "-r", "-c", "AppleSmartBattery"])
+            .as_ref()
+            .and_then(parse_mac_battery),
+    };
+
+    let mut ports = run_plist("ioreg", &["-a", "-r", "-c", "IOPort", "-l"])
+        .as_ref()
+        .map(parse_ports)
+        .unwrap_or_default();
+    let controllers = run_plist("ioreg", &["-a", "-p", "IOUSB", "-l"])
+        .as_ref()
+        .map(parse_usb)
+        .unwrap_or_default();
+
+    // Only ask for Thunderbolt names when a Thunderbolt link is up; it is the slow call.
+    let has_tb = ports.iter().any(|p| p.transports.iter().any(|t| t == "CIO"));
+    let thunderbolt = if has_tb {
+        run("system_profiler", &["SPThunderboltDataType", "-json"], Duration::from_secs(8))
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+            .map(|j| parse_thunderbolt(&j))
+            .unwrap_or_default()
+    } else {
+        HashMap::new()
+    };
+
+    let mut unplaced = place(&mut ports, controllers, &thunderbolt);
+    attach_adb(&mut ports, &mut unplaced);
+
+    Snapshot { machine, ports, unplaced, demo: false, taken_at_ms }
+}
+
+/// A fixed example for looking at the window without anything plugged in.
+pub fn demo_snapshot() -> Snapshot {
+    let dev = |name: &str, vendor: &str, kind: &str, link: &str, offered: Option<f64>, state: &str| Device {
+        name: name.into(),
+        vendor: vendor.into(),
+        kind: kind.into(),
+        link: (!link.is_empty()).then(|| link.to_string()),
+        offered_w: offered,
+        state: state.into(),
+        ..Default::default()
+    };
+    let mut display = dev("Studio Display", "Apple Inc.", "display", "Thunderbolt", None, "supplying");
+    display.supplies_w = Some(94.0);
+    let mut hub = dev("Anker USB-C Hub Device", "Anker", "hub", "5 Gb/s", Some(7.5), "powered");
+    let mut phone = dev("Pixel 8", "Google", "phone", "480 Mb/s", None, "draining");
+    phone.battery = Some(DeviceBattery {
+        percent: 23,
+        negotiated_w: Some(7.5),
+        weak: true,
+        net_ma: Some(-410.0),
+        trend_secs: Some(300),
+        temp_c: Some(37.0),
+    });
+    hub.children = vec![dev("USB3.0 Card Reader", "Generic", "card", "5 Gb/s", None, "powered"), phone];
+    display.children = vec![hub, dev("usb video", "", "camera", "480 Mb/s", Some(7.5), "powered")];
+
+    let mut quest = dev("Quest 3S", "Oculus", "headset", "5 Gb/s", Some(15.0), "charging");
+    quest.battery = Some(DeviceBattery {
+        percent: 38,
+        negotiated_w: Some(15.0),
+        weak: false,
+        net_ma: Some(950.0),
+        trend_secs: Some(480),
+        temp_c: Some(42.0),
+    });
+    let mut tablet = dev("Galaxy Tab", "Samsung", "phone", "480 Mb/s", Some(15.0), "holding");
+    tablet.battery = Some(DeviceBattery {
+        percent: 61,
+        negotiated_w: Some(15.0),
+        weak: false,
+        net_ma: Some(20.0),
+        trend_secs: Some(420),
+        temp_c: Some(35.0),
+    });
+
+    let port = |kind: &str, number: i64, devices: Vec<Device>, offers: Option<f64>, transports: &[&str]| Port {
+        kind: kind.into(),
+        number,
+        connected: !devices.is_empty(),
+        transports: transports.iter().map(|t| t.to_string()).collect(),
+        offers_w: offers,
+        devices,
+        ..Default::default()
+    };
+    let mut p1 = port("USB-C", 1, vec![display], Some(15.0), &["CC", "CIO"]);
+    p1.power_in = Some(PowerIn { watts: 94.0, volts: 20.0, amps: 4.7 });
+
+    Snapshot {
+        machine: Machine {
+            name: "Sample MacBook Pro".into(),
+            model: "Mac15,9".into(),
+            battery: Some(MacBattery {
+                percent: 79,
+                state: "charging".into(),
+                net_w: 41.0,
+                external: true,
+                minutes_remaining: Some(61),
+            }),
+        },
+        ports: vec![
+            port("MagSafe 3", 1, vec![], None, &[]),
+            p1,
+            port("USB-C", 2, vec![tablet], Some(15.0), &["CC", "USB2"]),
+            port("USB-C", 3, vec![quest], Some(15.0), &["CC", "USB3"]),
+            port("HDMI", 1, vec![], None, &[]),
+            port("SD Card", 1, vec![], None, &[]),
+        ],
+        unplaced: vec![],
+        demo: true,
+        taken_at_ms: 0,
+    }
+}

@@ -1,0 +1,255 @@
+//! Fixture-based checks. The USB tree below is the arrangement recorded on 2026-12-20:
+//! Studio Display on a Thunderbolt port with a card reader, a camera and an Anker hub behind
+//! it, and a Quest plugged straight into the third USB-C port.
+
+use plist::Value;
+use port_map::scan::*;
+use std::collections::HashMap;
+use std::io::Cursor;
+
+fn node(name: &str, vendor: &str, class: i64, loc: i64, bps: i64, limit: Option<i64>, serial: &str, kids: &str) -> String {
+    let limit = limit
+        .map(|l| format!("<key>kUSBWakePortCurrentLimit</key><integer>{l}</integer>"))
+        .unwrap_or_default();
+    format!(
+        "<dict><key>IORegistryEntryName</key><string>{name}</string>\
+         <key>USB Product Name</key><string>{name}</string>\
+         <key>USB Vendor Name</key><string>{vendor}</string>\
+         <key>USB Serial Number</key><string>{serial}</string>\
+         <key>bDeviceClass</key><integer>{class}</integer>\
+         <key>locationID</key><integer>{loc}</integer>\
+         <key>UsbLinkSpeed</key><integer>{bps}</integer>{limit}\
+         <key>IORegistryEntryChildren</key><array>{kids}</array></dict>"
+    )
+}
+
+fn controller(class: &str, loc: i64, kids: &str) -> String {
+    format!(
+        "<dict><key>IORegistryEntryName</key><string>{class}</string>\
+         <key>IOObjectClass</key><string>{class}</string>\
+         <key>locationID</key><integer>{loc}</integer>\
+         <key>kUSBWakePortCurrentLimit</key><integer>3000</integer>\
+         <key>IORegistryEntryChildren</key><array>{kids}</array></dict>"
+    )
+}
+
+fn plist(body: &str) -> Value {
+    let xml = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\">{body}</plist>");
+    Value::from_reader(Cursor::new(xml.into_bytes())).unwrap()
+}
+
+fn usb_fixture() -> Value {
+    let reader = node("USB3.0 Card Reader", "Generic", 0, 0x20313000, 5_000_000_000, None, "", "");
+    let via3 = node("USB3.0 Hub", "VIA Labs, Inc.", 9, 0x20310000, 5_000_000_000, None, "", &reader);
+    let apple3 = node("USB3 Gen2 Hub", "Apple", 9, 0x20300000, 10_000_000_000, Some(1500), "", &via3);
+
+    let billboard = node("Anker USB-C Hub Device", "Anker Innovations Limit", 17, 0x20115000, 480_000_000, None, "1", "");
+    let video = node("usb video", "", 239, 0x20114000, 480_000_000, None, "", "");
+    let via2 = node("USB2.0 Hub", "VIA Labs, Inc.", 9, 0x20110000, 480_000_000, None, "", &format!("{billboard}{video}"));
+    let display = node("Studio Display", "Apple Inc.", 0, 0x20140000, 480_000_000, None, "", "");
+    let apple2 = node("USB2 Hub", "Apple", 9, 0x20100000, 480_000_000, Some(1500), "", &format!("{display}{via2}"));
+
+    let quest = node("Quest 3", "Oculus", 0, 0x02200000, 5_000_000_000, None, "2G0YC1ZF9M0GJM", "");
+
+    plist(&format!(
+        "<dict><key>IORegistryEntryChildren</key><array>{}{}{}{}</array></dict>",
+        controller("AppleT8122USBXHCI", 0x02000000, &quest),
+        controller("AppleT8122USBXHCI", 0x01000000, ""),
+        controller("AppleT8122USBXHCI", 0x00000000, ""),
+        controller("AppleUSBXHCITR", 0x20000000, &format!("{apple3}{apple2}")),
+    ))
+}
+
+fn ports_fixture() -> Value {
+    let port = |kind: &str, n: i64, active: bool, transports: &[&str], extra: &str| {
+        let t: String = transports.iter().map(|t| format!("<string>{t}</string>")).collect();
+        format!(
+            "<dict><key>PortTypeDescription</key><string>{kind}</string>\
+             <key>PortNumber</key><integer>{n}</integer>\
+             <key>ConnectionActive</key><{}/>\
+             <key>TransportsActive</key><array>{t}</array>\
+             <key>IORegistryEntryChildren</key><array>{extra}</array></dict>",
+            if active { "true" } else { "false" }
+        )
+    };
+    let power_in = "<dict><key>IORegistryEntryName</key><string>Power In</string><key>Active</key><true/>\
+        <key>WinningPowerSourceOption</key><dict>\
+        <key>Max Power (mW)</key><integer>94000</integer>\
+        <key>Voltage (mV)</key><integer>20000</integer>\
+        <key>Max Current (mA)</key><integer>4700</integer></dict></dict>";
+    plist(&format!(
+        "<array>{}{}{}{}{}{}</array>",
+        port("SD Card", 1, false, &[], ""),
+        port("HDMI", 1, false, &[], ""),
+        port("USB-C", 1, true, &["CC", "CIO"], power_in),
+        port("USB-C", 2, false, &[], ""),
+        port("MagSafe 3", 1, false, &[], ""),
+        port("USB-C", 3, true, &["CC", "USB3"], ""),
+    ))
+}
+
+fn names(devs: &[Device]) -> Vec<&str> {
+    devs.iter().map(|d| d.name.as_str()).collect()
+}
+
+#[test]
+fn devices_land_on_the_port_they_are_plugged_into() {
+    let mut ports = parse_ports(&ports_fixture());
+    let controllers = parse_usb(&usb_fixture());
+    let tb: HashMap<i64, (String, String)> = [(1, ("Studio Display".to_string(), "Apple Inc.".to_string()))].into();
+    let unplaced = place(&mut ports, controllers, &tb);
+    assert!(unplaced.is_empty());
+
+    let order: Vec<String> = ports.iter().map(|p| format!("{} {}", p.kind, p.number)).collect();
+    assert_eq!(order, ["MagSafe 3 1", "USB-C 1", "USB-C 2", "USB-C 3", "HDMI 1", "SD Card 1"]);
+
+    // Port 1: the display, sending 94 W to the Mac, with its guests directly beneath it.
+    let p1 = &ports[1];
+    assert_eq!(p1.power_in, Some(PowerIn { watts: 94.0, volts: 20.0, amps: 4.7 }));
+    assert_eq!(names(&p1.devices), ["Studio Display"]);
+    let display = &p1.devices[0];
+    assert_eq!(display.kind, "display");
+    assert_eq!(display.state, "supplying");
+    assert_eq!(display.supplies_w, Some(94.0));
+
+    // Its internal hubs and its own USB function are not shown; the Anker's two halves and
+    // its name tag are one hub.
+    assert_eq!(names(&display.children), ["Anker USB-C Hub Device"]);
+    let anker = &display.children[0];
+    assert_eq!(anker.kind, "hub");
+    assert_eq!(anker.vendor, "Anker Innovations Limit");
+    assert_eq!(anker.link.as_deref(), Some("5 Gb/s"));
+    assert_eq!(anker.offered_w, Some(7.5));
+    assert_eq!(names(&anker.children), ["USB3.0 Card Reader", "usb video"]);
+    assert_eq!(anker.children[0].kind, "card");
+    assert_eq!(anker.children[1].kind, "camera");
+    assert_eq!(anker.children[0].offered_w, None, "the Anker does not say what its ports offer");
+
+    // Port 2: empty, but still knows what it would offer.
+    assert!(ports[2].devices.is_empty());
+    assert_eq!(ports[2].offers_w, Some(15.0));
+
+    // Port 3: the Quest, direct, offered 15 W.
+    assert_eq!(names(&ports[3].devices), ["Quest 3"]);
+    let quest = &ports[3].devices[0];
+    assert_eq!(quest.kind, "headset");
+    assert_eq!(quest.link.as_deref(), Some("5 Gb/s"));
+    assert_eq!(quest.offered_w, Some(15.0));
+}
+
+#[test]
+fn two_thunderbolt_ports_leave_tunnelled_devices_unplaced() {
+    let ports_plist = plist(
+        "<array>\
+         <dict><key>PortTypeDescription</key><string>USB-C</string><key>PortNumber</key><integer>1</integer>\
+         <key>ConnectionActive</key><true/><key>TransportsActive</key><array><string>CIO</string></array></dict>\
+         <dict><key>PortTypeDescription</key><string>USB-C</string><key>PortNumber</key><integer>2</integer>\
+         <key>ConnectionActive</key><true/><key>TransportsActive</key><array><string>CIO</string></array></dict>\
+         </array>",
+    );
+    let mut ports = parse_ports(&ports_plist);
+    let unplaced = place(&mut ports, parse_usb(&usb_fixture()), &HashMap::new());
+    assert_eq!(ports[0].devices[0].name, "Thunderbolt device");
+    assert!(ports[0].devices[0].children.is_empty());
+    assert!(!unplaced.is_empty());
+}
+
+#[test]
+fn a_lone_charger_shows_as_the_supplier() {
+    let ports_plist = plist(
+        "<array><dict><key>PortTypeDescription</key><string>MagSafe 3</string><key>PortNumber</key><integer>1</integer>\
+         <key>ConnectionActive</key><true/><key>TransportsActive</key><array/>\
+         <key>IORegistryEntryChildren</key><array><dict><key>Active</key><true/>\
+         <key>WinningPowerSourceOption</key><dict><key>Max Power (mW)</key><integer>140000</integer>\
+         <key>Voltage (mV)</key><integer>28000</integer><key>Max Current (mA)</key><integer>5000</integer></dict>\
+         </dict></array></dict></array>",
+    );
+    let mut ports = parse_ports(&ports_plist);
+    place(&mut ports, vec![], &HashMap::new());
+    assert_eq!(ports[0].devices[0].name, "140 W charger");
+    assert_eq!(ports[0].devices[0].state, "supplying");
+}
+
+#[test]
+fn stale_power_in_is_ignored_when_the_port_is_not_taking_power() {
+    let ports_plist = plist(
+        "<array><dict><key>PortTypeDescription</key><string>USB-C</string><key>PortNumber</key><integer>1</integer>\
+         <key>IORegistryEntryChildren</key><array><dict><key>Active</key><false/>\
+         <key>WinningPowerSourceOption</key><dict><key>Max Power (mW)</key><integer>94000</integer></dict>\
+         </dict></array></dict></array>",
+    );
+    assert_eq!(parse_ports(&ports_plist)[0].power_in, None);
+}
+
+// Readings captured from the Quest on 2026-12-20.
+const WEAK: &str = "Current Battery Service state:\n  AC powered: true\n  USB powered: false\n  Max charging current: 1500000\n  Max charging voltage: 5000000\n  Weak Charger: true\n  Charge counter: 1285737\n  status: 3\n  health: 2\n  level: 23\n  scale: 100\n  voltage: 3764\n  temperature: 390\n";
+const GOOD: &str = "  AC powered: true\n  Max charging current: 3000000\n  Max charging voltage: 5000000\n  Weak Charger: false\n  Charge counter: 1597064\n  status: 2\n  level: 32\n  temperature: 420\n";
+
+#[test]
+fn reads_android_battery_report() {
+    let weak = parse_dumpsys_battery(WEAK).unwrap();
+    assert_eq!((weak.level, weak.status, weak.weak), (23, 3, true));
+    assert_eq!(weak.max_current_ua, 1_500_000);
+    assert_eq!(weak.counter_uah, Some(1_285_737));
+    assert_eq!(weak.temp_tenths, Some(390));
+
+    let good = parse_dumpsys_battery(GOOD).unwrap();
+    assert_eq!((good.level, good.status, good.weak), (32, 2, false));
+    assert!(parse_dumpsys_battery("error: closed").is_none());
+}
+
+#[test]
+fn trend_matches_the_rates_measured_by_hand() {
+    // Asleep: 1,208,411 -> 1,458,079 uAh in 301 s was read as "nearly 3 A".
+    let asleep = trend_ma(1_208_411, 1_458_079, 301).unwrap();
+    assert!((2900.0..3050.0).contains(&asleep), "{asleep}");
+    // In the home menu: 1,611,215 -> 1,899,798 uAh in 1026 s was read as "about 1 A".
+    let awake = trend_ma(1_611_215, 1_899_798, 1026).unwrap();
+    assert!((950.0..1050.0).contains(&awake), "{awake}");
+    // Too short a window to trust a stepped counter.
+    assert_eq!(trend_ma(1_000_000, 1_035_000, 60), None);
+}
+
+#[test]
+fn battery_state_follows_the_trend_when_there_is_one() {
+    assert_eq!(battery_state(2, Some(950.0)), "charging");
+    assert_eq!(battery_state(2, Some(10.0)), "holding");
+    // Plugged in and reporting "charging", but losing ground.
+    assert_eq!(battery_state(2, Some(-400.0)), "draining");
+    assert_eq!(battery_state(5, Some(0.0)), "full");
+    // No trend yet: fall back to what the device reports.
+    assert_eq!(battery_state(2, None), "charging");
+    assert_eq!(battery_state(3, None), "draining");
+}
+
+#[test]
+fn mac_battery_states() {
+    let bat = |ext: bool, ma: i64, pct: i64, full: bool| {
+        plist(&format!(
+            "<array><dict><key>CurrentCapacity</key><integer>{pct}</integer>\
+             <key>Amperage</key><integer>{ma}</integer><key>Voltage</key><integer>12000</integer>\
+             <key>ExternalConnected</key><{}/><key>FullyCharged</key><{}/>\
+             <key>TimeRemaining</key><integer>184</integer></dict></array>",
+            if ext { "true" } else { "false" },
+            if full { "true" } else { "false" }
+        ))
+    };
+    let on_battery = parse_mac_battery(&bat(false, -1640, 76, false)).unwrap();
+    assert_eq!(on_battery.state, "on_battery");
+    assert!((on_battery.net_w + 19.68).abs() < 0.01);
+    assert_eq!(parse_mac_battery(&bat(true, 3400, 79, false)).unwrap().state, "charging");
+    // Plugged in, but the charger cannot keep up.
+    assert_eq!(parse_mac_battery(&bat(true, -600, 50, false)).unwrap().state, "draining");
+    assert_eq!(parse_mac_battery(&bat(true, 0, 100, true)).unwrap().state, "full");
+    assert_eq!(parse_mac_battery(&bat(true, 10, 80, false)).unwrap().state, "holding");
+}
+
+#[test]
+fn link_labels_and_icons() {
+    assert_eq!(link_label(480_000_000).as_deref(), Some("480 Mb/s"));
+    assert_eq!(link_label(10_000_000_000).as_deref(), Some("10 Gb/s"));
+    assert_eq!(link_label(0), None);
+    assert_eq!(guess_kind("Quest 3", "Oculus", false), "headset");
+    assert_eq!(guess_kind("Magic Keyboard", "Apple", false), "keyboard");
+    assert_eq!(guess_kind("Widget", "Acme", false), "device");
+}

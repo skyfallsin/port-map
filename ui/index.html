@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Port Map</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1 id="machine-name">This Mac</h1>
+      <p id="machine-model" class="muted"></p>
+    </div>
+    <div id="mac-battery" class="mac-battery" hidden>
+      <div class="cell" aria-hidden="true"><div class="cell-fill" id="mac-fill"></div></div>
+      <div>
+        <p id="mac-battery-line" class="strong"></p>
+        <p id="mac-battery-sub" class="muted"></p>
+      </div>
+    </div>
+  </header>
+
+  <p id="sample-note" class="banner" hidden>Sample data. Nothing here was read from this Mac.</p>
+  <p id="error" class="banner error" role="alert" hidden></p>
+
+  <main>
+    <ol id="ports" class="ports" aria-label="Ports on this Mac"></ol>
+    <section id="unplaced-section" hidden>
+      <h2>Connected, port unknown</h2>
+      <ul id="unplaced" class="tree"></ul>
+    </section>
+  </main>
+
+  <footer>
+    <ul class="legend" aria-label="What the colours mean">
+      <li><span class="dot charging"></span>Gaining charge</li>
+      <li><span class="dot holding"></span>Holding level</li>
+      <li><span class="dot draining"></span>Losing charge while plugged in</li>
+      <li><span class="dot powered"></span>Powered, no battery to read</li>
+    </ul>
+    <p class="muted fine">
+      Battery readings come from this Mac and from Android devices with USB debugging turned on.
+      For everything else the map shows what the port offers, not what the device draws.
+      <span id="updated"></span>
+    </p>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>

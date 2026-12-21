@@ -1,0 +1,143 @@
+:root {
+  color-scheme: light dark;
+
+  --paper: #e9edf1;
+  --panel: #f7f9fb;
+  --ink: #17212b;
+  --muted: #5a6774;
+  --chassis: #c6ced7;
+  --chassis-edge: #aab4bf;
+  --socket: #2a3541;
+  --wire: #9aa6b2;
+  --charging: #14805a;
+  --holding: #a86d00;
+  --draining: #c2352b;
+  --powered: #5a6774;
+
+  @media (prefers-color-scheme: dark) {
+    --paper: #10151b;
+    --panel: #18202a;
+    --ink: #e4eaf0;
+    --muted: #93a0ad;
+    --chassis: #2a343f;
+    --chassis-edge: #3b4753;
+    --socket: #07090c;
+    --wire: #51606e;
+    --charging: #3cc692;
+    --holding: #e3a83b;
+    --draining: #f26b60;
+    --powered: #93a0ad;
+  }
+
+  --rail: 150px;
+  --wire-len: 56px;
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  padding: 28px 32px 24px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+h1 { font-size: 22px; line-height: 1.2; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 14px; font-weight: 600; margin: 28px 0 10px; }
+p { margin: 0; }
+ul, ol { list-style: none; margin: 0; padding: 0; }
+.muted { color: var(--muted); }
+.strong { font-weight: 600; }
+.fine { font-size: 12px; max-width: 78ch; }
+main { flex: 1; }
+
+.top { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
+.mac-battery { display: flex; align-items: center; gap: 12px; text-align: left; }
+.mac-battery[hidden] { display: none; }
+.cell {
+  width: 44px; height: 22px; border: 2px solid var(--ink); border-radius: 6px; padding: 2px; position: relative;
+}
+.cell::after {
+  content: ""; position: absolute; right: -6px; top: 5px; width: 3px; height: 8px;
+  background: var(--ink); border-radius: 0 2px 2px 0;
+}
+.cell-fill { height: 100%; border-radius: 2px; background: var(--state, var(--muted)); }
+
+.banner { background: var(--panel); border-left: 3px solid var(--holding); padding: 8px 12px; border-radius: 0 6px 6px 0; }
+.banner.error { border-left-color: var(--draining); -webkit-user-select: text; user-select: text; }
+
+/* State colour is set once on the element and read by the ring, the wire and the text. */
+.charging, .full { --state: var(--charging); }
+.holding { --state: var(--holding); }
+.draining { --state: var(--draining); }
+.powered, .none, .on_battery { --state: var(--powered); }
+
+/* ----- the Mac's edge, with one row per port ----- */
+.ports { position: relative; }
+.ports::before {
+  /* the body of the Mac, running behind every port */
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--rail);
+  background: var(--chassis); border-right: 2px solid var(--chassis-edge); border-radius: 12px 0 0 12px;
+}
+.port { position: relative; display: grid; grid-template-columns: var(--rail) 1fr; min-height: 64px; }
+.port + .port .port-body { border-top: 1px solid color-mix(in srgb, var(--wire) 35%, transparent); }
+.port-label { position: relative; padding: 14px 30px 14px 16px; }
+.port-label .name { font-weight: 600; }
+.port-label .sub { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.socket { position: absolute; right: 6px; top: 20px; color: var(--socket); display: block; }
+.port-body { padding: 12px 0 12px 0; min-width: 0; }
+.port-empty { padding: 4px 0 0 20px; color: var(--muted); }
+
+/* ----- devices ----- */
+.tree { display: grid; gap: 10px; }
+.device { position: relative; display: grid; grid-template-columns: var(--wire-len) auto 1fr; align-items: start; }
+.wire {
+  height: 4px; margin-top: 18px; border-radius: 0 2px 2px 0;
+  background: var(--state, var(--wire));
+}
+/* Dashes travel the way power travels: out to a device, or in to the Mac. */
+.wire.flow {
+  background: repeating-linear-gradient(90deg, var(--state) 0 10px, color-mix(in srgb, var(--state) 35%, transparent) 10px 16px);
+  background-size: 16px 100%;
+  animation: flow-out 0.9s linear infinite;
+}
+.wire.flow.inward { animation-name: flow-in; }
+@keyframes flow-out { to { background-position: 16px 0; } }
+@keyframes flow-in { to { background-position: -16px 0; } }
+@media (prefers-reduced-motion: reduce) { .wire.flow { animation: none; } }
+
+.badge {
+  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  color: var(--state, var(--muted));
+  border: 2.5px solid var(--state, var(--wire));
+  background: color-mix(in srgb, var(--state, var(--wire)) 14%, var(--panel));
+}
+.badge svg { width: 22px; height: 22px; }
+.info { padding: 0 0 0 12px; min-width: 0; }
+.info .name { font-weight: 600; overflow-wrap: anywhere; }
+.info .status { color: var(--state, var(--ink)); font-weight: 550; }
+.info .detail { font-size: 12px; color: var(--muted); }
+.meter { display: inline-block; vertical-align: middle; width: 64px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--wire) 45%, transparent); margin-right: 8px; overflow: hidden; }
+.meter > span { display: block; height: 100%; background: var(--state); }
+
+/* devices behind a hub or display hang off a vertical run of wire */
+.children { grid-column: 2 / -1; margin: 8px 0 0 19px; padding: 2px 0 0; border-left: 3px solid var(--wire); display: grid; gap: 10px; }
+.children > .device { grid-template-columns: 28px auto 1fr; }
+.children > .device > .wire { height: 3px; border-radius: 0 2px 2px 0; }
+
+footer { display: grid; gap: 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 12px; }
+.legend li { display: flex; align-items: center; gap: 7px; }
+.dot { width: 11px; height: 11px; border-radius: 50%; border: 2.5px solid var(--state); background: color-mix(in srgb, var(--state) 20%, transparent); }
+
+@media (max-width: 620px) {
+  :root { --rail: 104px; --wire-len: 28px; }
+  body { padding: 20px 16px; }
+}
