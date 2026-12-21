@@ -57,6 +57,8 @@ pub struct Port {
     pub power_in: Option<PowerIn>,
     /// Most this port offers a plugged-in device, in watts.
     pub offers_w: Option<f64>,
+    /// Watts the Mac measures leaving this port right now, for everything attached to it.
+    pub draw_w: Option<f64>,
     pub devices: Vec<Device>,
 }
 
@@ -542,7 +544,7 @@ pub fn place(
                 (
                     "Unidentified device",
                     "device",
-                    Some("Attached, but it has not started a data link, so this Mac cannot tell what it is. A device that is switched off charges without one.".to_string()),
+                    Some("Attached, but it has not started a data link, so this Mac cannot tell what it is. A device that is switched off behaves this way.".to_string()),
                 )
             };
             p.devices.push(Device {
@@ -593,6 +595,26 @@ pub fn parse_mac_battery(root: &Value) -> Option<MacBattery> {
         external,
         minutes_remaining: minutes,
     })
+}
+
+/// Watts the Mac measures going out of each USB-C port, keyed by port number.
+/// Only ports the Mac is powering are listed.
+pub fn parse_power_out(root: &Value) -> HashMap<i64, f64> {
+    let mut out = HashMap::new();
+    let Some(n) = root.as_array().and_then(|a| a.first()) else { return out };
+    let Some(list) = get(n, "PowerOutDetails").and_then(|v| v.as_array()) else { return out };
+    for e in list {
+        if let (Some(port), Some(mw)) = (i(e, "PortIndex"), i(e, "Watts")) {
+            out.insert(port, mw as f64 / 1000.0);
+        }
+    }
+    out
+}
+
+pub fn apply_power_out(ports: &mut [Port], out: &HashMap<i64, f64>) {
+    for p in ports.iter_mut().filter(|p| p.kind == "USB-C" && p.connected) {
+        p.draw_w = out.get(&p.number).copied();
+    }
 }
 
 // ---------- Android devices over adb ----------
@@ -860,12 +882,11 @@ pub fn snapshot(demo: bool) -> Snapshot {
     }
 
     let short = Duration::from_secs(3);
+    let battery_plist = run_plist("ioreg", &["-a", "-r", "-c", "AppleSmartBattery"]);
     let machine = Machine {
         name: run_text("scutil", &["--get", "ComputerName"], short).unwrap_or_else(|| "This Mac".into()),
         model: run_text("sysctl", &["-n", "hw.model"], short).unwrap_or_default(),
-        battery: run_plist("ioreg", &["-a", "-r", "-c", "AppleSmartBattery"])
-            .as_ref()
-            .and_then(parse_mac_battery),
+        battery: battery_plist.as_ref().and_then(parse_mac_battery),
     };
 
     let mut ports = run_plist("ioreg", &["-a", "-r", "-c", "IOPort", "-l"])
@@ -889,6 +910,9 @@ pub fn snapshot(demo: bool) -> Snapshot {
     };
 
     let mut unplaced = place(&mut ports, controllers, &thunderbolt);
+    if let Some(b) = battery_plist.as_ref() {
+        apply_power_out(&mut ports, &parse_power_out(b));
+    }
     attach_adb(&mut ports, &mut unplaced);
 
     let path = memory_path();
@@ -972,8 +996,8 @@ pub fn demo_snapshot() -> Snapshot {
         ports: vec![
             port("MagSafe 3", 1, vec![], None, &[]),
             p1,
-            port("USB-C", 2, vec![tablet], Some(15.0), &["CC", "USB2"]),
-            port("USB-C", 3, vec![quest], Some(15.0), &["CC", "USB3"]),
+            Port { draw_w: Some(6.1), ..port("USB-C", 2, vec![tablet], Some(15.0), &["CC", "USB2"]) },
+            Port { draw_w: Some(14.2), ..port("USB-C", 3, vec![quest], Some(15.0), &["CC", "USB3"]) },
             port("HDMI", 1, vec![], None, &[]),
             port("SD Card", 1, vec![], None, &[]),
         ],

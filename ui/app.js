@@ -43,10 +43,19 @@ function supplierState(mac) {
   return mac.state === 'draining' ? 'draining' : mac.state === 'holding' ? 'holding' : 'charging';
 }
 
-function statusText(d) {
+// What can be said about a device that reports no battery, from what the port measures.
+function drawText(d, port) {
+  if (!port || port.draw_w == null) return d.note ? 'No data link' : 'Powered, no battery to read';
+  const w = port.draw_w;
+  const on = d.note ? 'Off or not sharing data' : 'On';
+  if (w < 0.3) return `${on}, drawing almost nothing`;
+  return `${on}, drawing ${watts(w)}`;
+}
+
+function statusText(d, port) {
   const b = d.battery;
   if (d.state === 'supplying') return `Sending ${watts(d.supplies_w)} to this Mac`;
-  if (!b) return d.state === 'none' ? (d.note ? 'No data link' : 'Connected') : 'Powered, no battery to read';
+  if (!b) return d.state === 'none' && !d.note ? 'Connected' : drawText(d, port);
   const rate = b.net_ma == null ? '' : `, ${b.net_ma >= 0 ? 'gaining' : 'losing'} about ${amps(b.net_ma)}`;
   switch (d.state) {
     case 'full': return 'Full';
@@ -70,7 +79,7 @@ function detailText(d) {
   return text ? text[0].toUpperCase() + text.slice(1) : '';
 }
 
-function deviceNode(d, mac) {
+function deviceNode(d, mac, port) {
   const state = d.state === 'supplying' ? supplierState(mac) : d.state;
   const li = el('li', `device ${state}`);
 
@@ -96,7 +105,7 @@ function deviceNode(d, mac) {
     meter.append(fill);
     status.append(meter, document.createTextNode(`${d.battery.percent}%. `));
   }
-  status.append(document.createTextNode(statusText(d)));
+  status.append(document.createTextNode(statusText(d, port)));
   info.append(status);
   const detail = detailText(d);
   if (detail) info.append(el('p', 'detail', detail));
@@ -114,7 +123,11 @@ function portNode(p, mac, sameKindCount) {
   const li = el('li', 'port');
   const label = el('div', 'port-label');
   label.append(el('p', 'name', sameKindCount > 1 ? `${p.kind} ${p.number}` : p.kind));
-  const sub = p.power_in ? `Taking ${watts(p.power_in.watts)}` : p.offers_w != null ? `Gives up to ${watts(p.offers_w)}` : '';
+  const sub = p.power_in
+    ? `Taking ${watts(p.power_in.watts)}`
+    : p.draw_w != null && p.offers_w != null ? `Giving ${watts(p.draw_w)} of ${watts(p.offers_w)}`
+    : p.draw_w != null ? `Giving ${watts(p.draw_w)}`
+    : p.offers_w != null ? `Gives up to ${watts(p.offers_w)}` : '';
   if (sub) label.append(el('p', 'sub', sub));
   label.insertAdjacentHTML('beforeend', SOCKETS[p.kind] || SOCKETS['USB-C']);
   li.append(label);
@@ -122,7 +135,7 @@ function portNode(p, mac, sameKindCount) {
   const body = el('div', 'port-body');
   if (p.devices.length) {
     const ul = el('ul', 'tree');
-    p.devices.forEach((d) => ul.append(deviceNode(d, mac)));
+    p.devices.forEach((d) => ul.append(deviceNode(d, mac, p)));
     body.append(ul);
   } else {
     body.append(el('p', 'port-empty', 'Nothing plugged in'));

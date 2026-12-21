@@ -328,3 +328,23 @@ fn a_device_without_a_data_link_is_named_after_the_last_one_on_that_port() {
     assert_eq!(p2.devices[0].name, "Unidentified device");
     assert!(!p2.devices[0].guessed);
 }
+
+#[test]
+fn measured_power_out_lands_on_the_port_that_is_giving_it() {
+    // Recorded 2026-12-21 with the Quest attached to USB-C 1 and sending no data.
+    let battery = plist(
+        "<array><dict><key>PowerOutDetails</key><array><dict>\
+         <key>PortIndex</key><integer>1</integer><key>Watts</key><integer>2264</integer>\
+         <key>Current</key><integer>432</integer><key>PDPowermW</key><integer>15000</integer>\
+         </dict></array></dict></array>",
+    );
+    let out = parse_power_out(&battery);
+    assert_eq!(out.get(&1), Some(&2.264));
+
+    let mut ports = port3_with_quest();
+    apply_power_out(&mut ports, &out);
+    let p1 = ports.iter().find(|p| p.kind == "USB-C" && p.number == 1).unwrap();
+    assert_eq!(p1.draw_w, Some(2.264));
+    let p3 = ports.iter().find(|p| p.kind == "USB-C" && p.number == 3).unwrap();
+    assert_eq!(p3.draw_w, None);
+}
