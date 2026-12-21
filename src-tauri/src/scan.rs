@@ -10,7 +10,8 @@
 //! Parsing and shaping are pure functions over plist values so they can be tested from fixtures.
 
 use plist::Value;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::collections::{HashMap, VecDeque};
 use std::io::{Cursor, Read};
 use std::process::{Command, Stdio};
@@ -81,10 +82,19 @@ pub struct Device {
     pub battery: Option<DeviceBattery>,
     /// A plain sentence shown under the device when there is something to explain.
     pub note: Option<String>,
+    /// The name comes from memory of this port, not from the device itself.
+    pub guessed: bool,
     /// charging | holding | draining | full | powered | supplying | none
     pub state: String,
     pub children: Vec<Device>,
 
+    #[serde(skip)]
+    pub vid: i64,
+    #[serde(skip)]
+    pub pid: i64,
+    /// How good the name is: 1 = what the USB device calls itself, 2 = its model name over adb.
+    #[serde(skip)]
+    pub name_rank: u8,
     #[serde(skip)]
     pub serial: String,
     #[serde(skip)]
@@ -283,6 +293,9 @@ fn shape(nodes: &[Value], parent_limit_ma: Option<i64>) -> Vec<Device> {
             offered_w: parent_limit_ma.map(|ma| ma as f64 * 5.0 / 1000.0),
             state: "powered".into(),
             serial: s(n, "USB Serial Number"),
+            vid: i(n, "idVendor").unwrap_or(0),
+            pid: i(n, "idProduct").unwrap_or(0),
+            name_rank: 1,
             location: i(n, "locationID").unwrap_or(-1),
             is_hub,
             raw_vendor: vendor.clone(),
@@ -710,6 +723,7 @@ fn attach_adb(ports: &mut [Port], unplaced: &mut [Device]) {
 
         if let Some(m) = model {
             dev.name = m;
+            dev.name_rank = 2;
         }
         dev.state = battery_state(bat.status, net).into();
         let watts = (bat.max_current_ua as f64 / 1e6) * (bat.max_voltage_uv as f64 / 1e6);
@@ -723,6 +737,115 @@ fn attach_adb(ports: &mut [Port], unplaced: &mut [Device]) {
         });
     }
     history().lock().unwrap().retain(|k, _| seen.contains(k));
+}
+
+// ---------- remembering devices ----------
+
+#[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq)]
+pub struct Known {
+    pub name: String,
+    pub vendor: String,
+    pub kind: String,
+    pub rank: u8,
+}
+
+/// Best name learned for each device, and the last device identified on each port.
+/// Devices are keyed by USB vendor id, product id and serial number.
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
+pub struct Memory {
+    pub devices: BTreeMap<String, Known>,
+    pub ports: BTreeMap<String, String>,
+}
+
+pub fn device_key(d: &Device) -> Option<String> {
+    (d.vid > 0).then(|| format!("usb:{:04x}:{:04x}:{}", d.vid, d.pid, d.serial))
+}
+
+fn memory_path() -> std::path::PathBuf {
+    let home = std::env::var("HOME").unwrap_or_default();
+    std::path::PathBuf::from(home).join("Library/Application Support/Port Map/devices.json")
+}
+
+impl Memory {
+    pub fn load(path: &std::path::Path) -> Memory {
+        std::fs::read(path)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self, path: &std::path::Path) {
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        if let Ok(text) = serde_json::to_vec_pretty(self) {
+            let tmp = path.with_extension("json.tmp");
+            if std::fs::write(&tmp, text).is_ok() {
+                let _ = std::fs::rename(&tmp, path);
+            }
+        }
+    }
+
+    fn learn(&mut self, devs: &mut [Device]) -> bool {
+        let mut changed = false;
+        for d in devs.iter_mut() {
+            if let Some(key) = device_key(d) {
+                match self.devices.get(&key) {
+                    // A better name was learned earlier: keep showing it.
+                    Some(k) if k.rank > d.name_rank => {
+                        d.name = k.name.clone();
+                        d.vendor = k.vendor.clone();
+                        d.kind = k.kind.clone();
+                    }
+                    Some(k) if k.name == d.name && k.kind == d.kind && k.rank == d.name_rank => {}
+                    _ => {
+                        let known = Known {
+                            name: d.name.clone(),
+                            vendor: d.vendor.clone(),
+                            kind: d.kind.clone(),
+                            rank: d.name_rank,
+                        };
+                        self.devices.insert(key, known);
+                        changed = true;
+                    }
+                }
+            }
+            changed |= self.learn(&mut d.children);
+        }
+        changed
+    }
+
+    /// Records what is seen, swaps in better names learned earlier, and names a device that
+    /// is attached without a data link after the last one identified on that port.
+    /// Returns true when there is something new to save.
+    pub fn apply(&mut self, ports: &mut [Port], unplaced: &mut [Device]) -> bool {
+        let mut changed = self.learn(unplaced);
+        for p in ports.iter_mut() {
+            changed |= self.learn(&mut p.devices);
+            let port_key = format!("{} {}", p.kind, p.number);
+            let Some(top) = p.devices.first_mut() else { continue };
+            if let Some(key) = device_key(top) {
+                if self.ports.get(&port_key) != Some(&key) {
+                    self.ports.insert(port_key, key);
+                    changed = true;
+                }
+            } else if top.note.is_some() && top.vid == 0 {
+                let known = self.ports.get(&port_key).and_then(|k| self.devices.get(k));
+                if let Some(k) = known {
+                    top.name = k.name.clone();
+                    top.vendor = k.vendor.clone();
+                    top.kind = k.kind.clone();
+                    top.guessed = true;
+                    top.note = Some(
+                        "This was the last device identified on this port. Something is attached now \
+                         without a data link, so the name is a guess."
+                            .into(),
+                    );
+                }
+            }
+        }
+        changed
+    }
 }
 
 // ---------- putting it together ----------
@@ -767,6 +890,12 @@ pub fn snapshot(demo: bool) -> Snapshot {
 
     let mut unplaced = place(&mut ports, controllers, &thunderbolt);
     attach_adb(&mut ports, &mut unplaced);
+
+    let path = memory_path();
+    let mut memory = Memory::load(&path);
+    if memory.apply(&mut ports, &mut unplaced) {
+        memory.save(&path);
+    }
 
     Snapshot { machine, ports, unplaced, demo: false, taken_at_ms }
 }

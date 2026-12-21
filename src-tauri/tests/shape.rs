@@ -17,9 +17,12 @@ fn node(name: &str, vendor: &str, class: i64, loc: i64, bps: i64, limit: Option<
          <key>USB Vendor Name</key><string>{vendor}</string>\
          <key>USB Serial Number</key><string>{serial}</string>\
          <key>bDeviceClass</key><integer>{class}</integer>\
+         <key>idVendor</key><integer>{}</integer><key>idProduct</key><integer>{}</integer>\
          <key>locationID</key><integer>{loc}</integer>\
          <key>UsbLinkSpeed</key><integer>{bps}</integer>{limit}\
-         <key>IORegistryEntryChildren</key><array>{kids}</array></dict>"
+         <key>IORegistryEntryChildren</key><array>{kids}</array></dict>",
+        1000 + vendor.len(),
+        2000 + name.len()
     )
 }
 
@@ -266,4 +269,62 @@ fn an_attached_device_with_no_data_link_says_so() {
     let d = &ports[0].devices[0];
     assert_eq!(d.name, "Unidentified device");
     assert!(d.note.as_deref().unwrap().contains("has not started a data link"));
+}
+
+fn port3_with_quest() -> Vec<Port> {
+    let mut ports = parse_ports(&ports_fixture());
+    let tb: HashMap<i64, (String, String)> = [(1, ("Studio Display".to_string(), "Apple Inc.".to_string()))].into();
+    place(&mut ports, parse_usb(&usb_fixture()), &tb);
+    ports
+}
+
+#[test]
+fn a_better_name_is_remembered_and_shown_next_time() {
+    let mut memory = Memory::default();
+
+    // First sight, with adb supplying the model name.
+    let mut ports = port3_with_quest();
+    ports[3].devices[0].name = "Quest 3S".into();
+    ports[3].devices[0].name_rank = 2;
+    assert!(memory.apply(&mut ports, &mut []));
+    assert!(!memory.apply(&mut ports, &mut []), "nothing new the second time");
+
+    // Later, without adb, the USB name alone is "Quest 3".
+    let mut later = port3_with_quest();
+    assert_eq!(later[3].devices[0].name, "Quest 3");
+    assert!(!memory.apply(&mut later, &mut []));
+    assert_eq!(later[3].devices[0].name, "Quest 3S");
+    assert!(!later[3].devices[0].guessed);
+
+    // The remembered name survives a save and load.
+    let path = std::env::temp_dir().join(format!("port-map-test-{}.json", std::process::id()));
+    memory.save(&path);
+    assert_eq!(Memory::load(&path), memory);
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn a_device_without_a_data_link_is_named_after_the_last_one_on_that_port() {
+    let mut memory = Memory::default();
+    let mut ports = port3_with_quest();
+    memory.apply(&mut ports, &mut []);
+
+    let silent = plist(
+        "<array><dict><key>PortTypeDescription</key><string>USB-C</string><key>PortNumber</key><integer>3</integer>\
+         <key>ConnectionActive</key><true/><key>TransportsActive</key><array><string>CC</string></array></dict>\
+         <dict><key>PortTypeDescription</key><string>USB-C</string><key>PortNumber</key><integer>2</integer>\
+         <key>ConnectionActive</key><true/><key>TransportsActive</key><array><string>CC</string></array></dict></array>",
+    );
+    let mut now = parse_ports(&silent);
+    place(&mut now, vec![], &HashMap::new());
+    assert!(!memory.apply(&mut now, &mut []));
+
+    // Port 3 was identified before; port 2 never was.
+    let p3 = now.iter().find(|p| p.number == 3).unwrap();
+    assert_eq!(p3.devices[0].name, "Quest 3");
+    assert_eq!(p3.devices[0].kind, "headset");
+    assert!(p3.devices[0].guessed);
+    let p2 = now.iter().find(|p| p.number == 2).unwrap();
+    assert_eq!(p2.devices[0].name, "Unidentified device");
+    assert!(!p2.devices[0].guessed);
 }

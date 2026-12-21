@@ -85,7 +85,7 @@ function deviceNode(d, mac) {
   li.append(badge);
 
   const info = el('div', 'info');
-  info.append(el('p', 'name', d.name || 'Unnamed device'));
+  info.append(el('p', 'name', (d.guessed ? 'Probably ' : '') + (d.name || 'Unnamed device')));
   const status = el('p', 'status');
   if (d.battery) {
     const meter = el('span', 'meter');
