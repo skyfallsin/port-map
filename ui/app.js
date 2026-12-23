@@ -1,3 +1,5 @@
+import { renderNode } from "./vendor/render-dom.mjs";
+
 const ICONS = {
   headset: '<path d="M3 10a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v4a3 3 0 0 1-3 3h-2.2a2 2 0 0 1-1.7-.9l-.5-.8a1.9 1.9 0 0 0-3.2 0l-.5.8a2 2 0 0 1-1.7.9H6a3 3 0 0 1-3-3z"/>',
   hub: '<rect x="3" y="9" width="18" height="6" rx="2"/><path d="M7 12h.01M11 12h.01M15 12h.01M12 9V5M12 5l-2 2M12 5l2 2"/>',
@@ -77,8 +79,15 @@ function detailText(d) {
 
 const svg = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 
-// One row of the tree. `flow` is 'down' (power moving away from the wall), or absent.
-function row({ icon, state, title, status, detail, battery, flow, quiet, children }) {
+// A block describing one tree row. The engine renders it through the `node`
+// adapter below; the props here are plain data, computed from the snapshot.
+function node(props, children) {
+  return { type: "node", props, children: (children || []).filter(Boolean) };
+}
+
+// The `node` adapter: turn one row's resolved props + already-rendered child
+// elements into the DOM. This is the single place port-map draws a row.
+function rowEl({ icon, state, title, status, detail, battery, flow, quiet }, childEls) {
   const li = el('li', `node ${state || 'none'}${quiet ? ' quiet' : ''}`);
   const wire = el('div', 'wire');
   if (flow) wire.classList.add('flow');
@@ -105,16 +114,19 @@ function row({ icon, state, title, status, detail, battery, flow, quiet, childre
   }
   li.append(read);
 
-  if (children && children.length) {
+  if (childEls && childEls.length) {
     const ul = el('ul', 'children');
-    ul.append(...children);
+    ul.append(...childEls);
     li.append(ul);
   }
   return li;
 }
 
+const adapter = { node: (props, childEls) => rowEl(props, childEls) };
+const block = (b) => renderNode(b, adapter, { data: {} });
+
 function deviceRow(d, mac, port) {
-  return row({
+  return node({
     icon: d.kind,
     state: d.state,
     title: (d.guessed ? 'Probably ' : '') + (d.name || 'Unnamed device'),
@@ -122,13 +134,12 @@ function deviceRow(d, mac, port) {
     detail: detailText(d),
     battery: d.battery ? d.battery.percent : null,
     flow: !!d.battery && d.state !== 'full',
-    children: (d.children || []).map((c) => deviceRow(c, mac, null)),
-  });
+  }, (d.children || []).map((c) => deviceRow(c, mac, null)));
 }
 
 function portRow(p, mac, label) {
   if (!p.devices.length) {
-    return row({
+    return node({
       icon: 'socket',
       quiet: true,
       title: label,
@@ -138,13 +149,12 @@ function portRow(p, mac, label) {
   const giving = p.draw_w != null && p.offers_w != null ? `Giving ${watts(p.draw_w)} of ${watts(p.offers_w)}`
     : p.draw_w != null ? `Giving ${watts(p.draw_w)}`
     : p.offers_w != null ? `Gives up to ${watts(p.offers_w)}` : '';
-  return row({
+  return node({
     icon: 'socket',
     state: 'powered',
     title: label,
     status: giving,
-    children: p.devices.map((d) => deviceRow(d, mac, p)),
-  });
+  }, p.devices.map((d) => deviceRow(d, mac, p)));
 }
 
 function macStatus(b) {
@@ -169,7 +179,7 @@ function buildTree(snap) {
   const label = (p) => (counts[p.kind] > 1 ? `${p.kind} ${p.number}` : p.kind);
 
   const feed = snap.ports.find((p) => p.power_in && p.devices.length);
-  const macRow = (via) => row({
+  const macRow = (via) => node({
     icon: 'laptop',
     state: mac ? mac.state : 'powered',
     title: snap.machine.name || 'This Mac',
@@ -177,40 +187,39 @@ function buildTree(snap) {
     detail: via ? `Plugged in at ${label(via)}, taking ${watts(via.power_in.watts)}` : '',
     battery: mac ? mac.percent : null,
     flow: !!via,
-    children: snap.ports.filter((p) => p !== via).map((p) => portRow(p, mac, label(p))),
-  });
+  }, snap.ports.filter((p) => p !== via).map((p) => portRow(p, mac, label(p))));
 
   if (!feed) return [macRow(null)];
 
   const source = feed.devices[0];
-  const sourceRow = row({
+  const sourceRow = node({
     icon: source.kind,
     state: supplierState(mac),
     title: source.name,
     status: `Sending ${watts(feed.power_in.watts)} to this Mac`,
     detail: source.link === 'Thunderbolt' ? 'Thunderbolt link' : '',
     flow: true,
-    children: [
-      macRow(feed),
-      ...(source.children || []).map((c) => deviceRow(c, mac, null)),
-      ...feed.devices.slice(1).map((d) => deviceRow(d, mac, null)),
-    ],
-  });
-  return [row({
+  }, [
+    macRow(feed),
+    ...(source.children || []).map((c) => deviceRow(c, mac, null)),
+    ...feed.devices.slice(1).map((d) => deviceRow(d, mac, null)),
+  ]);
+  return [node({
     icon: 'wall',
     state: 'powered',
     title: 'Wall outlet',
     detail: 'Assumed. This Mac cannot see power cords, only that power is arriving.',
-    children: [sourceRow],
-  })];
+  }, [sourceRow])];
 }
 
 function render(snap) {
   document.getElementById('sample-note').hidden = !snap.demo;
-  document.getElementById('ports').replaceChildren(...buildTree(snap));
+  document.getElementById('ports').replaceChildren(...buildTree(snap).map(block));
   const section = document.getElementById('unplaced-section');
   section.hidden = !snap.unplaced.length;
-  document.getElementById('unplaced').replaceChildren(...snap.unplaced.map((d) => deviceRow(d, snap.machine.battery, null)));
+  document.getElementById('unplaced').replaceChildren(
+    ...snap.unplaced.map((d) => block(deviceRow(d, snap.machine.battery, null))),
+  );
 }
 
 async function read() {
