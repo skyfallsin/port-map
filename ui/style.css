@@ -57,9 +57,8 @@ main { flex: 1; }
 .guide i.cont { position: absolute; left: 14px; top: 0; bottom: 0; width: 1px; background: var(--ink); transform: translateX(-50%); }
 .guide.mid::before, .guide.last::before { content: ""; position: absolute; left: 14px; top: 0; height: 30px; background: var(--ink); transform: translateX(-50%); }
 .guide.mid::after, .guide.last::after { content: ""; position: absolute; left: 14px; top: 30px; width: 14px; background: var(--ink); transform: translateY(-50%); }
-.guide.w1::before { width: 1px; } .guide.w1::after { height: 1px; }
-.guide.w2::before { width: 2px; } .guide.w2::after { height: 2px; }
-.guide.w3::before { width: 3px; } .guide.w3::after { height: 3px; }
+.guide.w1::before, .guide.w2::before, .guide.w3::before { width: 1px; }
+.guide.w1::after, .guide.w2::after, .guide.w3::after { height: 1px; }
 .badge { flex: 0 0 24px; align-self: center; display: grid; place-items: center; color: var(--ink); margin-right: 10px; }
 .badge svg { width: 20px; height: 20px; }
 .dtext { align-self: center; min-width: 0; padding: 10px 0; }
