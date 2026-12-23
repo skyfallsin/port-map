@@ -1,37 +1,6 @@
+/* Values come from ui/tokens.css, generated from design/tokens.json. */
 :root {
-  color-scheme: light dark;
-
-  --paper: #f4f5f6;
-  --panel: #ffffff;
-  --ink: #0e1116;
-  --muted: #626a73;
-  --rule: #dfe2e6;
-  --chassis: #c6ced7;
-  --chassis-edge: #aab4bf;
-  --socket: #2a3541;
-  --wire: #b4bac1;
-  --charging: #14805a;
-  --holding: #a86d00;
-  --draining: #c2352b;
-  --powered: #5a6774;
-
-  @media (prefers-color-scheme: dark) {
-    --paper: #0c0e11;
-    --panel: #14171b;
-    --ink: #eceef1;
-    --muted: #8b939c;
-    --rule: #22262c;
-    --chassis: #2a343f;
-    --chassis-edge: #3b4753;
-    --socket: #07090c;
-    --wire: #3a4048;
-    --charging: #3cc692;
-    --holding: #e3a83b;
-    --draining: #f26b60;
-    --powered: #93a0ad;
-  }
-
-  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  font: var(--font-size-base)/var(--font-lineHeight-base) var(--font-family);
   font-variant-numeric: tabular-nums;
 }
 
@@ -40,26 +9,26 @@ html, body { margin: 0; }
 body {
   background: var(--paper);
   color: var(--ink);
-  padding: 22px 28px 20px;
+  padding: var(--space-6) var(--space-7) var(--space-5);
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--space-4);
   -webkit-user-select: none;
   user-select: none;
   cursor: default;
 }
-h1 { font-size: 22px; line-height: 1.2; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
-h2 { font-size: 14px; font-weight: 600; margin: 28px 0 10px; }
+h1 { font-size: var(--font-size-title); line-height: var(--font-lineHeight-title); font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: var(--font-size-heading); font-weight: 600; margin: var(--space-7) 0 var(--space-2); }
 p { margin: 0; }
 ul, ol { list-style: none; margin: 0; padding: 0; }
 .muted { color: var(--muted); }
 .strong { font-weight: 600; }
-.fine { font-size: 12px; max-width: 78ch; }
+.fine { font-size: var(--font-size-small); max-width: 78ch; }
 main { flex: 1; }
 
 
-.banner { background: var(--panel); border-left: 2px solid var(--holding); padding: 8px 12px; }
+.banner { background: var(--panel); border-left: 2px solid var(--holding); padding: var(--space-2) var(--space-3); }
 .banner.error { border-left-color: var(--draining); -webkit-user-select: text; user-select: text; }
 
 /* State colour is set once on the element and read by the ring, the wire and the text. */
@@ -98,7 +67,7 @@ main { flex: 1; }
 .badge svg { width: 17px; height: 17px; }
 .info { padding-left: 12px !important; min-width: 0; }
 .info .name { font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.info .detail { font-size: 12px; color: var(--muted); max-width: 70ch; }
+.info .detail { font-size: var(--font-size-small); color: var(--muted); max-width: 70ch; }
 .reading { text-align: right; padding-left: 20px !important; align-self: stretch; display: grid; align-content: center; justify-items: end; gap: 5px; }
 .reading:empty::after { content: "\00a0"; }
 .reading .status { color: var(--state, var(--ink)); font-weight: 550; white-space: pre; }
@@ -118,7 +87,7 @@ main { flex: 1; }
 .children > .node:last-child::before { bottom: auto; height: 23px; }
 
 footer { display: grid; gap: 10px; }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: var(--font-size-small); }
 .legend li { display: flex; align-items: center; gap: 7px; }
 .dot { width: 9px; height: 9px; background: var(--state); }
 
