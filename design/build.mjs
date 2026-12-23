@@ -17,7 +17,7 @@ writeFileSync(join(ui, "tokens.css"), tokensToCss(tokens));
 console.log("wrote ui/tokens.css");
 
 mkdirSync(join(ui, "vendor"), { recursive: true });
-for (const f of ["render-dom.mjs"]) {
+for (const f of ["resolve.mjs", "render-dom.mjs"]) {
   copyFileSync(join(kit, "engine", f), join(ui, "vendor", f));
   console.log(`vendored ui/vendor/${f}`);
 }
