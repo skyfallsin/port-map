@@ -46,6 +46,13 @@ pub struct MacBattery {
     pub net_w: f64,
     pub external: bool,
     pub minutes_remaining: Option<i64>,
+    /// Battery health, for the detail panel.
+    pub cycle_count: Option<i64>,
+    pub health_pct: Option<i64>,
+    pub full_mah: Option<i64>,
+    pub design_mah: Option<i64>,
+    pub temp_c: Option<f64>,
+    pub condition: String,
     #[serde(skip)]
     pub ma: i64,
     #[serde(skip)]
@@ -95,6 +102,8 @@ pub struct Device {
     /// charging | holding | draining | full | powered | supplying | none
     pub state: String,
     pub children: Vec<Device>,
+    /// Identity shown in the detail panel (serial, USB id, firmware). Present for real USB devices.
+    pub detail: Option<DeviceDetail>,
 
     #[serde(skip)]
     pub vid: i64,
@@ -128,6 +137,18 @@ pub struct DeviceBattery {
     pub net_ma: Option<f64>,
     pub trend_secs: Option<u64>,
     pub temp_c: Option<f64>,
+}
+
+#[derive(Serialize, Clone, Default, Debug)]
+pub struct DeviceDetail {
+    /// Serial string the device reports; empty when it has none.
+    pub serial: String,
+    /// USB vendor:product, e.g. "1177:5985".
+    pub usb_id: String,
+    /// Firmware / device release, e.g. "1.00".
+    pub firmware: String,
+    /// Human link speed, e.g. "480 Mb/s".
+    pub speed: String,
 }
 
 // ---------- small helpers ----------
@@ -232,7 +253,11 @@ pub fn guess_kind(name: &str, vendor: &str, is_hub: bool) -> &'static str {
         "pointer"
     } else if has(&["iphone", "ipad", "pixel", "galaxy", "android", "phone"]) {
         "phone"
-    } else if has(&["audio", "microphone", "speaker", "headphone", "dac", "headset"]) {
+    } else if has(&[
+        "audio", "microphone", "speaker", "headphone", "dac", "headset",
+        "steinberg", "yamaha", "focusrite", "scarlett", "presonus", "motu",
+        "audient", "ixo", "mpk", "akai", "midi",
+    ]) {
         "audio"
     } else if has(&["ethernet", "lan", "network"]) {
         "network"
@@ -293,6 +318,16 @@ fn shape(nodes: &[Value], parent_limit_ma: Option<i64>) -> Vec<Device> {
         let mut children = shape(kids(n), own_limit);
         let is_hub = class == 9 || name.to_lowercase().ends_with("hub");
         let bps = i(n, "UsbLinkSpeed").unwrap_or(0);
+        let vid = i(n, "idVendor").unwrap_or(0);
+        let pid = i(n, "idProduct").unwrap_or(0);
+        let bcd = i(n, "bcdDevice").unwrap_or(0);
+        let serial = s(n, "USB Serial Number");
+        let detail = (vid > 0).then(|| DeviceDetail {
+            serial: serial.clone(),
+            usb_id: format!("{:04x}:{:04x}", vid, pid),
+            firmware: if bcd > 0 { format!("{:x}.{:02x}", bcd >> 8, bcd & 0xff) } else { String::new() },
+            speed: link_label(bps).unwrap_or_default(),
+        });
 
         let mut dev = Device {
             kind: String::new(),
@@ -300,9 +335,10 @@ fn shape(nodes: &[Value], parent_limit_ma: Option<i64>) -> Vec<Device> {
             link_bps: bps,
             offered_w: parent_limit_ma.map(|ma| ma as f64 * 5.0 / 1000.0),
             state: "powered".into(),
-            serial: s(n, "USB Serial Number"),
-            vid: i(n, "idVendor").unwrap_or(0),
-            pid: i(n, "idProduct").unwrap_or(0),
+            serial,
+            vid,
+            pid,
+            detail,
             name_rank: 1,
             location: i(n, "locationID").unwrap_or(-1),
             is_hub,
@@ -594,12 +630,31 @@ pub fn parse_mac_battery(root: &Value) -> Option<MacBattery> {
         "holding"
     };
     let minutes = i(n, "TimeRemaining").filter(|m| *m > 0 && *m < 6000);
+    let bd = get(n, "BatteryData");
+    let bget = |key: &str| bd.and_then(|d| i(d, key)).filter(|c| *c > 0);
+    let design = bget("DesignCapacity");
+    let full_mah = bget("NominalChargeCapacity").or_else(|| bget("FullChargeCapacity"));
+    let health = match (full_mah, design) {
+        (Some(f), Some(d)) if d > 0 => Some(((f as f64 / d as f64) * 100.0).round() as i64),
+        _ => None,
+    };
+    let condition = match health {
+        Some(h) if h >= 80 => "Normal",
+        Some(_) => "Service recommended",
+        None => "",
+    };
     Some(MacBattery {
         percent,
         state: state.into(),
         net_w: (ma as f64 / 1000.0) * (mv as f64 / 1000.0),
         external,
         minutes_remaining: minutes,
+        cycle_count: i(n, "CycleCount").filter(|c| *c >= 0),
+        health_pct: health,
+        full_mah,
+        design_mah: design,
+        temp_c: i(n, "Temperature").or_else(|| bd.and_then(|d| i(d, "Temperature"))).map(|t| t as f64 / 100.0),
+        condition: condition.into(),
         ma,
         mv,
         full_flag: full,

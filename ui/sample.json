@@ -7,7 +7,13 @@
       "state": "charging",
       "net_w": 41.0,
       "external": true,
-      "minutes_remaining": 61
+      "minutes_remaining": 61,
+      "cycle_count": 214,
+      "health_pct": 91,
+      "full_mah": 6802,
+      "design_mah": 7470,
+      "temp_c": 31.0,
+      "condition": "Normal"
     }
   },
   "ports": [
@@ -166,6 +172,7 @@
           "link": "5 Gb/s",
           "offered_w": 15.0,
           "supplies_w": null,
+          "detail": { "serial": "2G0YC1ZF9M0GJM", "usb_id": "2833:5018", "firmware": "5.10", "speed": "5 Gb/s" },
           "battery": {
             "percent": 38,
             "negotiated_w": 15.0,

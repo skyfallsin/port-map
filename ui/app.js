@@ -61,6 +61,7 @@ function deviceRow(d, port, where, role) {
     link: d.note ? "No data link" : d.link || "",
     power: powerOf(d, port),
     battery: batteryOf(d),
+    raw: { device: d, where: where || "" },
   }, (d.children || []).map((c) => deviceRow(c, null, "", "twig")));
 }
 
@@ -96,6 +97,7 @@ function buildNested(snap) {
     link: via ? "Thunderbolt" : "",
     power: via ? { w: via.power_in.watts, sub: "in", frac: 1, solid: true } : null,
     battery: macBat(mac),
+    raw: { mac: { machine: snap.machine, battery: mac, charger: via ? { name: via.devices[0].name, watts: via.power_in.watts } : null } },
   }, macKids());
 
   if (!feed) return [macNode(null)];
@@ -159,6 +161,7 @@ function rowEl(r) {
   if (r.detail) txt.append(el("div", "detail", r.detail));
   dev.append(txt);
   row.append(dev, el("div", "cell link", r.link || ""), cellPower(r.power), cellBattery(r.battery));
+  if (r.raw && (r.raw.device || r.raw.mac)) { row.classList.add("clickable"); row.addEventListener("click", () => openDrawer(r)); }
   return row;
 }
 const header = () => { const h = el("div", "prow head"); ["Device", "Link", "Power", "Battery"].forEach((t) => h.append(el("div", "cell", t))); return h; };
@@ -166,7 +169,97 @@ const header = () => { const h = el("div", "prow head"); ["Device", "Link", "Pow
 const adapter = {
   ptable: (p, kids) => { const t = el("div", "ptable"); t.append(header(), ...kids); return t; },
   prow: (p) => rowEl(p),
+  ppanel: (p, kids) => {
+    const w = el("div", "panel");
+    const head = el("div", "panel-head");
+    const badge = el("span", "badge"); badge.innerHTML = svg(ICONS[p.icon] || ICONS.device); head.append(badge);
+    const t = el("div", "panel-title");
+    t.append(el("div", "name", p.name));
+    if (p.sub) t.append(el("div", "detail", p.sub));
+    head.append(t);
+    if (p.status) { const pill = el("span", `pill ${p.state || "none"}`); pill.append(el("span", "swatch"), el("span", null, p.status)); head.append(pill); }
+    w.append(head, ...kids);
+    return w;
+  },
+  psection: (p, kids) => { const s = el("section", "panel-sec"); s.append(el("h3", null, p.title), ...kids); return s; },
+  pkv: (p) => {
+    const r = el("div", "kv");
+    r.append(el("span", "kv-label", p.label));
+    const v = el("span", `kv-value${p.colour ? " c-" + p.colour : ""}`, p.value);
+    r.append(v);
+    if (p.copy) {
+      const btn = el("button", "kv-copy", "Copy"); btn.type = "button";
+      btn.addEventListener("click", (e) => { e.stopPropagation(); navigator.clipboard.writeText(String(p.value)).then(() => { btn.textContent = "Copied"; setTimeout(() => (btn.textContent = "Copy"), 1200); }); });
+      r.append(btn);
+    }
+    return r;
+  },
 };
+
+// ----- detail drawer -----
+const kv = (label, value, opts = {}) => (value == null || value === "") ? null : ({ type: "pkv", props: { label, value: String(value), copy: !!opts.copy, colour: opts.colour }, children: [] });
+const section = (title, kvs) => { const c = kvs.filter(Boolean); return c.length ? { type: "psection", props: { title }, children: c } : null; };
+const stateWord = { charging: "Charging", holding: "Holding", draining: "Draining", full: "Full", supplying: "Supplying", powered: "Powered", on_battery: "On battery" };
+const colourOf = (st) => (st === "draining" ? "red" : st === "charging" || st === "full" ? "green" : null);
+
+function deviceDetailBlocks(d, where) {
+  const det = d.detail || {};
+  const b = d.battery;
+  const sub = [where, d.link].filter(Boolean).join(" \u00b7 ");
+  const status = b ? batteryOf(d).label : d.state === "supplying" ? "Supplying" : d.note ? "No data link" : "No battery";
+  const secs = [
+    section("Device", [
+      kv("Model", d.name, { copy: true }),
+      kv("Made by", d.vendor),
+      kv("Serial", det.serial, { copy: true }),
+      kv("USB ID", det.usb_id, { copy: true }),
+      kv("Firmware", det.firmware),
+      kv("Link speed", det.speed || d.link),
+    ]),
+    section("Power", [
+      kv("Port offers", d.offered_w != null ? watts(d.offered_w) : null),
+      kv("Negotiated", b && b.negotiated_w != null ? watts(b.negotiated_w) : null),
+      kv("Delivering", d.supplies_w != null ? `${watts(d.supplies_w)} \u2192 Mac` : null),
+    ]),
+    b && section("Battery", [
+      kv("Level", `${b.percent}% \u00b7 ${(stateWord[d.state] || "").toLowerCase()}`, { colour: colourOf(d.state) }),
+      kv("Charge rate", b.net_ma != null ? (b.net_ma >= 0 ? "+" : "\u2212") + amps(b.net_ma) : null),
+      kv("Temperature", b.temp_c != null ? `${num(b.temp_c, 0)}\u00b0C` : null),
+      kv("Charger seen as", b.weak ? "Weak for this device" : null),
+    ]),
+  ];
+  return { type: "ppanel", props: { icon: ICONS[d.kind] ? d.kind : "device", name: d.name, sub, state: d.state, status }, children: secs.filter(Boolean) };
+}
+
+function macDetailBlocks(m) {
+  const b = m.battery || {};
+  const secs = [
+    section("Health", [
+      kv("Condition", b.condition),
+      kv("Maximum capacity", b.health_pct != null ? `${b.health_pct}%` : null),
+      kv("Cycle count", b.cycle_count),
+      kv("Full charge", b.full_mah != null && b.design_mah != null ? `${b.full_mah.toLocaleString()} / ${b.design_mah.toLocaleString()} mAh` : null),
+    ]),
+    section("Now", [
+      kv("Level", `${b.percent}% \u00b7 ${(stateWord[b.state] || "").toLowerCase()}`, { colour: colourOf(b.state) }),
+      kv("Charger", m.charger ? `${m.charger.name}, ${watts(m.charger.watts)}` : (b.external ? "Plugged in" : "On battery")),
+      kv("Temperature", b.temp_c != null ? `${num(b.temp_c, 0)}\u00b0C` : null),
+    ]),
+  ];
+  return { type: "ppanel", props: { icon: "laptop", name: m.machine.name || "This Mac", sub: "Internal battery", state: b.state, status: stateWord[b.state] || "" }, children: secs.filter(Boolean) };
+}
+
+function openDrawer(r) {
+  const block = r.raw.mac ? macDetailBlocks(r.raw.mac) : deviceDetailBlocks(r.raw.device, r.raw.where);
+  const body = document.querySelector("#drawer .drawer-body");
+  body.replaceChildren(renderNode(block, adapter, { data: {} }));
+  document.getElementById("drawer").hidden = false;
+  document.getElementById("scrim").hidden = false;
+}
+function closeDrawer() {
+  document.getElementById("drawer").hidden = true;
+  document.getElementById("scrim").hidden = true;
+}
 
 function render(snap) {
   document.getElementById("sample-note").hidden = !snap.demo;
@@ -174,6 +267,13 @@ function render(snap) {
   if (snap.unplaced && snap.unplaced.length) rows.push(...flatten(snap.unplaced.map((d) => deviceRow(d, null, "Connected, port unknown"))));
   const table = { type: "ptable", children: rows.map((r) => ({ type: "prow", props: r, children: [] })) };
   document.getElementById("app").replaceChildren(renderNode(table, adapter, { data: {} }));
+  const q = new URLSearchParams(location.search);
+  if (q.has("drawer") && !window.__drawn) {
+    window.__drawn = true;
+    const want = q.get("drawer").toLowerCase();
+    const row = rows.find((r) => (r.name || "").toLowerCase().includes(want));
+    if (row) openDrawer(row);
+  }
 }
 
 async function read() {
@@ -195,3 +295,7 @@ setInterval(() => {
 }, 1000);
 tick();
 setInterval(tick, 4000);
+
+document.getElementById("scrim").addEventListener("click", closeDrawer);
+document.getElementById("drawer-close").addEventListener("click", closeDrawer);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
