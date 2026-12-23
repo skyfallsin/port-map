@@ -6,11 +6,24 @@
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { tokensToCss } from "../designkit/tokens/build.mjs";
+import { execFileSync } from "node:child_process";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ui = join(here, "..", "ui");
 const kit = join(here, "..", "designkit");
+
+// Pull designkit to the latest on its tracked branch before building, so the
+// generated tokens and vendored engine are always current. Skips (with a note)
+// if offline or the submodule isn't checked out yet.
+try {
+  execFileSync("git", ["-C", kit, "pull", "--ff-only", "--quiet"], { stdio: ["ignore", "ignore", "pipe"] });
+  const at = execFileSync("git", ["-C", kit, "rev-parse", "--short", "HEAD"]).toString().trim();
+  console.log(`designkit at ${at}`);
+} catch (e) {
+  console.warn(`designkit pull skipped (${String(e.message || e).split("\n")[0]}); using checked-out version`);
+}
+
+const { tokensToCss } = await import(join(kit, "tokens", "build.mjs"));
 
 const tokens = JSON.parse(readFileSync(join(here, "tokens.json"), "utf8"));
 writeFileSync(join(ui, "tokens.css"), tokensToCss(tokens));
