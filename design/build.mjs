@@ -6,11 +6,11 @@
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { tokensToCss } from "../../designkit/tokens/build.mjs";
+import { tokensToCss } from "../designkit/tokens/build.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ui = join(here, "..", "ui");
-const kit = join(here, "..", "..", "designkit");
+const kit = join(here, "..", "designkit");
 
 const tokens = JSON.parse(readFileSync(join(here, "tokens.json"), "utf8"));
 writeFileSync(join(ui, "tokens.css"), tokensToCss(tokens));
