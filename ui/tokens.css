@@ -2,10 +2,10 @@
 :root {
   color-scheme: light dark;
   --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  --font-size-base: 13px;
-  --font-size-small: 12px;
-  --font-size-heading: 14px;
-  --font-size-title: 22px;
+  --font-size-base: 14px;
+  --font-size-small: 13px;
+  --font-size-heading: 16px;
+  --font-size-title: 26px;
   --font-line-height-base: 1.4;
   --font-line-height-title: 1.2;
   --space-1: 4px;
