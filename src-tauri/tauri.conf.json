@@ -7,7 +7,7 @@
   "app": {
     "withGlobalTauri": true,
     "windows": [
-      { "title": "Port Map", "width": 940, "height": 760, "minWidth": 560, "minHeight": 420 }
+      { "label": "main", "title": "Port Map", "width": 940, "height": 760, "minWidth": 560, "minHeight": 420, "visible": false, "skipTaskbar": true }
     ],
     "security": { "csp": null }
   },
