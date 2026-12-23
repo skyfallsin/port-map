@@ -17,7 +17,7 @@ const ICONS = {
   unknown: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9.3 9.2a2.7 2.7 0 0 1 5.1 1.2c0 1.8-2.4 2.1-2.4 3.6M12 16.5h.01"/>',
   device: '<rect x="8" y="3" width="8" height="12" rx="1.5"/><path d="M10.5 7h.01M13.5 7h.01M12 15v6"/>',
 };
-const svg = (i) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${i}</svg>`;
+const svg = (i) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="miter" aria-hidden="true">${i}</svg>`;
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const num = (n, d = 1) => String(Number(n.toFixed(d)));
 const watts = (w) => `${num(w, w < 20 ? 1 : 0)} W`;
@@ -148,6 +148,7 @@ function cellBattery(b) {
 }
 function rowEl(r) {
   const row = el("div", `prow ${r.state || "none"}${r.quiet ? " quiet" : ""}`);
+  if (r.depth != null) row.dataset.depth = r.depth;
   const dev = el("div", "cell device");
   for (const g of r.guides || []) {
     if (g.kind === "blank") { dev.append(el("span", "guide")); continue; }

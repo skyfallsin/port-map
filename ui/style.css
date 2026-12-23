@@ -99,7 +99,12 @@ footer { display: grid; gap: 10px; }
 
 /* ----- clickable rows + detail drawer ----- */
 .prow.clickable { cursor: pointer; }
-.prow.clickable:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.prow.clickable:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+
+/* Devices scoped under a parent recede with a faint background band. */
+.prow[data-depth="2"] { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.prow[data-depth="3"] { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.prow[data-depth="4"] { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 
 #scrim { position: fixed; inset: 0; background: color-mix(in srgb, var(--ink) 28%, transparent); z-index: 10; }
 .drawer {
@@ -108,10 +113,15 @@ footer { display: grid; gap: 10px; }
   box-shadow: -14px 0 40px color-mix(in srgb, var(--ink) 16%, transparent);
   padding: var(--space-6) var(--space-6) var(--space-7); overflow-y: auto;
 }
-.drawer-close { position: absolute; top: 14px; right: 16px; border: none; background: none; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; padding: 4px; }
-.drawer-close:hover { color: var(--ink); }
+.drawer-close {
+  position: absolute; top: 14px; right: 14px; z-index: 1;
+  display: grid; place-items: center; width: 28px; height: 28px;
+  border: none; border-radius: 7px; background: none; color: var(--muted);
+  font-size: 20px; line-height: 1; cursor: pointer;
+}
+.drawer-close:hover { color: var(--ink); background: var(--panel); }
 
-.panel-head { display: flex; align-items: center; gap: 12px; padding-bottom: var(--space-4); }
+.panel-head { display: flex; align-items: center; gap: 12px; padding: 0 44px var(--space-4) 0; }
 .panel-head .badge { flex: 0 0 40px; width: 40px; height: 40px; background: var(--panel); border-radius: 10px; color: var(--ink); }
 .panel-head .badge svg { width: 22px; height: 22px; }
 .panel-title { flex: 1; min-width: 0; }
