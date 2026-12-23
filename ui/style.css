@@ -45,24 +45,22 @@ main { flex: 1; }
   column-gap: 20px;
   border-bottom: 1px solid var(--rule);
 }
-.cell { display: flex; align-items: center; min-width: 0; padding: 11px 0; }
+.cell { display: flex; align-items: center; min-width: 0; min-height: 52px; padding: 0; }
 
 .prow.head { border-bottom: 1px solid var(--rule); }
-.prow.head .cell { color: var(--muted); font-weight: 500; font-size: var(--font-size-small); padding: 4px 0 8px; }
+.prow.head .cell { color: var(--muted); font-weight: 500; font-size: var(--font-size-small); min-height: 0; padding: 0 0 8px; align-items: flex-end; }
 
-/* device cell: tree guides, icon, name/chip/detail */
-.cell.device { align-items: stretch; padding: 0; }
-.guide { flex: 0 0 22px; position: relative; }
-.guide.pass::before, .guide.mid::before, .guide.last::before {
-  content: ""; position: absolute; left: 11px; top: 0; width: 1px; background: var(--wire);
-}
-.guide.pass::before, .guide.mid::before { bottom: 0; }
-.guide.last::before { height: 50%; }
-.guide.mid::after, .guide.last::after {
-  content: ""; position: absolute; left: 11px; top: 50%; width: 13px; height: 1px; background: var(--wire);
-}
+/* device cell: stepped tree elbows, icon, name/chip/detail */
+.cell.device { align-items: stretch; }
+.guide { flex: 0 0 28px; position: relative; }
+.guide i.cont { position: absolute; left: 14px; top: 0; bottom: 0; width: 1px; background: var(--ink); transform: translateX(-50%); }
+.guide.mid::before, .guide.last::before { content: ""; position: absolute; left: 14px; top: 0; height: 26px; background: var(--ink); transform: translateX(-50%); }
+.guide.mid::after, .guide.last::after { content: ""; position: absolute; left: 14px; top: 26px; width: 14px; background: var(--ink); transform: translateY(-50%); }
+.guide.w1::before { width: 1px; } .guide.w1::after { height: 1px; }
+.guide.w2::before { width: 2px; } .guide.w2::after { height: 2px; }
+.guide.w3::before { width: 3px; } .guide.w3::after { height: 3px; }
 .badge { flex: 0 0 24px; align-self: center; display: grid; place-items: center; color: var(--ink); margin-right: 10px; }
-.badge svg { width: 19px; height: 19px; }
+.badge svg { width: 20px; height: 20px; }
 .dtext { align-self: center; min-width: 0; padding: 10px 0; }
 .nameRow { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .name { font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -50,9 +50,10 @@ const chipOf = (d) => (d.kind === "phone" || d.kind === "headset") ? "Needs USB 
 // --- node builders: structured props, children kept for flattening ---
 const node = (props, children) => ({ type: "node", props, children: (children || []).filter(Boolean) });
 
-function deviceRow(d, port, where) {
+function deviceRow(d, port, where, role) {
   return node({
     icon: ICONS[d.kind] ? d.kind : "device",
+    role: role || "twig",
     state: d.state,
     name: (d.guessed ? "Probably " : "") + (d.name || "Unnamed device"),
     chip: chipOf(d),
@@ -60,7 +61,7 @@ function deviceRow(d, port, where) {
     link: d.note ? "No data link" : d.link || "",
     power: powerOf(d, port),
     battery: batteryOf(d),
-  }, (d.children || []).map((c) => deviceRow(c, null, "")));
+  }, (d.children || []).map((c) => deviceRow(c, null, "", "twig")));
 }
 
 function macBat(b) {
@@ -81,15 +82,15 @@ function buildNested(snap) {
     const kids = [];
     for (const p of snap.ports) {
       if (p === feed) continue;
-      for (const d of p.devices) kids.push(deviceRow(d, p, `On ${label(p)}`));
+      for (const d of p.devices) kids.push(deviceRow(d, p, `On ${label(p)}`, "limb"));
     }
     const empties = snap.ports.filter((p) => p !== feed && !p.devices.length).map(label);
-    if (empties.length) kids.push(node({ icon: "socket", quiet: true, name: empties.join(", "), detail: "Nothing plugged in", battery: { muted: true, label: "Empty" } }));
+    if (empties.length) kids.push(node({ icon: "socket", role: "limb", quiet: true, name: empties.join(", "), detail: "Nothing plugged in", battery: { muted: true, label: "Empty" } }));
     return kids;
   };
 
   const macNode = (via) => node({
-    icon: "laptop", state: mac ? mac.state : "powered",
+    icon: "laptop", role: "trunk", state: mac ? mac.state : "powered",
     name: snap.machine.name || "This Mac",
     detail: via ? `Plugged in at ${label(via)}` : "",
     link: via ? "Thunderbolt" : "",
@@ -101,23 +102,24 @@ function buildNested(snap) {
 
   const source = feed.devices[0];
   const sourceNode = node({
-    icon: ICONS[source.kind] ? source.kind : "device", state: supplierState(mac),
+    icon: ICONS[source.kind] ? source.kind : "device", role: "trunk", state: supplierState(mac),
     name: source.name, detail: "Powers this Mac over one cable",
     link: source.link === "Thunderbolt" ? "Thunderbolt" : source.link || "",
     power: { w: feed.power_in.watts, sub: "to Mac", frac: 1, solid: true },
     battery: null,
-  }, [macNode(feed), ...(source.children || []).map((c) => deviceRow(c, null, "On the display's port")), ...feed.devices.slice(1).map((d) => deviceRow(d, null, ""))]);
+  }, [macNode(feed), ...(source.children || []).map((c) => deviceRow(c, null, "On the display's rear port", "twig")), ...feed.devices.slice(1).map((d) => deviceRow(d, null, "", "twig"))]);
 
-  return [node({ icon: "wall", state: "powered", quiet: true, name: "Wall outlet", detail: "Assumed. This Mac can't see power cords." }, [sourceNode])];
+  return [node({ icon: "wall", role: "trunk", state: "powered", quiet: true, name: "Wall outlet", detail: "Assumed. This Mac can't see power cords." }, [sourceNode])];
 }
 
 // Flatten the nested tree into rows carrying depth + tree-line guides.
+const WEIGHT = { trunk: 3, limb: 2, twig: 1 };
 function flatten(nodes) {
   const rows = [];
   const walk = (n, depth, ancestors, isLast) => {
     const guides = [];
-    for (let a = 1; a < depth; a++) guides.push(ancestors[a] ? "pass" : "blank");
-    if (depth >= 1) guides.push(isLast ? "last" : "mid");
+    for (let a = 1; a < depth; a++) guides.push({ kind: ancestors[a] ? "pass" : "blank" });
+    if (depth >= 1) guides.push({ kind: isLast ? "last" : "mid", w: WEIGHT[n.props.role] || 1 });
     rows.push({ ...n.props, depth, guides });
     const kids = n.children || [];
     kids.forEach((c, i) => walk(c, depth + 1, { ...ancestors, [depth]: !isLast }, i === kids.length - 1));
@@ -145,7 +147,12 @@ function cellBattery(b) {
 function rowEl(r) {
   const row = el("div", `prow ${r.state || "none"}${r.quiet ? " quiet" : ""}`);
   const dev = el("div", "cell device");
-  for (const g of r.guides || []) dev.append(el("span", `guide ${g}`));
+  for (const g of r.guides || []) {
+    if (g.kind === "blank") { dev.append(el("span", "guide")); continue; }
+    const s = el("span", `guide ${g.kind}${g.w ? " w" + g.w : ""}`);
+    if (g.kind === "pass" || g.kind === "mid") s.append(el("i", "cont"));
+    dev.append(s);
+  }
   const badge = el("span", "badge"); badge.innerHTML = svg(ICONS[r.icon] || ICONS.device); dev.append(badge);
   const txt = el("div", "dtext");
   const nameRow = el("div", "nameRow"); nameRow.append(el("span", "name", r.name)); if (r.chip) nameRow.append(el("span", "chip", r.chip)); txt.append(nameRow);
