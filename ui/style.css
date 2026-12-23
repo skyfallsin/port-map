@@ -118,6 +118,7 @@ footer { display: grid; gap: 10px; }
 .panel-title .name { font-weight: 650; font-size: var(--font-size-heading); }
 .panel-title .detail { color: var(--muted); font-size: var(--font-size-small); }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 7px; font-weight: 550; font-size: var(--font-size-small); color: var(--state); background: color-mix(in srgb, var(--state) 14%, transparent); }
+.pill.plain { color: var(--muted); background: var(--panel); font-weight: 500; }
 .pill .swatch { width: 9px; height: 9px; background: var(--state); }
 
 .panel-sec { padding: var(--space-4) 0; border-top: 1px solid var(--rule); }

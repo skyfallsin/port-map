@@ -30,7 +30,7 @@ function batteryOf(d) {
   const b = d.battery;
   if (!b) {
     if (d.state === "supplying") return null;
-    return { muted: true, label: d.note || d.guessed ? "Can't read battery" : "No battery" };
+    return { muted: true, label: d.note || d.guessed ? "Can't read battery" : "Wired" };
   }
   const rate = b.net_ma == null ? "" : (b.net_ma >= 0 ? ", +" : ", −") + amps(b.net_ma);
   const label = { full: "Full", charging: "Charging" + rate, holding: "Holding level", draining: "Draining" + rate }[d.state] || "";
@@ -177,7 +177,13 @@ const adapter = {
     t.append(el("div", "name", p.name));
     if (p.sub) t.append(el("div", "detail", p.sub));
     head.append(t);
-    if (p.status) { const pill = el("span", `pill ${p.state || "none"}`); pill.append(el("span", "swatch"), el("span", null, p.status)); head.append(pill); }
+    if (p.status) {
+      const plain = !p.hasBattery;
+      const pill = el("span", `pill ${plain ? "plain" : p.state || "none"}`);
+      if (!plain) pill.append(el("span", "swatch"));
+      pill.append(el("span", null, p.status));
+      head.append(pill);
+    }
     w.append(head, ...kids);
     return w;
   },
@@ -206,7 +212,7 @@ function deviceDetailBlocks(d, where) {
   const det = d.detail || {};
   const b = d.battery;
   const sub = [where, d.link].filter(Boolean).join(" \u00b7 ");
-  const status = b ? batteryOf(d).label : d.state === "supplying" ? "Supplying" : d.note ? "No data link" : "No battery";
+  const status = b ? batteryOf(d).label : d.state === "supplying" ? "Supplying" : d.note ? "No data link" : "Wired";
   const secs = [
     section("Device", [
       kv("Model", d.name, { copy: true }),
@@ -228,7 +234,7 @@ function deviceDetailBlocks(d, where) {
       kv("Charger seen as", b.weak ? "Weak for this device" : null),
     ]),
   ];
-  return { type: "ppanel", props: { icon: ICONS[d.kind] ? d.kind : "device", name: d.name, sub, state: d.state, status }, children: secs.filter(Boolean) };
+  return { type: "ppanel", props: { icon: ICONS[d.kind] ? d.kind : "device", name: d.name, sub, state: d.state, status, hasBattery: !!b }, children: secs.filter(Boolean) };
 }
 
 function macDetailBlocks(m) {
@@ -246,7 +252,7 @@ function macDetailBlocks(m) {
       kv("Temperature", b.temp_c != null ? `${num(b.temp_c, 0)}\u00b0C` : null),
     ]),
   ];
-  return { type: "ppanel", props: { icon: "laptop", name: m.machine.name || "This Mac", sub: "Internal battery", state: b.state, status: stateWord[b.state] || "" }, children: secs.filter(Boolean) };
+  return { type: "ppanel", props: { icon: "laptop", name: m.machine.name || "This Mac", sub: "Internal battery", state: b.state, status: stateWord[b.state] || "", hasBattery: true }, children: secs.filter(Boolean) };
 }
 
 function openDrawer(r) {
