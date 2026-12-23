@@ -26,8 +26,23 @@ pub struct Snapshot {
     pub ports: Vec<Port>,
     /// USB devices that could not be tied to a physical port.
     pub unplaced: Vec<Device>,
+    /// Wireless peripherals on the Mac's Bluetooth radio.
+    pub bluetooth: Vec<BtDevice>,
     pub demo: bool,
     pub taken_at_ms: u64,
+}
+
+#[derive(Serialize, Clone, Default, Debug)]
+pub struct BtDevice {
+    pub name: String,
+    pub kind: String,
+    /// Battery level 0-100 where macOS reports it.
+    pub percent: Option<i64>,
+    /// Human label for the kind of device, e.g. "Magic Trackpad".
+    pub detail: String,
+    pub address: String,
+    pub product_id: String,
+    pub vendor_id: String,
 }
 
 #[derive(Serialize, Clone, Default, Debug)]
@@ -473,6 +488,58 @@ pub fn parse_thunderbolt(json: &serde_json::Value) -> HashMap<i64, (String, Stri
             let name = d.get("_name").and_then(|v| v.as_str()).unwrap_or("Thunderbolt device");
             let vendor = d.get("vendor_name_key").and_then(|v| v.as_str()).unwrap_or("");
             out.insert(r, (name.to_string(), vendor.to_string()));
+        }
+    }
+    out
+}
+
+fn bt_kind(minor: &str) -> &'static str {
+    let m = minor.to_lowercase();
+    if m.contains("trackpad") { "trackpad" }
+    else if m.contains("mouse") { "mouse" }
+    else if m.contains("keyboard") { "keyboard" }
+    else if m.contains("airpod") || m.contains("headphone") || m.contains("headset") || m.contains("buds") || m.contains("speaker") { "headset" }
+    else if m.contains("phone") { "phone" }
+    else { "device" }
+}
+
+fn bt_pct(s: &str) -> Option<i64> {
+    s.trim().trim_end_matches('%').trim().parse::<i64>().ok()
+}
+
+/// Connected Bluetooth peripherals and their battery level, from `system_profiler
+/// SPBluetoothDataType -json`. Battery is reported only for devices that expose it.
+pub fn parse_bluetooth(root: &serde_json::Value) -> Vec<BtDevice> {
+    let mut out = Vec::new();
+    let Some(arr) = root.get("SPBluetoothDataType").and_then(|v| v.as_array()) else {
+        return out;
+    };
+    for section in arr {
+        let Some(conn) = section.get("device_connected").and_then(|v| v.as_array()) else {
+            continue;
+        };
+        for entry in conn {
+            let Some(obj) = entry.as_object() else { continue };
+            for (name, info) in obj {
+                let js = |k: &str| info.get(k).and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                let minor = js("device_minorType");
+                let percent = bt_pct(&js("device_batteryLevelMain")).or_else(|| {
+                    match (bt_pct(&js("device_batteryLevelLeft")), bt_pct(&js("device_batteryLevelRight"))) {
+                        (Some(a), Some(b)) => Some(a.min(b)),
+                        (Some(a), None) | (None, Some(a)) => Some(a),
+                        _ => None,
+                    }
+                });
+                out.push(BtDevice {
+                    name: name.clone(),
+                    kind: bt_kind(&minor).to_string(),
+                    percent,
+                    detail: minor.clone(),
+                    address: js("device_address"),
+                    product_id: js("device_productID"),
+                    vendor_id: js("device_vendorID"),
+                });
+            }
         }
     }
     out
@@ -1027,13 +1094,18 @@ pub fn snapshot(demo: bool) -> Snapshot {
     }
     attach_adb(&mut ports, &mut unplaced);
 
+    let bluetooth = run("system_profiler", &["SPBluetoothDataType", "-json"], Duration::from_secs(8))
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .map(|j| parse_bluetooth(&j))
+        .unwrap_or_default();
+
     let path = memory_path();
     let mut memory = Memory::load(&path);
     if memory.apply(&mut ports, &mut unplaced) {
         memory.save(&path);
     }
 
-    Snapshot { machine, ports, unplaced, demo: false, taken_at_ms }
+    Snapshot { machine, ports, unplaced, bluetooth, demo: false, taken_at_ms }
 }
 
 /// A fixed example for looking at the window without anything plugged in.
@@ -1115,6 +1187,26 @@ pub fn demo_snapshot() -> Snapshot {
             port("SD Card", 1, vec![], None, &[]),
         ],
         unplaced: vec![],
+        bluetooth: vec![
+            BtDevice {
+                name: "Magic Trackpad".into(),
+                kind: "trackpad".into(),
+                percent: Some(82),
+                detail: "Magic Trackpad".into(),
+                address: "D0:C0:50:C7:FF:0F".into(),
+                product_id: "0x0324".into(),
+                vendor_id: "0x004C".into(),
+            },
+            BtDevice {
+                name: "AirPods Pro".into(),
+                kind: "headset".into(),
+                percent: Some(45),
+                detail: "Headphones".into(),
+                address: "A1:B2:C3:D4:E5:F6".into(),
+                product_id: "0x200e".into(),
+                vendor_id: "0x004C".into(),
+            },
+        ],
         demo: true,
         taken_at_ms: 0,
     }

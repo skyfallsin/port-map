@@ -14,6 +14,9 @@ const ICONS = {
   laptop: '<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 18.5h19"/>',
   wall: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9.5 9.5v3M14.5 9.5v3M12 15.5v1"/>',
   socket: '<rect x="3" y="8.5" width="18" height="7" rx="3.5"/><path d="M8 12h8"/>',
+  bluetooth: '<path d="M7 7.5l10 9-5 4V3.5l5 4-10 9"/>',
+  mouse: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>',
+  trackpad: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 14.5h.01"/>',
   unknown: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9.3 9.2a2.7 2.7 0 0 1 5.1 1.2c0 1.8-2.4 2.1-2.4 3.6M12 16.5h.01"/>',
   device: '<rect x="8" y="3" width="8" height="12" rx="1.5"/><path d="M10.5 7h.01M13.5 7h.01M12 15v6"/>',
 };
@@ -87,6 +90,18 @@ function buildNested(snap) {
     }
     const empties = snap.ports.filter((p) => p !== feed && !p.devices.length).map(label);
     if (empties.length) kids.push(node({ icon: "socket", role: "limb", quiet: true, name: empties.join(", "), detail: "Nothing plugged in", battery: { muted: true, label: "Empty" } }));
+    if (snap.bluetooth && snap.bluetooth.length) {
+      kids.push(node({ icon: "bluetooth", role: "limb", state: "none", name: "Bluetooth", detail: "Wireless", link: "Bluetooth" },
+        snap.bluetooth.map((bt) => node({
+          icon: ICONS[bt.kind] ? bt.kind : "device",
+          role: "twig", state: "none",
+          name: bt.name || "Bluetooth device",
+          detail: bt.detail || "",
+          link: "Bluetooth",
+          battery: bt.percent != null ? { percent: bt.percent, label: "" } : null,
+          raw: { device: { name: bt.name, kind: bt.kind, vendor: "", link: "Bluetooth", state: "none", detail: { address: bt.address, product_id: bt.product_id, vendor_id: bt.vendor_id }, battery: bt.percent != null ? { percent: bt.percent } : null } },
+        }))));
+    }
     return kids;
   };
 
@@ -224,6 +239,7 @@ function deviceDetailBlocks(d, where) {
       kv("Made by", d.vendor),
       kv("Serial", det.serial, { copy: true }),
       kv("USB ID", det.usb_id, { copy: true }),
+      kv("Address", det.address, { copy: true }),
       kv("Firmware", det.firmware),
       kv("Link speed", det.speed || d.link),
     ]),
@@ -233,7 +249,7 @@ function deviceDetailBlocks(d, where) {
       kv("Delivering", d.supplies_w != null ? `${watts(d.supplies_w)} \u2192 Mac` : null),
     ]),
     b && section("Battery", [
-      kv("Level", `${b.percent}% \u00b7 ${(stateWord[d.state] || "").toLowerCase()}`, { colour: colourOf(d.state) }),
+      kv("Level", `${b.percent}%${stateWord[d.state] ? " \u00b7 " + stateWord[d.state].toLowerCase() : ""}`, { colour: colourOf(d.state) }),
       kv("Charge rate", b.net_ma != null ? (b.net_ma >= 0 ? "+" : "\u2212") + amps(b.net_ma) : null),
       kv("Temperature", b.temp_c != null ? `${num(b.temp_c, 0)}\u00b0C` : null),
       kv("Charger seen as", b.weak ? "Weak for this device" : null),
