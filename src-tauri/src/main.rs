@@ -72,7 +72,10 @@ fn main() {
             let menu = Menu::with_items(app, &[&quit])?;
 
             TrayIconBuilder::with_id("main")
-                .icon_templated(app.default_window_icon().unwrap().clone())
+                .icon_templated(
+                    tauri::image::Image::from_bytes(include_bytes!("../icons/tray@2x.png"))
+                        .expect("tray icon"),
+                )
                 .tooltip("Port Map")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
