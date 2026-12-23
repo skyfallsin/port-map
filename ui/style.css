@@ -121,7 +121,14 @@ footer { display: grid; gap: 10px; }
 }
 .drawer-close:hover { color: var(--ink); background: var(--panel); }
 
-.panel-head { display: flex; align-items: center; gap: 12px; padding: 0 44px var(--space-4) 0; }
+.panel-head { display: flex; align-items: center; gap: 12px; padding: 0 0 var(--space-4); }
+.panel-x {
+  flex: 0 0 auto; margin-left: 2px;
+  display: grid; place-items: center; width: 28px; height: 28px;
+  border: none; border-radius: 7px; background: none; color: var(--muted);
+  font-size: 20px; line-height: 1; cursor: pointer;
+}
+.panel-x:hover { color: var(--ink); background: var(--panel); }
 .panel-head .badge { flex: 0 0 40px; width: 40px; height: 40px; background: var(--panel); border-radius: 10px; color: var(--ink); }
 .panel-head .badge svg { width: 22px; height: 22px; }
 .panel-title { flex: 1; min-width: 0; }
@@ -135,8 +142,10 @@ footer { display: grid; gap: 10px; }
 .panel-sec h3 { margin: 0 0 10px; font-size: var(--font-size-small); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .kv { display: flex; align-items: baseline; gap: 12px; padding: 5px 0; }
 .kv-label { color: var(--muted); flex: 0 0 auto; }
-.kv-value { margin-left: auto; font-weight: 550; text-align: right; -webkit-user-select: text; user-select: text; }
+.kv-right { margin-left: auto; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.kv-value { font-weight: 550; text-align: right; -webkit-user-select: text; user-select: text; }
 .kv-value.c-red { color: var(--draining, #c0392b); }
 .kv-value.c-green { color: var(--charging, #1e8449); }
-.kv-copy { flex: 0 0 auto; border: 1px solid var(--rule); background: var(--panel); color: var(--muted); font-size: 11px; padding: 2px 8px; border-radius: 5px; cursor: pointer; }
+.kv-copy { flex: 0 0 auto; opacity: 0; transition: opacity 0.1s; border: 1px solid var(--rule); background: var(--panel); color: var(--muted); font-size: 11px; padding: 2px 8px; border-radius: 5px; cursor: pointer; }
+.kv:hover .kv-copy { opacity: 1; }
 .kv-copy:hover { color: var(--ink); border-color: var(--muted); }

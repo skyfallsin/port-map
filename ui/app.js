@@ -185,6 +185,9 @@ const adapter = {
       pill.append(el("span", null, p.status));
       head.append(pill);
     }
+    const x = el("button", "panel-x", "\u00d7"); x.type = "button"; x.setAttribute("aria-label", "Close");
+    x.addEventListener("click", closeDrawer);
+    head.append(x);
     w.append(head, ...kids);
     return w;
   },
@@ -192,13 +195,14 @@ const adapter = {
   pkv: (p) => {
     const r = el("div", "kv");
     r.append(el("span", "kv-label", p.label));
-    const v = el("span", `kv-value${p.colour ? " c-" + p.colour : ""}`, p.value);
-    r.append(v);
+    const right = el("div", "kv-right");
     if (p.copy) {
       const btn = el("button", "kv-copy", "Copy"); btn.type = "button";
       btn.addEventListener("click", (e) => { e.stopPropagation(); navigator.clipboard.writeText(String(p.value)).then(() => { btn.textContent = "Copied"; setTimeout(() => (btn.textContent = "Copy"), 1200); }); });
-      r.append(btn);
+      right.append(btn);
     }
+    right.append(el("span", `kv-value${p.colour ? " c-" + p.colour : ""}`, p.value));
+    r.append(right);
     return r;
   },
 };
@@ -304,5 +308,4 @@ tick();
 setInterval(tick, 4000);
 
 document.getElementById("scrim").addEventListener("click", closeDrawer);
-document.getElementById("drawer-close").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
