@@ -13,11 +13,7 @@
   <p id="error" class="banner error" role="alert" hidden></p>
 
   <main>
-    <ul id="ports" class="tree root" aria-label="Power and devices, starting from the wall"></ul>
-    <section id="unplaced-section" hidden>
-      <h2>Connected, port unknown</h2>
-      <ul id="unplaced" class="tree root"></ul>
-    </section>
+    <div id="app" aria-label="Power and devices, starting from the wall"></div>
   </main>
 
   <footer>
@@ -27,11 +23,7 @@
       <li><span class="dot draining"></span>Losing charge while plugged in</li>
       <li><span class="dot powered"></span>Powered, no battery to read</li>
     </ul>
-    <p class="muted fine">
-      Battery readings come from this Mac and from Android devices with USB debugging turned on.
-      This Mac also measures the power leaving its own USB-C ports. Devices behind a display or hub show only what their port offers.
-      <span id="updated"></span>
-    </p>
+    <p class="muted fine"><span id="updated"></span></p>
   </footer>
   <script type="module" src="app.js"></script>
 </body>

@@ -11,240 +11,180 @@ const ICONS = {
   pointer: '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3"/>',
   phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   audio: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
-  network: '<rect x="4" y="5" width="16" height="12" rx="2"/><path d="M8 17v2h8v-2M8 9v3M12 9v3M16 9v3"/>',
-  charger: '<path d="M13 2 5 13h6l-1 9 8-11h-6z"/>',
   laptop: '<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 18.5h19"/>',
   wall: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9.5 9.5v3M14.5 9.5v3M12 15.5v1"/>',
   socket: '<rect x="3" y="8.5" width="18" height="7" rx="3.5"/><path d="M8 12h8"/>',
+  unknown: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9.3 9.2a2.7 2.7 0 0 1 5.1 1.2c0 1.8-2.4 2.1-2.4 3.6M12 16.5h.01"/>',
   device: '<rect x="8" y="3" width="8" height="12" rx="1.5"/><path d="M10.5 7h.01M13.5 7h.01M12 15v6"/>',
 };
-const el = (tag, cls, text) => {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text != null) n.textContent = text;
-  return n;
-};
-const num = (n, digits = 1) => {
-  const r = Number(n.toFixed(digits));
-  return String(r);
-};
+const svg = (i) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${i}</svg>`;
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const num = (n, d = 1) => String(Number(n.toFixed(d)));
 const watts = (w) => `${num(w, w < 20 ? 1 : 0)} W`;
-const amps = (ma) => {
-  const a = Math.abs(ma) / 1000;
-  return a >= 1 ? `${num(a, 1)} A` : `${Math.round(Math.abs(ma) / 10) * 10} mA`;
-};
-const duration = (min) => (min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`);
+const amps = (ma) => { const a = Math.abs(ma) / 1000; return a >= 1 ? `${num(a, 1)} A` : `${Math.round(Math.abs(ma) / 10) * 10} mA`; };
 
-// The colour of a device that sends power to the Mac follows how the Mac's battery is doing.
-function supplierState(mac) {
-  if (!mac) return 'charging';
-  return mac.state === 'draining' ? 'draining' : mac.state === 'holding' ? 'holding' : 'charging';
-}
+function supplierState(mac) { return !mac ? "charging" : mac.state === "draining" ? "draining" : mac.state === "holding" ? "holding" : "charging"; }
 
-// What can be said about a device that reports no battery, from what the port measures.
-function drawText(d, port) {
-  if (!port || port.draw_w == null) return d.note ? 'No data link' : 'Powered, no battery to read';
-  const w = port.draw_w;
-  const on = d.note ? 'Off or not sharing data' : 'On';
-  if (w < 0.3) return `${on}, drawing almost nothing`;
-  return `${on}, drawing ${watts(w)}`;
-}
-
-function statusText(d, port) {
+// --- per-column derivation (the "brains" behind the names) ---
+function batteryOf(d) {
   const b = d.battery;
-  if (d.state === 'supplying') return `Sending ${watts(d.supplies_w)} to this Mac`;
-  if (!b) return d.state === 'none' && !d.note ? 'Connected' : drawText(d, port);
-  const rate = b.net_ma == null ? '' : `, ${b.net_ma >= 0 ? 'gaining' : 'losing'} about ${amps(b.net_ma)}`;
-  switch (d.state) {
-    case 'full': return 'Full';
-    case 'charging': return `Charging${rate}`;
-    case 'holding': return 'Holding level';
-    default: return `Draining${rate}`;
+  if (!b) {
+    if (d.state === "supplying") return null;
+    return { muted: true, label: d.note || d.guessed ? "Can't read battery" : "No battery" };
   }
+  const rate = b.net_ma == null ? "" : (b.net_ma >= 0 ? ", +" : ", −") + amps(b.net_ma);
+  const label = { full: "Full", charging: "Charging" + rate, holding: "Holding level", draining: "Draining" + rate }[d.state] || "";
+  return { percent: b.percent, state: d.state, label };
 }
-
-function detailText(d) {
-  const parts = [];
-  if (d.note) return d.note;
-  if (d.link) parts.push(d.link === 'Thunderbolt' ? 'Thunderbolt link' : `${d.link} link`);
-  const b = d.battery;
-  if (b && b.negotiated_w != null) parts.push(`taking up to ${watts(b.negotiated_w)}`);
-  else if (d.offered_w != null && d.state !== 'supplying') parts.push(`offered up to ${watts(d.offered_w)}`);
-  if (b && b.weak) parts.push('says this port is too weak to charge it');
-  if (b && b.net_ma == null && d.state !== 'full') parts.push('measuring the rate, two minutes');
-  if (b && b.temp_c != null) parts.push(`battery ${Math.round(b.temp_c)} °C`);
-  const text = parts.join(', ');
-  return text ? text[0].toUpperCase() + text.slice(1) : '';
+function powerOf(d, port) {
+  if (d.note) return null; // off / not sharing data
+  const direct = port && port.draw_w != null ? port.draw_w : null;
+  const neg = d.battery && d.battery.negotiated_w != null ? d.battery.negotiated_w : null;
+  const max = port && port.offers_w != null ? port.offers_w : d.offered_w != null ? d.offered_w : neg;
+  const w = direct != null ? direct : neg;
+  if (w == null) return null;
+  return { w, max, sub: max != null ? `of ${watts(max)}` : "", frac: max ? Math.min(1, w / max) : 1 };
 }
+const chipOf = (d) => (d.kind === "phone" || d.kind === "headset") ? "Needs USB debugging" : null;
 
-const svg = (inner) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+// --- node builders: structured props, children kept for flattening ---
+const node = (props, children) => ({ type: "node", props, children: (children || []).filter(Boolean) });
 
-// A block describing one tree row. The engine renders it through the `node`
-// adapter below; the props here are plain data, computed from the snapshot.
-function node(props, children) {
-  return { type: "node", props, children: (children || []).filter(Boolean) };
-}
-
-// The `node` adapter: turn one row's resolved props + already-rendered child
-// elements into the DOM. This is the single place port-map draws a row.
-function rowEl({ icon, state, title, status, detail, battery, flow, quiet }, childEls) {
-  const li = el('li', `node ${state || 'none'}${quiet ? ' quiet' : ''}`);
-  const wire = el('div', 'wire');
-  if (flow) wire.classList.add('flow');
-  li.append(wire);
-  const badge = el('div', 'badge');
-  badge.innerHTML = svg(ICONS[icon] || ICONS.device);
-  li.append(badge);
-
-  const info = el('div', 'info');
-  info.append(el('p', 'name', title));
-  if (detail) info.append(el('p', 'detail', detail));
-  li.append(info);
-
-  const read = el('div', 'reading');
-  if (status) read.append(el('p', 'status', status));
-  if (battery != null) {
-    const meter = el('div', 'meter');
-    meter.setAttribute('role', 'img');
-    meter.setAttribute('aria-label', `Battery ${battery} percent`);
-    const fill = el('span');
-    fill.style.width = `${Math.max(2, Math.min(100, battery))}%`;
-    meter.append(fill);
-    read.append(meter);
-  }
-  li.append(read);
-
-  if (childEls && childEls.length) {
-    const ul = el('ul', 'children');
-    ul.append(...childEls);
-    li.append(ul);
-  }
-  return li;
-}
-
-const adapter = { node: (props, childEls) => rowEl(props, childEls) };
-const block = (b) => renderNode(b, adapter, { data: {} });
-
-function deviceRow(d, mac, port) {
+function deviceRow(d, port, where) {
   return node({
-    icon: d.kind,
+    icon: ICONS[d.kind] ? d.kind : "device",
     state: d.state,
-    title: (d.guessed ? 'Probably ' : '') + (d.name || 'Unnamed device'),
-    status: (d.battery ? `${d.battery.percent}%  ` : '') + statusText(d, port),
-    detail: detailText(d),
-    battery: d.battery ? d.battery.percent : null,
-    flow: !!d.battery && d.state !== 'full',
-  }, (d.children || []).map((c) => deviceRow(c, mac, null)));
+    name: (d.guessed ? "Probably " : "") + (d.name || "Unnamed device"),
+    chip: chipOf(d),
+    detail: where || (d.note ? d.note : ""),
+    link: d.note ? "No data link" : d.link || "",
+    power: powerOf(d, port),
+    battery: batteryOf(d),
+  }, (d.children || []).map((c) => deviceRow(c, null, "")));
 }
 
-function portRow(p, mac, label) {
-  if (!p.devices.length) {
-    return node({
-      icon: 'socket',
-      quiet: true,
-      title: label,
-      status: p.offers_w != null ? `Empty, gives up to ${watts(p.offers_w)}` : 'Empty',
-    });
-  }
-  const giving = p.draw_w != null && p.offers_w != null ? `Giving ${watts(p.draw_w)} of ${watts(p.offers_w)}`
-    : p.draw_w != null ? `Giving ${watts(p.draw_w)}`
-    : p.offers_w != null ? `Gives up to ${watts(p.offers_w)}` : '';
-  return node({
-    icon: 'socket',
-    state: 'powered',
-    title: label,
-    status: giving,
-  }, p.devices.map((d) => deviceRow(d, mac, p)));
+function macBat(b) {
+  if (!b) return null;
+  const label = { charging: "Charging", full: "Full", holding: "Holding level", draining: "Losing charge", on_battery: "On battery" }[b.state] || "";
+  return { percent: b.percent, state: b.state, label };
 }
 
-function macStatus(b) {
-  if (!b) return '';
-  const w = watts(Math.abs(b.net_w));
-  const left = b.minutes_remaining;
-  return {
-    charging: `Charging at ${w}` + (left ? `, about ${duration(left)} until full` : ''),
-    full: 'Full',
-    holding: 'Holding level',
-    draining: `Losing ${w} while plugged in`,
-    on_battery: `On battery, using ${w}` + (left ? `, about ${duration(left)} left` : ''),
-  }[b.state];
-}
-
-// The tree starts at the wall and follows the power: wall, whatever feeds the Mac,
-// the Mac, then everything the Mac feeds.
-function buildTree(snap) {
+function buildNested(snap) {
   const mac = snap.machine.battery;
   const counts = {};
   snap.ports.forEach((p) => (counts[p.kind] = (counts[p.kind] || 0) + 1));
   const label = (p) => (counts[p.kind] > 1 ? `${p.kind} ${p.number}` : p.kind);
 
   const feed = snap.ports.find((p) => p.power_in && p.devices.length);
-  const macRow = (via) => node({
-    icon: 'laptop',
-    state: mac ? mac.state : 'powered',
-    title: snap.machine.name || 'This Mac',
-    status: (mac ? `${mac.percent}%  ` : '') + macStatus(mac),
-    detail: via ? `Plugged in at ${label(via)}, taking ${watts(via.power_in.watts)}` : '',
-    battery: mac ? mac.percent : null,
-    flow: !!via,
-  }, snap.ports.filter((p) => p !== via).map((p) => portRow(p, mac, label(p))));
 
-  if (!feed) return [macRow(null)];
+  const macKids = () => {
+    const kids = [];
+    for (const p of snap.ports) {
+      if (p === feed) continue;
+      for (const d of p.devices) kids.push(deviceRow(d, p, `On ${label(p)}`));
+    }
+    const empties = snap.ports.filter((p) => p !== feed && !p.devices.length).map(label);
+    if (empties.length) kids.push(node({ icon: "socket", quiet: true, name: empties.join(", "), detail: "Nothing plugged in", battery: { muted: true, label: "Empty" } }));
+    return kids;
+  };
+
+  const macNode = (via) => node({
+    icon: "laptop", state: mac ? mac.state : "powered",
+    name: snap.machine.name || "This Mac",
+    detail: via ? `Plugged in at ${label(via)}` : "",
+    link: via ? "Thunderbolt" : "",
+    power: via ? { w: via.power_in.watts, sub: "in", frac: 1, solid: true } : null,
+    battery: macBat(mac),
+  }, macKids());
+
+  if (!feed) return [macNode(null)];
 
   const source = feed.devices[0];
-  const sourceRow = node({
-    icon: source.kind,
-    state: supplierState(mac),
-    title: source.name,
-    status: `Sending ${watts(feed.power_in.watts)} to this Mac`,
-    detail: source.link === 'Thunderbolt' ? 'Thunderbolt link' : '',
-    flow: true,
-  }, [
-    macRow(feed),
-    ...(source.children || []).map((c) => deviceRow(c, mac, null)),
-    ...feed.devices.slice(1).map((d) => deviceRow(d, mac, null)),
-  ]);
-  return [node({
-    icon: 'wall',
-    state: 'powered',
-    title: 'Wall outlet',
-    detail: 'Assumed. This Mac cannot see power cords, only that power is arriving.',
-  }, [sourceRow])];
+  const sourceNode = node({
+    icon: ICONS[source.kind] ? source.kind : "device", state: supplierState(mac),
+    name: source.name, detail: "Powers this Mac over one cable",
+    link: source.link === "Thunderbolt" ? "Thunderbolt" : source.link || "",
+    power: { w: feed.power_in.watts, sub: "to Mac", frac: 1, solid: true },
+    battery: null,
+  }, [macNode(feed), ...(source.children || []).map((c) => deviceRow(c, null, "On the display's port")), ...feed.devices.slice(1).map((d) => deviceRow(d, null, ""))]);
+
+  return [node({ icon: "wall", state: "powered", quiet: true, name: "Wall outlet", detail: "Assumed. This Mac can't see power cords." }, [sourceNode])];
 }
 
+// Flatten the nested tree into rows carrying depth + tree-line guides.
+function flatten(nodes) {
+  const rows = [];
+  const walk = (n, depth, ancestors, isLast) => {
+    const guides = [];
+    for (let a = 1; a < depth; a++) guides.push(ancestors[a] ? "pass" : "blank");
+    if (depth >= 1) guides.push(isLast ? "last" : "mid");
+    rows.push({ ...n.props, depth, guides });
+    const kids = n.children || [];
+    kids.forEach((c, i) => walk(c, depth + 1, { ...ancestors, [depth]: !isLast }, i === kids.length - 1));
+  };
+  nodes.forEach((n, i) => walk(n, 0, {}, i === nodes.length - 1));
+  return rows;
+}
+
+// --- adapters: the engine calls these to draw the table ---
+function cellPower(p) {
+  const c = el("div", "cell power");
+  if (!p) return c;
+  c.append(el("span", "pw", watts(p.w != null ? p.w : 0)));
+  if (p.sub) c.append(el("span", "psub", p.sub));
+  const m = el("div", `pmeter${p.solid ? " solid" : ""}`); const f = el("span"); f.style.width = `${Math.round((p.frac || 0) * 100)}%`; m.append(f); c.append(m);
+  return c;
+}
+function cellBattery(b) {
+  const c = el("div", "cell battery");
+  if (!b) return c;
+  if (b.muted) { c.append(el("span", "bmuted", b.label)); return c; }
+  c.append(el("span", "swatch")); c.append(el("span", "pct", `${b.percent}%`)); c.append(el("span", "blabel", b.label));
+  return c;
+}
+function rowEl(r) {
+  const row = el("div", `prow ${r.state || "none"}${r.quiet ? " quiet" : ""}`);
+  const dev = el("div", "cell device");
+  for (const g of r.guides || []) dev.append(el("span", `guide ${g}`));
+  const badge = el("span", "badge"); badge.innerHTML = svg(ICONS[r.icon] || ICONS.device); dev.append(badge);
+  const txt = el("div", "dtext");
+  const nameRow = el("div", "nameRow"); nameRow.append(el("span", "name", r.name)); if (r.chip) nameRow.append(el("span", "chip", r.chip)); txt.append(nameRow);
+  if (r.detail) txt.append(el("div", "detail", r.detail));
+  dev.append(txt);
+  row.append(dev, el("div", "cell link", r.link || ""), cellPower(r.power), cellBattery(r.battery));
+  return row;
+}
+const header = () => { const h = el("div", "prow head"); ["Device", "Link", "Power", "Battery"].forEach((t) => h.append(el("div", "cell", t))); return h; };
+
+const adapter = {
+  ptable: (p, kids) => { const t = el("div", "ptable"); t.append(header(), ...kids); return t; },
+  prow: (p) => rowEl(p),
+};
+
 function render(snap) {
-  document.getElementById('sample-note').hidden = !snap.demo;
-  document.getElementById('ports').replaceChildren(...buildTree(snap).map(block));
-  const section = document.getElementById('unplaced-section');
-  section.hidden = !snap.unplaced.length;
-  document.getElementById('unplaced').replaceChildren(
-    ...snap.unplaced.map((d) => block(deviceRow(d, snap.machine.battery, null))),
-  );
+  document.getElementById("sample-note").hidden = !snap.demo;
+  const rows = flatten(buildNested(snap));
+  if (snap.unplaced && snap.unplaced.length) rows.push(...flatten(snap.unplaced.map((d) => deviceRow(d, null, "Connected, port unknown"))));
+  const table = { type: "ptable", children: rows.map((r) => ({ type: "prow", props: r, children: [] })) };
+  document.getElementById("app").replaceChildren(renderNode(table, adapter, { data: {} }));
 }
 
 async function read() {
-  if (window.__TAURI__) return window.__TAURI__.core.invoke('snapshot');
-  // Opened in a browser for a design check: show the bundled sample.
-  const res = await fetch('sample.json');
+  if (window.__TAURI__) return window.__TAURI__.core.invoke("snapshot");
+  const res = await fetch("sample.json");
   return res.json();
 }
 
 let lastGood = 0;
 async function tick() {
-  const error = document.getElementById('error');
-  try {
-    render(await read());
-    lastGood = Date.now();
-    error.hidden = true;
-  } catch (e) {
-    error.textContent = `Could not read the ports: ${e}. Trying again.`;
-    error.hidden = false;
-  }
+  const error = document.getElementById("error");
+  try { render(await read()); lastGood = Date.now(); error.hidden = true; }
+  catch (e) { error.textContent = `Could not read the ports: ${e}. Trying again.`; error.hidden = false; }
 }
 setInterval(() => {
   if (!lastGood) return;
   const s = Math.round((Date.now() - lastGood) / 1000);
-  document.getElementById('updated').textContent = s < 3 ? 'Updated just now.' : `Updated ${s} seconds ago.`;
+  document.getElementById("updated").textContent = s < 3 ? "Updated just now." : `Updated ${s} seconds ago.`;
 }, 1000);
 tick();
 setInterval(tick, 4000);

@@ -37,54 +37,59 @@ main { flex: 1; }
 .draining { --state: var(--draining); }
 .powered, .none, .on_battery { --state: var(--powered); }
 
-/* ----- the tree, wall at the root ----- */
-.tree, .children { display: grid; }
-.node {
-  display: grid; grid-template-columns: 22px 28px minmax(0, 1fr) auto; column-gap: 0;
-  align-items: start; position: relative;
+/* ----- four-column table: Device | Link | Power | Battery ----- */
+.ptable { display: grid; }
+.prow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px 180px 200px;
+  column-gap: 20px;
+  border-bottom: 1px solid var(--rule);
 }
-.node > .info, .node > .reading { padding: 9px 0; border-bottom: 1px solid var(--rule); min-height: 45px; }
-.root > .node { grid-template-columns: 0 28px minmax(0, 1fr) auto; }
-.root > .node > .wire { visibility: hidden; }
+.cell { display: flex; align-items: center; min-width: 0; padding: 11px 0; }
 
-/* connector from the parent's spine to this row */
-.wire { height: 1px; background: var(--wire); margin-top: 22px; }
-.wire.flow {
-  height: 2px;
-  background: repeating-linear-gradient(90deg, var(--state) 0 6px, transparent 6px 10px);
-  background-size: 10px 100%;
-  animation: flow 0.7s linear infinite;
+.prow.head { border-bottom: 1px solid var(--rule); }
+.prow.head .cell { color: var(--muted); font-weight: 500; font-size: var(--font-size-small); padding: 4px 0 8px; }
+
+/* device cell: tree guides, icon, name/chip/detail */
+.cell.device { align-items: stretch; padding: 0; }
+.guide { flex: 0 0 22px; position: relative; }
+.guide.pass::before, .guide.mid::before, .guide.last::before {
+  content: ""; position: absolute; left: 11px; top: 0; width: 1px; background: var(--wire);
 }
-@keyframes flow { to { background-position: 10px 0; } }
-@media (prefers-reduced-motion: reduce) { .wire.flow { animation: none; } }
-
-.badge {
-  width: 28px; height: 28px; margin-top: 8px; display: grid; place-items: center;
-  color: var(--state, var(--muted));
-  background: color-mix(in srgb, var(--state, var(--wire)) 16%, transparent);
-  box-shadow: inset 2px 0 0 var(--state, var(--wire));
+.guide.pass::before, .guide.mid::before { bottom: 0; }
+.guide.last::before { height: 50%; }
+.guide.mid::after, .guide.last::after {
+  content: ""; position: absolute; left: 11px; top: 50%; width: 13px; height: 1px; background: var(--wire);
 }
-.badge svg { width: 17px; height: 17px; }
-.info { padding-left: 12px !important; min-width: 0; }
-.info .name { font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.info .detail { font-size: var(--font-size-small); color: var(--muted); max-width: 70ch; }
-.reading { text-align: right; padding-left: 20px !important; align-self: stretch; display: grid; align-content: center; justify-items: end; gap: 5px; }
-.reading:empty::after { content: "\00a0"; }
-.reading .status { color: var(--state, var(--ink)); font-weight: 550; white-space: pre; }
-.meter { width: 120px; height: 3px; background: var(--rule); }
-.meter > span { display: block; height: 100%; background: var(--state); }
+.badge { flex: 0 0 24px; align-self: center; display: grid; place-items: center; color: var(--ink); margin-right: 10px; }
+.badge svg { width: 19px; height: 19px; }
+.dtext { align-self: center; min-width: 0; padding: 10px 0; }
+.nameRow { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.name { font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip { flex: 0 0 auto; font-size: var(--font-size-small); color: var(--muted); background: var(--panel); border: 1px solid var(--rule); border-radius: 5px; padding: 1px 7px; }
+.detail { font-size: var(--font-size-small); color: var(--muted); max-width: 60ch; }
 
-.node.quiet { --state: var(--wire); }
-.node.quiet .name { font-weight: 450; color: var(--muted); }
-.node.quiet .status { font-weight: 400; color: var(--muted); }
-.node.quiet > .info, .node.quiet > .reading { padding: 13px 0 6px; }
-.node.quiet > .badge { background: none; box-shadow: inset 2px 0 0 var(--wire); }
+/* link */
+.cell.link { color: var(--muted); }
 
-/* children hang off a hairline spine under the parent's icon */
-.children { grid-column: 2 / -1; margin-left: 13px; }
-/* the spine is drawn per child so it stops at the last one */
-.children > .node::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--wire); }
-.children > .node:last-child::before { bottom: auto; height: 23px; }
+/* power: value + sub on one line, meter below */
+.cell.power { flex-wrap: wrap; align-items: baseline; gap: 0 6px; align-content: center; }
+.pw { font-weight: 650; color: var(--ink); }
+.psub { color: var(--muted); font-size: var(--font-size-small); }
+.pmeter { flex: 1 0 100%; max-width: 170px; height: 2px; background: var(--rule); margin-top: 5px; }
+.pmeter > span { display: block; height: 100%; background: var(--ink); }
+
+/* battery: swatch + percent + state word (coloured) */
+.cell.battery { gap: 8px; }
+.swatch { flex: 0 0 auto; width: 11px; height: 11px; background: var(--state); }
+.pct { font-weight: 650; color: var(--ink); }
+.blabel { color: var(--state); font-weight: 550; }
+.bmuted { color: var(--muted); }
+
+/* quiet rows (wall, empty ports) */
+.prow.quiet { --state: var(--wire); }
+.prow.quiet .name { font-weight: 450; color: var(--muted); }
+.prow.quiet .badge { color: var(--muted); }
 
 footer { display: grid; gap: 10px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: var(--font-size-small); }
