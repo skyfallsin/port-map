@@ -59,8 +59,16 @@ const node = (props, children) => ({ type: "node", props, children: (children ||
 // Bluetooth vendor IDs → manufacturer name (macOS doesn't give a vendor string).
 const BT_VENDORS = { "0x004c": "Apple", "0x05ac": "Apple" };
 // Formal identity: manufacturer + model, de-duplicated when the model already names the maker.
+function cleanVendor(vendor) {
+  return (vendor || "")
+    .replace(/\b(inc|incorporated|corp|corporation|company|co|ltd|limited|limit|gmbh|llc|technology|technologies|electronics|innovations|international)\b\.?/gi, "")
+    .replace(/[.,]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function formalName(vendor, model) {
-  const v = (vendor || "").trim(), m = (model || "").trim();
+  const v = cleanVendor(vendor), m = (model || "").trim();
   if (!v || !m) return m || v;
   return m.toLowerCase().startsWith(v.toLowerCase()) ? m : `${v} ${m}`;
 }
@@ -124,8 +132,8 @@ function buildNested(snap) {
 
   const macNode = (via) => node({
     icon: "laptop", role: "trunk", state: mac ? mac.state : "powered",
-    name: snap.machine.name || "This Mac",
-    detail: via ? `Plugged in at ${label(via)}` : "",
+    name: formalName("Apple", snap.machine.model_name || "Mac"),
+    detail: snap.machine.name || (via ? `Plugged in at ${label(via)}` : ""),
     link: via ? "Thunderbolt" : "",
     power: via ? { w: via.power_in.watts, sub: "in", frac: 1, solid: true } : null,
     battery: macBat(mac),
@@ -137,7 +145,7 @@ function buildNested(snap) {
   const source = feed.devices[0];
   const sourceNode = node({
     icon: ICONS[source.kind] ? source.kind : "device", role: "trunk", state: supplierState(mac),
-    name: source.name, detail: "Powers this Mac over one cable",
+    name: formalName(source.vendor, source.name), detail: "Powers this Mac over one cable",
     link: source.link === "Thunderbolt" ? "Thunderbolt" : source.link || "",
     power: { w: feed.power_in.watts, sub: "to Mac", frac: 1, solid: true },
     battery: null,

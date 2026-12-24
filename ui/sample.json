@@ -14,7 +14,8 @@
       "design_mah": 7470,
       "temp_c": 31.0,
       "condition": "Normal"
-    }
+    },
+    "model_name": "MacBook Pro"
   },
   "ports": [
     {
@@ -172,7 +173,12 @@
           "link": "5 Gb/s",
           "offered_w": 15.0,
           "supplies_w": null,
-          "detail": { "serial": "2G0YC1ZF9M0GJM", "usb_id": "2833:5018", "firmware": "5.10", "speed": "5 Gb/s" },
+          "detail": {
+            "serial": "2G0YC1ZF9M0GJM",
+            "usb_id": "2833:5018",
+            "firmware": "5.10",
+            "speed": "5 Gb/s"
+          },
           "battery": {
             "percent": 38,
             "negotiated_w": 15.0,
@@ -211,8 +217,24 @@
   ],
   "unplaced": [],
   "bluetooth": [
-    { "name": "Magic Trackpad", "kind": "trackpad", "percent": 82, "detail": "Magic Trackpad", "address": "D0:C0:50:C7:FF:0F", "product_id": "0x0324", "vendor_id": "0x004C" },
-    { "name": "AirPods Pro", "kind": "headphones", "percent": 45, "detail": "Headphones", "address": "A1:B2:C3:D4:E5:F6", "product_id": "0x200e", "vendor_id": "0x004C" }
+    {
+      "name": "Magic Trackpad",
+      "kind": "trackpad",
+      "percent": 82,
+      "detail": "Magic Trackpad",
+      "address": "D0:C0:50:C7:FF:0F",
+      "product_id": "0x0324",
+      "vendor_id": "0x004C"
+    },
+    {
+      "name": "AirPods Pro",
+      "kind": "headphones",
+      "percent": 45,
+      "detail": "Headphones",
+      "address": "A1:B2:C3:D4:E5:F6",
+      "product_id": "0x200e",
+      "vendor_id": "0x004C"
+    }
   ],
   "demo": true,
   "taken_at_ms": 1797868546447

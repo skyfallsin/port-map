@@ -49,6 +49,8 @@ pub struct BtDevice {
 pub struct Machine {
     pub name: String,
     pub model: String,
+    /// Marketing model name, e.g. "MacBook Pro".
+    pub model_name: String,
     pub battery: Option<MacBattery>,
 }
 
@@ -539,7 +541,10 @@ pub fn parse_bluetooth(root: &serde_json::Value) -> Vec<BtDevice> {
                 });
                 out.push(BtDevice {
                     name: name.clone(),
-                    kind: bt_kind(&minor).to_string(),
+                    kind: {
+                        let k = bt_kind(&minor);
+                        if k == "device" { bt_kind(&name) } else { k }
+                    }.to_string(),
                     percent,
                     detail: minor.clone(),
                     address: js("device_address"),
@@ -564,6 +569,54 @@ pub fn parse_bluetooth(root: &serde_json::Value) -> Vec<BtDevice> {
     merged
 }
 
+fn norm_addr(s: &str) -> String {
+    s.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_lowercase()
+}
+
+/// Battery levels macOS exposes for HID peripherals, keyed by lowercase product name and
+/// by normalized Bluetooth address. These appear even when a device is wired by USB
+/// (e.g. a Magic Keyboard charging over its cable), so they fill gaps the USB and
+/// Bluetooth scans leave.
+pub fn parse_hid_batteries(root: &Value) -> (HashMap<String, i64>, HashMap<String, i64>) {
+    let mut by_product = HashMap::new();
+    let mut by_addr = HashMap::new();
+    fn walk(v: &Value, by_product: &mut HashMap<String, i64>, by_addr: &mut HashMap<String, i64>) {
+        if let Some(dict) = v.as_dictionary() {
+            if let Some(p) = i(v, "BatteryPercent") {
+                let prod = s(v, "Product");
+                if !prod.is_empty() {
+                    by_product.insert(prod.to_lowercase(), p);
+                }
+                let addr = s(v, "DeviceAddress");
+                if !addr.is_empty() {
+                    by_addr.insert(norm_addr(&addr), p);
+                }
+            }
+            for (_k, val) in dict {
+                walk(val, by_product, by_addr);
+            }
+        } else if let Some(arr) = v.as_array() {
+            for item in arr {
+                walk(item, by_product, by_addr);
+            }
+        }
+    }
+    walk(root, &mut by_product, &mut by_addr);
+    (by_product, by_addr)
+}
+
+/// Attaches a battery level to any USB device that has none but whose name macOS reports
+/// a HID battery for. Keeps devices that already have richer battery data untouched.
+fn apply_hid_to_usb(devs: &mut [Device], by_product: &HashMap<String, i64>) {
+    for d in devs {
+        if d.battery.is_none() {
+            if let Some(&p) = by_product.get(&d.name.to_lowercase()) {
+                d.battery = Some(DeviceBattery { percent: p, ..Default::default() });
+            }
+        }
+        apply_hid_to_usb(&mut d.children, by_product);
+    }
+}
 /// Hangs USB devices on the physical port they came in through.
 ///
 /// Built-in controllers map to USB-C ports by position: the controller at location
@@ -1077,9 +1130,20 @@ pub fn snapshot(demo: bool) -> Snapshot {
 
     let short = Duration::from_secs(3);
     let battery_plist = run_plist("ioreg", &["-a", "-r", "-c", "AppleSmartBattery"]);
+    let model_name = run("system_profiler", &["SPHardwareDataType", "-json"], short)
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .and_then(|j| {
+            j.get("SPHardwareDataType")
+                .and_then(|a| a.get(0))
+                .and_then(|h| h.get("machine_name"))
+                .and_then(|v| v.as_str())
+                .map(String::from)
+        })
+        .unwrap_or_default();
     let machine = Machine {
         name: run_text("scutil", &["--get", "ComputerName"], short).unwrap_or_else(|| "This Mac".into()),
         model: run_text("sysctl", &["-n", "hw.model"], short).unwrap_or_default(),
+        model_name,
         battery: battery_plist.as_ref().and_then(parse_mac_battery).map(|mut b| {
             let avg = mac_average_ma(&b);
             settle_mac_battery(&mut b, avg);
@@ -1117,6 +1181,26 @@ pub fn snapshot(demo: bool) -> Snapshot {
         .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
         .map(|j| parse_bluetooth(&j))
         .unwrap_or_default();
+
+    // HID battery levels fill in wired peripherals (keyboards) and Bluetooth devices
+    // whose level the profiler dropped (trackpad).
+    let (hid_by_product, hid_by_addr) = run_plist("ioreg", &["-a", "-r", "-k", "BatteryPercent", "-l"])
+        .as_ref()
+        .map(parse_hid_batteries)
+        .unwrap_or_default();
+    for p in &mut ports {
+        apply_hid_to_usb(&mut p.devices, &hid_by_product);
+    }
+    apply_hid_to_usb(&mut unplaced, &hid_by_product);
+    let mut bluetooth = bluetooth;
+    for bt in &mut bluetooth {
+        if bt.percent.is_none() {
+            bt.percent = hid_by_product
+                .get(&bt.name.to_lowercase())
+                .or_else(|| hid_by_addr.get(&norm_addr(&bt.address)))
+                .copied();
+        }
+    }
 
     let path = memory_path();
     let mut memory = Memory::load(&path);
@@ -1188,6 +1272,7 @@ pub fn demo_snapshot() -> Snapshot {
         machine: Machine {
             name: "Sample MacBook Pro".into(),
             model: "Mac15,9".into(),
+            model_name: "MacBook Pro".into(),
             battery: Some(MacBattery {
                 percent: 79,
                 state: "charging".into(),
