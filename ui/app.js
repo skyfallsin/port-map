@@ -56,7 +56,11 @@ function powerOf(d, port) {
   if (w == null) return null;
   return { w, max, sub: max != null ? `of ${watts(max)}` : "", frac: max ? Math.min(1, w / max) : 1 };
 }
-const chipOf = (d) => (d.kind === "phone" || d.kind === "headset") ? "Needs USB debugging" : null;
+const chipOf = (d) => {
+  if (/apple/i.test(d.vendor || "")) return null;      // iOS has no USB-debugging concept
+  if (d.battery) return null;                           // already have the reading
+  return (d.kind === "phone" || d.kind === "headset") ? "Needs USB debugging" : null;
+};
 
 // --- node builders: structured props, children kept for flattening ---
 const node = (props, children) => ({ type: "node", props, children: (children || []).filter(Boolean) });
@@ -109,19 +113,30 @@ function portIcon(kind) {
   return "socket";
 }
 
-// The characteristic of an empty port and why it reads as unused.
+// The characteristic of an empty port: its data capabilities (even when nothing is connected).
+function portCaps(p) {
+  const t = p.transports_supported || [];
+  const out = [];
+  if (t.includes("CIO")) out.push("Thunderbolt");
+  if (t.includes("USB4")) out.push("USB4");
+  if (t.includes("USB3")) out.push("USB 3");
+  else if (t.includes("USB2")) out.push("USB 2");
+  if (t.includes("DisplayPort")) out.push("DisplayPort");
+  if (t.includes("SD")) out.push("SD card");
+  return out;
+}
 function portNuance(p) {
   const k = (p.kind || "").toLowerCase();
+  const caps = portCaps(p);
   const bits = [];
-  if (k.includes("magsafe")) bits.push("Power input", "no charger connected");
+  if (k.includes("magsafe")) bits.push("Power only");
   else if (k.includes("usb-c") || k.includes("thunderbolt")) {
-    bits.push("USB-C");
-    if (p.offers_w) bits.push(`delivers up to ${watts(p.offers_w)}`);
-    bits.push("nothing connected");
-  } else if (k.includes("hdmi")) bits.push("Video output", "no display connected");
-  else if (k.includes("sd")) bits.push("SD card slot", "no card inserted");
-  else if (k.includes("headphone") || k.includes("audio") || k.includes("3.5")) bits.push("Analog audio", "nothing plugged in");
-  else bits.push("Nothing connected");
+    bits.push(caps.length ? caps.join(", ") : "USB-C");
+    if (p.offers_w) bits.push(`up to ${watts(p.offers_w)}`);
+  } else if (k.includes("hdmi")) bits.push("Video output" + (caps.includes("DisplayPort") ? " (DisplayPort)" : ""));
+  else if (k.includes("sd")) bits.push("SD card reader");
+  else if (k.includes("headphone") || k.includes("audio") || k.includes("3.5")) bits.push("Analog audio");
+  else bits.push(caps.length ? caps.join(", ") : "No data");
   return bits.join(" \u00b7 ");
 }
 

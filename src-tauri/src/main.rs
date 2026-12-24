@@ -22,10 +22,7 @@ async fn snapshot() -> Result<scan::Snapshot, String> {
 /// can only ask to reveal a drive, nothing else on disk.
 #[tauri::command]
 fn reveal(path: String) -> Result<(), String> {
-    let p = std::path::Path::new(&path);
-    let ok = p.is_absolute()
-        && p.is_dir()
-        && (path.starts_with("/Volumes/") || path == "/");
+    let ok = path.starts_with("/Volumes/") && !path.contains("..") && path.len() > 9;
     if !ok {
         return Err("not a mount point".into());
     }

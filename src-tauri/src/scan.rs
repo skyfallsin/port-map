@@ -84,6 +84,8 @@ pub struct Port {
     pub number: i64,
     pub connected: bool,
     pub transports: Vec<String>,
+    /// What the port can carry even when empty (e.g. USB3, CIO/Thunderbolt, DisplayPort, SD).
+    pub transports_supported: Vec<String>,
     pub power_in: Option<PowerIn>,
     /// Most this port offers a plugged-in device, in watts.
     pub offers_w: Option<f64>,
@@ -281,63 +283,93 @@ fn human_bytes(n: i64) -> String {
     else { format!("{} B", n) }
 }
 
-/// Maps a USB device serial to the BSD node of the whole disk it presents, by
-/// walking the IOService registry (a USB mass-storage device owns an IOMedia leaf).
-fn collect_disks(v: &Value, serial: Option<String>, out: &mut HashMap<String, String>) {
+/// Maps a USB device serial to the whole disk it presents: BSD node + byte size.
+/// Walks IOService (a USB mass-storage device owns an IOMedia leaf). ioreg never
+/// touches the filesystem, so this triggers no removable-volume privacy prompt.
+fn collect_disks(v: &Value, serial: Option<String>, out: &mut HashMap<String, (String, i64)>) {
     match v {
         Value::Array(a) => { for x in a { collect_disks(x, serial.clone(), out); } }
         Value::Dictionary(_) => {
             let here = { let s0 = s(v, "USB Serial Number"); if s0.is_empty() { serial.clone() } else { Some(s0) } };
             let bsd = s(v, "BSD Name");
             if !bsd.is_empty() && b(v, "Whole") == Some(true) {
-                if let Some(ref sr) = here { out.entry(sr.clone()).or_insert_with(|| bsd.clone()); }
+                if let Some(ref sr) = here {
+                    let size = i(v, "Size").unwrap_or(0);
+                    out.entry(sr.clone()).or_insert_with(|| (bsd.clone(), size));
+                }
             }
             for c in kids(v) { collect_disks(c, here.clone(), out); }
         }
         _ => {}
     }
 }
-fn disk_map() -> HashMap<String, String> {
+fn disk_map() -> HashMap<String, (String, i64)> {
     let mut out = HashMap::new();
     if let Some(v) = run_plist("ioreg", &["-a", "-r", "-c", "IOUSBHostDevice", "-l"]) {
         collect_disks(&v, None, &mut out);
     }
-    if std::env::var("PORT_MAP_DEBUG").is_ok() { eprintln!("disk_map = {:?}", out); }
     out
 }
 
-/// Reads a mounted volume's capacity/used/free/filesystem from diskutil.
-fn volume_info(bsd: &str) -> Option<StorageInfo> {
-    let v = run_plist("diskutil", &["info", "-plist", bsd])?;
-    let total = i(&v, "TotalSize").or_else(|| i(&v, "Size")).unwrap_or(0);
-    if total <= 0 { return None; }
-    let free = i(&v, "FreeSpace");
-    let fs = { let f = s(&v, "FilesystemUserVisibleName"); if f.is_empty() { s(&v, "FilesystemName") } else { f } };
-    let (used, free_s) = match free {
-        Some(fr) if fr >= 0 => {
-            let u = total - fr;
-            let pct = u as f64 * 100.0 / total as f64;
-            (format!("{} ({:.0}%)", human_bytes(u), pct), human_bytes(fr))
-        }
-        _ => (String::new(), String::new()),
-    };
+fn fs_label(kind: &str) -> String {
+    match kind {
+        "msdos" => "MS-DOS (FAT)",
+        "exfat" => "ExFAT",
+        "hfs" => "Mac OS Extended",
+        "apfs" => "APFS",
+        "ntfs" => "NTFS",
+        "" => "",
+        other => return other.to_uppercase(),
+    }
+    .to_string()
+}
+
+/// Reads the kernel mount table (getmntinfo via `mount`) to find where a disk is
+/// mounted and its filesystem. This reads no file content, so no privacy prompt.
+/// Returns (mount_point, filesystem_type) for the whole disk `bsd`.
+fn mount_entry(bsd: &str) -> Option<(String, String)> {
+    let text = run_text("mount", &[], Duration::from_secs(3))?;
+    for line in text.lines() {
+        // e.g. "/dev/disk77 on /Volumes/Kindle (msdos, local, nodev, ...)"
+        let Some(rest) = line.strip_prefix("/dev/") else { continue };
+        let Some((dev, tail)) = rest.split_once(" on ") else { continue };
+        let matches = dev == bsd || dev.starts_with(&format!("{bsd}s"));
+        if !matches { continue }
+        let Some((mount, parens)) = tail.rsplit_once(" (") else { continue };
+        let fstype = parens.split([',', ')']).next().unwrap_or("").trim().to_string();
+        return Some((mount.to_string(), fstype));
+    }
+    None
+}
+
+/// Builds storage detail for a mounted disk from ioreg size + the mount table.
+/// Capacity, mount point, filesystem, and volume name only — used/free would need
+/// a statfs on the volume, which is what triggers the removable-volume prompt.
+fn volume_info(bsd: &str, size: i64) -> Option<StorageInfo> {
+    let (mount, fstype) = mount_entry(bsd)?;
+    if size <= 0 { return None; }
+    let volume = std::path::Path::new(&mount)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_string();
     Some(StorageInfo {
-        capacity: human_bytes(total),
-        used,
-        free: free_s,
-        filesystem: fs,
-        mount: s(&v, "MountPoint"),
-        volume: s(&v, "VolumeName"),
+        capacity: human_bytes(size),
+        used: String::new(),
+        free: String::new(),
+        filesystem: fs_label(&fstype),
+        mount,
+        volume,
         node: bsd.to_string(),
     })
 }
 
-/// Fills in storage stats for any device that presents a mounted disk.
-fn attach_storage(devs: &mut [Device], disks: &HashMap<String, String>) {
+/// Fills in storage detail for any device that presents a mounted disk.
+fn attach_storage(devs: &mut [Device], disks: &HashMap<String, (String, i64)>) {
     for d in devs.iter_mut() {
         if !d.serial.is_empty() {
-            if let Some(bsd) = disks.get(&d.serial) {
-                if let Some(info) = volume_info(bsd) {
+            if let Some((bsd, size)) = disks.get(&d.serial) {
+                if let Some(info) = volume_info(bsd, *size) {
                     if let Some(det) = d.detail.as_mut() { det.storage = Some(info); }
                 }
             }
@@ -570,6 +602,10 @@ pub fn parse_ports(root: &Value) -> Vec<Port> {
             number: i(n, "PortNumber").unwrap_or(0),
             connected: b(n, "ConnectionActive").unwrap_or(false),
             transports: get(n, "TransportsActive")
+                .and_then(|a| a.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_string().map(String::from)).collect())
+                .unwrap_or_default(),
+            transports_supported: get(n, "TransportsSupported")
                 .and_then(|a| a.as_array())
                 .map(|a| a.iter().filter_map(|x| x.as_string().map(String::from)).collect())
                 .unwrap_or_default(),
@@ -1356,6 +1392,7 @@ fn headphone_jack_port() -> Port {
         number: 1,
         connected: plugged,
         transports: vec![],
+        transports_supported: vec![],
         power_in: None,
         offers_w: None,
         draw_w: None,
