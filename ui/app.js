@@ -25,6 +25,18 @@ const ICONS = {
   device: '<rect x="8" y="3" width="8" height="12" rx="1.5"/><path d="M10.5 7h.01M13.5 7h.01M12 15v6"/>',
 };
 const svg = (i) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="miter" aria-hidden="true">${i}</svg>`;
+
+// Real SF Symbols, exported as black template PNGs and tinted with currentColor via CSS mask.
+const SF = new Set(["laptop","display","hub","card","storage","camera","keyboard","mouse","pointer","trackpad","phone","airpods","headphones","headset","midi","interface","wall","socket","network","device","unknown","bluetooth"]);
+function setIcon(badge, kind) {
+  if (SF.has(kind)) {
+    const i = el("i", "ico");
+    i.style.maskImage = i.style.webkitMaskImage = `url("icons/${kind}.png")`;
+    badge.replaceChildren(i);
+  } else {
+    badge.innerHTML = svg(ICONS[kind] || ICONS.device);
+  }
+}
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const num = (n, d = 1) => String(Number(n.toFixed(d)));
 const watts = (w) => `${num(w, w < 20 ? 1 : 0)} W`;
@@ -197,7 +209,7 @@ function rowEl(r) {
     if (g.kind === "pass" || g.kind === "mid") s.append(el("i", "cont"));
     dev.append(s);
   }
-  const badge = el("span", "badge"); badge.innerHTML = svg(ICONS[r.icon] || ICONS.device); dev.append(badge);
+  const badge = el("span", "badge"); setIcon(badge, r.icon); dev.append(badge);
   const txt = el("div", "dtext");
   const nameRow = el("div", "nameRow"); nameRow.append(el("span", "name", r.name)); if (r.chip) nameRow.append(el("span", "chip", r.chip)); txt.append(nameRow);
   if (r.detail) txt.append(el("div", "detail", r.detail));
@@ -214,7 +226,7 @@ const adapter = {
   ppanel: (p, kids) => {
     const w = el("div", "panel");
     const head = el("div", "panel-head");
-    const badge = el("span", "badge"); badge.innerHTML = svg(ICONS[p.icon] || ICONS.device); head.append(badge);
+    const badge = el("span", "badge"); setIcon(badge, p.icon); head.append(badge);
     const t = el("div", "panel-title");
     t.append(el("div", "name", p.name));
     if (p.sub) t.append(el("div", "detail", p.sub));

@@ -61,6 +61,8 @@ main { flex: 1; }
 .guide.w1::after, .guide.w2::after, .guide.w3::after { height: 1px; }
 .badge { flex: 0 0 24px; align-self: center; display: grid; place-items: center; color: var(--ink); margin-right: 10px; }
 .badge svg { width: 20px; height: 20px; }
+.ico { display: inline-block; width: 21px; height: 21px; background-color: currentColor; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center; }
+.panel-head .ico { width: 23px; height: 23px; }
 .dtext { align-self: center; min-width: 0; padding: 10px 0; }
 .nameRow { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .name { font-weight: 600; font-size: var(--font-size-heading); letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
