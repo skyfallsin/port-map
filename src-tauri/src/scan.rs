@@ -166,6 +166,28 @@ pub struct DeviceDetail {
     pub firmware: String,
     /// Human link speed, e.g. "480 Mb/s".
     pub speed: String,
+    /// Storage volume stats, when this device presents a mountable disk.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub storage: Option<StorageInfo>,
+}
+
+/// A mounted storage volume behind a USB device (Kindle, card reader, USB drive).
+#[derive(Serialize, Clone, Default, Debug)]
+pub struct StorageInfo {
+    /// Total capacity, e.g. "6.5 GB".
+    pub capacity: String,
+    /// Used space with share, e.g. "1.4 GB (21%)".
+    pub used: String,
+    /// Free space, e.g. "5.2 GB".
+    pub free: String,
+    /// User-visible filesystem, e.g. "MS-DOS (FAT32)".
+    pub filesystem: String,
+    /// Mount point, e.g. "/Volumes/Kindle".
+    pub mount: String,
+    /// Volume name, e.g. "Kindle".
+    pub volume: String,
+    /// BSD device node, e.g. "disk77".
+    pub node: String,
 }
 
 // ---------- small helpers ----------
@@ -248,6 +270,79 @@ fn trim_num(n: f64) -> String {
         format!("{}", n.round() as i64)
     } else {
         format!("{:.1}", n)
+    }
+}
+
+fn human_bytes(n: i64) -> String {
+    let f = n as f64;
+    if f >= 1e9 { format!("{} GB", trim_num(f / 1e9)) }
+    else if f >= 1e6 { format!("{} MB", trim_num(f / 1e6)) }
+    else if f >= 1e3 { format!("{} KB", trim_num(f / 1e3)) }
+    else { format!("{} B", n) }
+}
+
+/// Maps a USB device serial to the BSD node of the whole disk it presents, by
+/// walking the IOService registry (a USB mass-storage device owns an IOMedia leaf).
+fn collect_disks(v: &Value, serial: Option<String>, out: &mut HashMap<String, String>) {
+    match v {
+        Value::Array(a) => { for x in a { collect_disks(x, serial.clone(), out); } }
+        Value::Dictionary(_) => {
+            let here = { let s0 = s(v, "USB Serial Number"); if s0.is_empty() { serial.clone() } else { Some(s0) } };
+            let bsd = s(v, "BSD Name");
+            if !bsd.is_empty() && b(v, "Whole") == Some(true) {
+                if let Some(ref sr) = here { out.entry(sr.clone()).or_insert_with(|| bsd.clone()); }
+            }
+            for c in kids(v) { collect_disks(c, here.clone(), out); }
+        }
+        _ => {}
+    }
+}
+fn disk_map() -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    if let Some(v) = run_plist("ioreg", &["-a", "-r", "-c", "IOUSBHostDevice", "-l"]) {
+        collect_disks(&v, None, &mut out);
+    }
+    if std::env::var("PORT_MAP_DEBUG").is_ok() { eprintln!("disk_map = {:?}", out); }
+    out
+}
+
+/// Reads a mounted volume's capacity/used/free/filesystem from diskutil.
+fn volume_info(bsd: &str) -> Option<StorageInfo> {
+    let v = run_plist("diskutil", &["info", "-plist", bsd])?;
+    let total = i(&v, "TotalSize").or_else(|| i(&v, "Size")).unwrap_or(0);
+    if total <= 0 { return None; }
+    let free = i(&v, "FreeSpace");
+    let fs = { let f = s(&v, "FilesystemUserVisibleName"); if f.is_empty() { s(&v, "FilesystemName") } else { f } };
+    let (used, free_s) = match free {
+        Some(fr) if fr >= 0 => {
+            let u = total - fr;
+            let pct = u as f64 * 100.0 / total as f64;
+            (format!("{} ({:.0}%)", human_bytes(u), pct), human_bytes(fr))
+        }
+        _ => (String::new(), String::new()),
+    };
+    Some(StorageInfo {
+        capacity: human_bytes(total),
+        used,
+        free: free_s,
+        filesystem: fs,
+        mount: s(&v, "MountPoint"),
+        volume: s(&v, "VolumeName"),
+        node: bsd.to_string(),
+    })
+}
+
+/// Fills in storage stats for any device that presents a mounted disk.
+fn attach_storage(devs: &mut [Device], disks: &HashMap<String, String>) {
+    for d in devs.iter_mut() {
+        if !d.serial.is_empty() {
+            if let Some(bsd) = disks.get(&d.serial) {
+                if let Some(info) = volume_info(bsd) {
+                    if let Some(det) = d.detail.as_mut() { det.storage = Some(info); }
+                }
+            }
+        }
+        attach_storage(&mut d.children, disks);
     }
 }
 
@@ -353,6 +448,7 @@ fn shape(nodes: &[Value], parent_limit_ma: Option<i64>) -> Vec<Device> {
             usb_id: format!("{:04x}:{:04x}", vid, pid),
             firmware: if bcd > 0 { format!("{:x}.{:02x}", bcd >> 8, bcd & 0xff) } else { String::new() },
             speed: link_label(bps).unwrap_or_default(),
+            storage: None,
         });
 
         let mut dev = Device {
@@ -1219,6 +1315,13 @@ pub fn snapshot(demo: bool) -> Snapshot {
     let mut memory = Memory::load(&path);
     if memory.apply(&mut ports, &mut unplaced) {
         memory.save(&path);
+    }
+
+    // Pull capacity/used/free for anything that mounts as a disk (Kindle, readers, drives).
+    let disks = disk_map();
+    if !disks.is_empty() {
+        for p in &mut ports { attach_storage(&mut p.devices, &disks); }
+        attach_storage(&mut unplaced, &disks);
     }
 
     ports.push(headphone_jack_port());

@@ -297,6 +297,15 @@ function deviceDetailBlocks(d, where) {
       kv("Temperature", b.temp_c != null ? `${num(b.temp_c, 0)}\u00b0C` : null),
       kv("Charger seen as", b.weak ? "Weak for this device" : null),
     ]),
+    det.storage && section("Storage", [
+      kv("Volume", det.storage.volume, { copy: true }),
+      kv("Capacity", det.storage.capacity, { copy: true }),
+      kv("Used", det.storage.used, { copy: true }),
+      kv("Free", det.storage.free, { copy: true }),
+      kv("Format", det.storage.filesystem),
+      kv("Mounted at", det.storage.mount, { copy: true }),
+      kv("Disk", det.storage.node, { copy: true }),
+    ]),
   ];
   return { type: "ppanel", props: { icon: ICONS[d.kind] ? d.kind : "device", name: d.name, sub, state: d.state, status, hasBattery: !!b }, children: secs.filter(Boolean) };
 }
