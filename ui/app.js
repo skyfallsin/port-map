@@ -109,6 +109,22 @@ function portIcon(kind) {
   return "socket";
 }
 
+// The characteristic of an empty port and why it reads as unused.
+function portNuance(p) {
+  const k = (p.kind || "").toLowerCase();
+  const bits = [];
+  if (k.includes("magsafe")) bits.push("Power input", "no charger connected");
+  else if (k.includes("usb-c") || k.includes("thunderbolt")) {
+    bits.push("USB-C");
+    if (p.offers_w) bits.push(`delivers up to ${watts(p.offers_w)}`);
+    bits.push("nothing connected");
+  } else if (k.includes("hdmi")) bits.push("Video output", "no display connected");
+  else if (k.includes("sd")) bits.push("SD card slot", "no card inserted");
+  else if (k.includes("headphone") || k.includes("audio") || k.includes("3.5")) bits.push("Analog audio", "nothing plugged in");
+  else bits.push("Nothing connected");
+  return bits.join(" \u00b7 ");
+}
+
 function buildNested(snap) {
   const mac = snap.machine.battery;
   const counts = {};
@@ -124,8 +140,14 @@ function buildNested(snap) {
       for (const d of p.devices) kids.push(deviceRow(d, p, `On ${label(p)}`, "limb"));
     }
     const empties = snap.ports.filter((p) => p !== feed && !p.devices.length);
-    for (const p of empties) {
-      kids.push(node({ icon: portIcon(p.kind), role: "limb", quiet: true, name: label(p), detail: "Nothing plugged in", battery: { muted: true, label: "Empty" } }));
+    if (empties.length) {
+      kids.push(node({
+        icon: "socket", role: "limb", quiet: true, group: "unused",
+        name: "Unused ports", detail: `${empties.length} port${empties.length > 1 ? "s" : ""} with nothing connected`,
+      }, empties.map((p) => node({
+        icon: portIcon(p.kind), role: "twig", quiet: true,
+        name: label(p), detail: portNuance(p), battery: { muted: true, label: "Empty" },
+      }))));
     }
     if (snap.bluetooth && snap.bluetooth.length) {
       kids.push(node({ icon: "bluetooth", role: "limb", state: "none", name: "Bluetooth", detail: "Wireless", link: "Bluetooth" },
@@ -179,7 +201,10 @@ function flatten(nodes) {
     const guides = [];
     for (let a = 1; a < depth; a++) guides.push({ kind: ancestors[a] ? "pass" : "blank" });
     if (depth >= 1) guides.push({ kind: isLast ? "last" : "mid", w: WEIGHT[n.props.role] || 1 });
-    rows.push({ ...n.props, depth, guides });
+    const g = n.props.group;
+    const isCollapsed = !!g && collapsed.has(g);
+    rows.push({ ...n.props, depth, guides, collapsible: !!g, collapsed: isCollapsed });
+    if (isCollapsed) return;
     const kids = n.children || [];
     kids.forEach((c, i) => walk(c, depth + 1, { ...ancestors, [depth]: !isLast }, i === kids.length - 1));
   };
@@ -215,11 +240,14 @@ function rowEl(r) {
   }
   const badge = el("span", "badge"); setIcon(badge, r.icon); dev.append(badge);
   const txt = el("div", "dtext");
-  const nameRow = el("div", "nameRow"); nameRow.append(el("span", "name", r.name)); if (r.chip) nameRow.append(el("span", "chip", r.chip)); txt.append(nameRow);
+  const nameRow = el("div", "nameRow");
+  if (r.collapsible) nameRow.append(el("span", `caret ${r.collapsed ? "closed" : "open"}`, r.collapsed ? "\u25b8" : "\u25be"));
+  nameRow.append(el("span", "name", r.name)); if (r.chip) nameRow.append(el("span", "chip", r.chip)); txt.append(nameRow);
   if (r.detail) txt.append(el("div", "detail", r.detail));
   dev.append(txt);
   row.append(dev, el("div", "cell link", r.link || ""), cellPower(r.power), cellBattery(r.battery));
-  if (r.raw && (r.raw.device || r.raw.mac)) { row.classList.add("clickable"); row.addEventListener("click", () => openDrawer(r)); }
+  if (r.collapsible) { row.classList.add("clickable"); row.addEventListener("click", () => toggleGroup(r.group)); }
+  else if (r.raw && (r.raw.device || r.raw.mac)) { row.classList.add("clickable"); row.addEventListener("click", () => openDrawer(r)); }
   return row;
 }
 const header = () => { const h = el("div", "prow head"); ["Device", "Link", "Power", "Battery"].forEach((t) => h.append(el("div", "cell", t))); return h; };
@@ -345,7 +373,16 @@ function closeDrawer() {
   document.getElementById("scrim").hidden = true;
 }
 
+const collapsed = new Set(["unused"]);
+if (new URLSearchParams(location.search).has("expand")) collapsed.clear();
+let lastSnap = null;
+function toggleGroup(id) {
+  if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id);
+  if (lastSnap) render(lastSnap);
+}
+
 function render(snap) {
+  lastSnap = snap;
   document.getElementById("sample-note").hidden = !snap.demo;
   const rows = flatten(buildNested(snap));
   if (snap.unplaced && snap.unplaced.length) rows.push(...flatten(snap.unplaced.map((d) => deviceRow(d, null, "Connected, port unknown"))));
