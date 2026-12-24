@@ -187,6 +187,19 @@ function flatten(nodes) {
 }
 
 // --- adapters: the engine calls these to draw the table ---
+
+// Visual editor: a user's structural overrides, applied on every render. Both the inspector
+// UI and I write to the same object, so anything I can change you can change by selecting it.
+const inspect = { on: false, sel: null };
+let overrides = (() => {
+  try { return Object.assign({ colOrder: null, colHidden: {}, colTitles: {} }, JSON.parse(localStorage.getItem("portmap.ov.v1") || "{}")); }
+  catch { return { colOrder: null, colHidden: {}, colTitles: {} }; }
+})();
+function saveOverrides() {
+  try { localStorage.setItem("portmap.ov.v1", JSON.stringify(overrides)); } catch {}
+  rerender();
+}
+
 function cellPower(p) {
   const c = el("div", "cell power");
   if (!p) return c;
@@ -202,9 +215,23 @@ function cellBattery(b) {
   c.append(el("span", "swatch")); c.append(el("span", "pct", `${b.percent}%`)); c.append(el("span", "blabel", b.label));
   return c;
 }
-function rowEl(r) {
-  const row = el("div", `prow ${r.state || "none"}${r.quiet ? " quiet" : ""}`);
-  if (r.depth != null) row.dataset.depth = r.depth;
+const DEFAULT_COLUMNS = [
+  { id: "device", title: "Device" },
+  { id: "link", title: "Link" },
+  { id: "power", title: "Power" },
+  { id: "battery", title: "Battery" },
+];
+const COL_W = { device: "minmax(0, 1fr)", link: "100px", power: "180px", battery: "200px" };
+function columns() {
+  const order = overrides.colOrder || DEFAULT_COLUMNS.map((c) => c.id);
+  return order
+    .map((id) => DEFAULT_COLUMNS.find((c) => c.id === id))
+    .filter((c) => c && !overrides.colHidden[c.id])
+    .map((c) => ({ id: c.id, title: overrides.colTitles[c.id] ?? c.title }));
+}
+const gridCols = () => columns().map((c) => COL_W[c.id]).join(" ");
+
+function devCell(r) {
   const dev = el("div", "cell device");
   for (const g of r.guides || []) {
     if (g.kind === "blank") { dev.append(el("span", "guide")); continue; }
@@ -217,11 +244,29 @@ function rowEl(r) {
   const nameRow = el("div", "nameRow"); nameRow.append(el("span", "name", r.name)); if (r.chip) nameRow.append(el("span", "chip", r.chip)); txt.append(nameRow);
   if (r.detail) txt.append(el("div", "detail", r.detail));
   dev.append(txt);
-  row.append(dev, el("div", "cell link", r.link || ""), cellPower(r.power), cellBattery(r.battery));
-  if (r.raw && (r.raw.device || r.raw.mac)) { row.classList.add("clickable"); row.addEventListener("click", () => openDrawer(r)); }
+  return dev;
+}
+function buildCell(id, r) {
+  if (id === "device") return devCell(r);
+  if (id === "link") return el("div", "cell link", r.link || "");
+  if (id === "power") return cellPower(r.power);
+  if (id === "battery") return cellBattery(r.battery);
+  return el("div", "cell", "");
+}
+function rowEl(r) {
+  const row = el("div", `prow ${r.state || "none"}${r.quiet ? " quiet" : ""}`);
+  row.style.gridTemplateColumns = gridCols();
+  if (r.depth != null) row.dataset.depth = r.depth;
+  for (const c of columns()) { const cell = buildCell(c.id, r); cell.dataset.col = c.id; row.append(cell); }
+  if (r.raw && (r.raw.device || r.raw.mac)) { row.classList.add("clickable"); row.addEventListener("click", () => { if (!inspect.on) openDrawer(r); }); }
   return row;
 }
-const header = () => { const h = el("div", "prow head"); ["Device", "Link", "Power", "Battery"].forEach((t) => h.append(el("div", "cell", t))); return h; };
+const header = () => {
+  const h = el("div", "prow head");
+  h.style.gridTemplateColumns = gridCols();
+  for (const c of columns()) { const cell = el("div", "cell", c.title); cell.dataset.col = c.id; cell.dataset.head = "1"; h.append(cell); }
+  return h;
+};
 
 const adapter = {
   ptable: (p, kids) => { const t = el("div", "ptable"); t.append(header(), ...kids); return t; },
@@ -331,11 +376,13 @@ function closeDrawer() {
 }
 
 function render(snap) {
+  lastSnap = snap;
   document.getElementById("sample-note").hidden = !snap.demo;
   const rows = flatten(buildNested(snap));
   if (snap.unplaced && snap.unplaced.length) rows.push(...flatten(snap.unplaced.map((d) => deviceRow(d, null, "Connected, port unknown"))));
   const table = { type: "ptable", children: rows.map((r) => ({ type: "prow", props: r, children: [] })) };
   document.getElementById("app").replaceChildren(renderNode(table, adapter, { data: {} }));
+  if (inspect.on) paintInspect();
   const q = new URLSearchParams(location.search);
   if (q.has("drawer") && !window.__drawn) {
     window.__drawn = true;
@@ -366,4 +413,98 @@ tick();
 setInterval(tick, 4000);
 
 document.getElementById("scrim").addEventListener("click", closeDrawer);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { if (inspect.on) { closeInspector(); } else closeDrawer(); }
+  if (e.key === "i" && !e.metaKey && !e.ctrlKey && document.activeElement.tagName !== "INPUT") toggleInspect();
+});
+
+// ---------- visual editor ----------
+let lastSnap = null;
+function rerender() { if (lastSnap) render(lastSnap); }
+
+function toggleInspect() {
+  inspect.on = !inspect.on;
+  document.body.classList.toggle("inspecting", inspect.on);
+  const btn = document.getElementById("edit-toggle");
+  if (btn) btn.classList.toggle("on", inspect.on);
+  if (!inspect.on) { inspect.sel = null; closeInspector(); }
+  rerender();
+}
+
+function buildEditBar() {
+  const bar = el("div", "editbar");
+  const toggle = el("button", "ebtn", "Edit layout"); toggle.id = "edit-toggle"; toggle.type = "button";
+  toggle.addEventListener("click", toggleInspect);
+  const reset = el("button", "ebtn ghost", "Reset"); reset.type = "button";
+  reset.addEventListener("click", () => { overrides = { colOrder: null, colHidden: {}, colTitles: {} }; inspect.sel = null; closeInspector(); saveOverrides(); });
+  bar.append(toggle, reset);
+  document.body.append(bar);
+  const insp = el("div", "inspector"); insp.id = "inspector"; insp.hidden = true; document.body.append(insp);
+}
+
+// In inspect mode, clicking any cell selects its column.
+document.addEventListener("click", (e) => {
+  if (!inspect.on) return;
+  const cell = e.target.closest("[data-col]");
+  const insp = document.getElementById("inspector");
+  if (!cell) { if (insp && !insp.contains(e.target) && !e.target.closest(".editbar")) { /* keep */ } return; }
+  e.stopPropagation(); e.preventDefault();
+  selectColumn(cell.dataset.col, e.clientX, e.clientY);
+});
+
+function selectColumn(id, x, y) {
+  inspect.sel = id;
+  openInspector(id, x, y);
+  paintInspect();
+}
+function paintInspect() {
+  document.querySelectorAll("[data-col]").forEach((c) => c.classList.toggle("col-sel", inspect.sel && c.dataset.col === inspect.sel));
+}
+function closeInspector() { const i = document.getElementById("inspector"); if (i) i.hidden = true; inspect.sel = null; paintInspect(); }
+
+function openInspector(id, x, y) {
+  const insp = document.getElementById("inspector");
+  const def = DEFAULT_COLUMNS.find((c) => c.id === id);
+  const order = overrides.colOrder || DEFAULT_COLUMNS.map((c) => c.id);
+  const pos = order.indexOf(id);
+  insp.replaceChildren();
+  insp.append(el("div", "insp-head", `Column \u00b7 ${overrides.colTitles[id] ?? def.title}`));
+
+  const nameWrap = el("label", "insp-row");
+  nameWrap.append(el("span", "insp-lab", "Title"));
+  const inp = el("input", "insp-inp"); inp.value = overrides.colTitles[id] ?? def.title;
+  inp.addEventListener("input", () => { overrides.colTitles[id] = inp.value; saveOverrides(); });
+  nameWrap.append(inp); insp.append(nameWrap);
+
+  const btns = el("div", "insp-btns");
+  const mk = (label, fn, disabled) => { const b = el("button", "ebtn", label); b.type = "button"; if (disabled) b.disabled = true; b.addEventListener("click", fn); return b; };
+  btns.append(
+    mk("\u2190 Move left", () => moveCol(id, -1), pos <= 0),
+    mk("Move right \u2192", () => moveCol(id, 1), pos >= order.length - 1),
+    mk(id === "device" ? "Can't hide" : "Hide column", () => hideCol(id), id === "device"),
+  );
+  insp.append(btns);
+
+  const hidden = Object.keys(overrides.colHidden).filter((k) => overrides.colHidden[k]);
+  if (hidden.length) {
+    const show = el("div", "insp-row"); show.append(el("span", "insp-lab", "Hidden"));
+    hidden.forEach((h) => { const b = el("button", "ebtn small", `+ ${DEFAULT_COLUMNS.find((c) => c.id === h)?.title || h}`); b.type = "button"; b.addEventListener("click", () => { delete overrides.colHidden[h]; saveOverrides(); }); show.append(b); });
+    insp.append(show);
+  }
+
+  insp.hidden = false;
+  const r = insp.getBoundingClientRect();
+  insp.style.left = Math.min(x, window.innerWidth - r.width - 16) + "px";
+  insp.style.top = Math.min(y + 8, window.innerHeight - r.height - 16) + "px";
+}
+function moveCol(id, dir) {
+  const order = (overrides.colOrder || DEFAULT_COLUMNS.map((c) => c.id)).slice();
+  const i = order.indexOf(id); const j = i + dir;
+  if (j < 0 || j >= order.length) return;
+  [order[i], order[j]] = [order[j], order[i]];
+  overrides.colOrder = order; saveOverrides();
+  openInspector(id, parseFloat(document.getElementById("inspector").style.left), parseFloat(document.getElementById("inspector").style.top));
+}
+function hideCol(id) { overrides.colHidden[id] = true; saveOverrides(); closeInspector(); }
+
+buildEditBar();
