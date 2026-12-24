@@ -94,14 +94,17 @@ function bpsLabel(bps) {
   if (bps >= 1e9) return `${+(bps / 1e9).toFixed(bps % 1e9 ? 1 : 0)} Gb/s`;
   return `${Math.round(bps / 1e6)} Mb/s`;
 }
-// Which link is the limit: 'device' if the device itself tops out below the negotiated
-// rate, 'port' if a USB-3+ device is stuck at USB-2 speed (cable or port), else null.
+// Which link is the limit. Prefer measured history: if this exact device has negotiated a
+// faster link before, today's slower link is the cable or port. Otherwise fall back to the
+// declared USB spec (a USB 2 device can never go faster than 480 Mb/s).
 function bottleneck(d, ceil) {
   const bps = d.link_bps || 0;
   if (!bps || !ceil) return null;
-  if (d.usb_spec && d.usb_spec < 3 && bps <= 480e6) return "device";  // device is USB 2 only
-  if (d.usb_spec >= 3 && bps <= 480e6) return "port";                // USB 3+ device on a USB 2 link
-  if (bps < ceil) return "port";                                   // capped below what the path allows
+  const seen = d.seen_max_bps || 0;
+  if (seen > bps) return "port";                            // it has run faster: cable or port is the limit
+  if (d.usb_spec && d.usb_spec < 3 && bps <= 480e6) return "device";
+  if (d.usb_spec >= 3 && bps <= 480e6) return "port";
+  if (bps < ceil && seen === bps) return "port";
   return null;
 }
 
@@ -405,7 +408,11 @@ function deviceDetailBlocks(d, where, speed) {
       kv("Disk", det.storage.node, { copy: true }),
     ]),
     chipOf(d) && { type: "pnote", props: { title: "USB debugging", text: "Port Map can read this device's battery and model over USB, but only after you turn on USB debugging. On an Android phone, enable Developer options and then USB debugging; on a Meta Quest, enable Developer Mode. Until then its details stay limited." }, children: [] },
-    speed && speed.why && { type: "pnote", props: { title: "Link limit", text: speed.why === "device" ? `This device only does USB 2, so 480 Mb/s is its own ceiling, not the cable or port.` : `This device supports USB 3 or faster, but the link negotiated at ${bpsLabel(speed.got)} instead of ${bpsLabel(speed.max)}. That points at the cable or the port it is running through.` }, children: [] },
+    speed && speed.why && { type: "pnote", props: { title: "Link limit", text: (d.seen_max_bps > (d.link_bps || 0))
+      ? `This device has negotiated ${bpsLabel(d.seen_max_bps)} before, but only got ${bpsLabel(d.link_bps)} here. That points at the cable or the port it is running through, not the device.`
+      : speed.why === "device"
+        ? `This device only does USB 2, so 480 Mb/s is its own ceiling, not the cable or port.`
+        : `This device supports USB 3 or faster, but the link negotiated at ${bpsLabel(speed.got)} instead of ${bpsLabel(speed.max)}. That points at the cable or the port it is running through.` }, children: [] },
   ];
   return { type: "ppanel", props: { icon: ICONS[d.kind] ? d.kind : "device", name: d.name, sub, state: d.state, status, hasBattery: !!b }, children: secs.filter(Boolean) };
 }

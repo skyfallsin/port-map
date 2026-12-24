@@ -146,6 +146,10 @@ pub struct Device {
     /// Major USB spec the device itself declares: 2 = USB 2 (caps at 480 Mb/s), 3 = USB 3+.
     /// Lets the UI tell a slow device apart from a slow cable/port.
     pub usb_spec: u8,
+    /// Fastest link this exact device has ever negotiated, from the learned cache.
+    /// 0 when never seen before. Higher than today's link_bps => cable/port is the limit.
+    #[serde(default)]
+    pub seen_max_bps: i64,
 }
 
 #[derive(Serialize, Clone, Default, Debug)]
@@ -1165,6 +1169,10 @@ pub struct Known {
     pub vendor: String,
     pub kind: String,
     pub rank: u8,
+    /// Fastest link this exact device has ever negotiated (bits/sec), remembered across scans.
+    /// If it has run faster before, today's slower link is a cable or port problem, not the device.
+    #[serde(default)]
+    pub max_bps: i64,
 }
 
 /// Best name learned for each device, and the last device identified on each port.
@@ -1208,6 +1216,22 @@ impl Memory {
         let mut changed = false;
         for d in devs.iter_mut() {
             if let Some(key) = device_key(d) {
+                let seen_max = self.devices.get(&key).map(|k| k.max_bps).unwrap_or(0);
+                // Remember the fastest link this device has ever managed.
+                if d.link_bps > seen_max {
+                    let known = self.devices.entry(key.clone()).or_insert_with(|| Known {
+                        name: d.name.clone(),
+                        vendor: d.vendor.clone(),
+                        kind: d.kind.clone(),
+                        rank: d.name_rank,
+                        max_bps: 0,
+                    });
+                    if d.link_bps > known.max_bps {
+                        known.max_bps = d.link_bps;
+                        changed = true;
+                    }
+                }
+                d.seen_max_bps = seen_max.max(if d.link_bps > seen_max { d.link_bps } else { 0 });
                 match self.devices.get(&key) {
                     // A better name was learned earlier: keep showing it.
                     Some(k) if k.rank > d.name_rank => {
@@ -1222,6 +1246,7 @@ impl Memory {
                             vendor: d.vendor.clone(),
                             kind: d.kind.clone(),
                             rank: d.name_rank,
+                            max_bps: d.link_bps,
                         };
                         self.devices.insert(key, known);
                         changed = true;
