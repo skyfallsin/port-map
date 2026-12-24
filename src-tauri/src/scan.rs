@@ -256,6 +256,8 @@ pub fn guess_kind(name: &str, vendor: &str, is_hub: bool) -> &'static str {
     let has = |words: &[&str]| words.iter().any(|w| n.contains(w));
     if has(&["quest", "oculus", "vive", "headset vr"]) {
         "headset"
+    } else if has(&["kindle", "e-reader", "ereader", "kobo", "remarkable"]) {
+        "reader"
     } else if is_hub || has(&[" hub", "dock"]) {
         "hub"
     } else if has(&["display", "monitor"]) {
@@ -383,6 +385,16 @@ fn shape(nodes: &[Value], parent_limit_ma: Option<i64>) -> Vec<Device> {
         }
         // A billboard with no hub around it is not something a person plugged in.
         children.retain(|c| c.kind != "billboard");
+        // Amazon (Lab126, vendor 0x1949) e-readers enumerate their storage volume with
+        // the product string "Internal Storage" and no maker name. Give them an identity.
+        if dev.vid == 0x1949 {
+            if dev.vendor.trim().is_empty() {
+                dev.vendor = "Amazon".into();
+            }
+            if dev.name.to_lowercase().contains("internal storage") {
+                dev.name = "Kindle".into();
+            }
+        }
         dev.kind = if class == 17 {
             "billboard".into()
         } else {
