@@ -25,17 +25,8 @@ const ICONS = {
   device: '<rect x="8" y="3" width="8" height="12" rx="1.5"/><path d="M10.5 7h.01M13.5 7h.01M12 15v6"/>',
 };
 const svg = (i) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="miter" aria-hidden="true">${i}</svg>`;
-
-// Real SF Symbols, exported as black template PNGs and tinted with currentColor via CSS mask.
-const SF = new Set(["laptop","display","hub","card","storage","camera","keyboard","mouse","pointer","trackpad","phone","airpods","headphones","headset","midi","interface","wall","socket","network","device","unknown","bluetooth"]);
 function setIcon(badge, kind) {
-  if (SF.has(kind)) {
-    const i = el("i", "ico");
-    i.style.maskImage = i.style.webkitMaskImage = `url("icons/${kind}.png")`;
-    badge.replaceChildren(i);
-  } else {
-    badge.innerHTML = svg(ICONS[kind] || ICONS.device);
-  }
+  badge.innerHTML = svg(ICONS[kind] || ICONS.device);
 }
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const num = (n, d = 1) => String(Number(n.toFixed(d)));
@@ -107,6 +98,16 @@ function macBat(b) {
   return { percent: b.percent, state: b.state, label };
 }
 
+function portIcon(kind) {
+  const k = (kind || "").toLowerCase();
+  if (k.startsWith("usb-c") || k.startsWith("thunderbolt")) return "socket";
+  if (k.startsWith("magsafe")) return "wall";
+  if (k.startsWith("hdmi")) return "display";
+  if (k.startsWith("sd")) return "card";
+  if (k.includes("headphone") || k.includes("audio") || k.includes("3.5")) return "headphones";
+  return "socket";
+}
+
 function buildNested(snap) {
   const mac = snap.machine.battery;
   const counts = {};
@@ -121,8 +122,10 @@ function buildNested(snap) {
       if (p === feed) continue;
       for (const d of p.devices) kids.push(deviceRow(d, p, `On ${label(p)}`, "limb"));
     }
-    const empties = snap.ports.filter((p) => p !== feed && !p.devices.length).map(label);
-    if (empties.length) kids.push(node({ icon: "socket", role: "limb", quiet: true, name: empties.join(", "), detail: "Nothing plugged in", battery: { muted: true, label: "Empty" } }));
+    const empties = snap.ports.filter((p) => p !== feed && !p.devices.length);
+    for (const p of empties) {
+      kids.push(node({ icon: portIcon(p.kind), role: "limb", quiet: true, name: label(p), detail: "Nothing plugged in", battery: { muted: true, label: "Empty" } }));
+    }
     if (snap.bluetooth && snap.bluetooth.length) {
       kids.push(node({ icon: "bluetooth", role: "limb", state: "none", name: "Bluetooth", detail: "Wireless", link: "Bluetooth" },
         snap.bluetooth.map((bt) => {

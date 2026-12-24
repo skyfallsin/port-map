@@ -1209,7 +1209,56 @@ pub fn snapshot(demo: bool) -> Snapshot {
         memory.save(&path);
     }
 
+    ports.push(headphone_jack_port());
+
     Snapshot { machine, ports, unplaced, bluetooth, demo: false, taken_at_ms }
+}
+
+/// The built-in 3.5 mm headphone jack. macOS doesn't list it as an IOPort, so we synthesize
+/// it and read whether anything analog is plugged from Core Audio's output sources.
+fn headphone_jack_port() -> Port {
+    let plugged = run("system_profiler", &["SPAudioDataType", "-json"], Duration::from_secs(4))
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .map(|j| audio_jack_in_use(&j))
+        .unwrap_or(false);
+    let devices = if plugged {
+        vec![Device {
+            name: "Wired headphones".into(),
+            kind: "headphones".into(),
+            link: Some("Analog audio".into()),
+            state: "none".into(),
+            ..Default::default()
+        }]
+    } else {
+        vec![]
+    };
+    Port {
+        kind: "Headphone jack".into(),
+        number: 1,
+        connected: plugged,
+        transports: vec![],
+        power_in: None,
+        offers_w: None,
+        draw_w: None,
+        devices,
+    }
+}
+
+/// True when Core Audio reports an "External Headphones" output, i.e. the analog jack is in use.
+fn audio_jack_in_use(root: &serde_json::Value) -> bool {
+    fn walk(v: &serde_json::Value) -> bool {
+        if let Some(obj) = v.as_object() {
+            if obj.get("coreaudio_output_source").and_then(|s| s.as_str()) == Some("External Headphones") {
+                return true;
+            }
+            obj.values().any(walk)
+        } else if let Some(arr) = v.as_array() {
+            arr.iter().any(walk)
+        } else {
+            false
+        }
+    }
+    walk(root)
 }
 
 /// A fixed example for looking at the window without anything plugged in.
@@ -1290,6 +1339,7 @@ pub fn demo_snapshot() -> Snapshot {
             Port { draw_w: Some(14.2), ..port("USB-C", 3, vec![quest], Some(15.0), &["CC", "USB3"]) },
             port("HDMI", 1, vec![], None, &[]),
             port("SD Card", 1, vec![], None, &[]),
+            port("Headphone jack", 1, vec![dev("Wired headphones", "", "headphones", "Analog audio", None, "none")], None, &[]),
         ],
         unplaced: vec![],
         bluetooth: vec![
