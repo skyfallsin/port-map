@@ -58,7 +58,7 @@ main { flex: 1; }
 .guide.mid::after, .guide.last::after { content: ""; position: absolute; left: 14px; top: 30px; width: 14px; background: var(--ink); transform: translateY(-50%); }
 .guide.w1::before, .guide.w2::before, .guide.w3::before { width: 1px; }
 .guide.w1::after, .guide.w2::after, .guide.w3::after { height: 1px; }
-.badge { flex: 0 0 24px; align-self: center; display: grid; place-items: center; color: var(--ink); margin-right: 10px; }
+.badge { flex: 0 0 24px; align-self: center; display: grid; place-items: center; color: var(--ink); margin: 0 10px; }
 .badge svg { width: 20px; height: 20px; }
 .dtext { align-self: center; min-width: 0; padding: 10px 0; }
 .nameRow { display: flex; align-items: center; gap: 9px; min-width: 0; }
@@ -83,6 +83,7 @@ main { flex: 1; }
 .pct { font-weight: 650; color: var(--ink); }
 .blabel { color: var(--state); font-weight: 550; }
 .bmuted { color: var(--muted); }
+.cell.battery.endcaret { justify-content: flex-end; }
 
 /* quiet rows (wall, empty ports) */
 .prow.quiet { --state: var(--wire); }

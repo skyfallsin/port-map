@@ -143,10 +143,10 @@ function buildNested(snap) {
     if (empties.length) {
       kids.push(node({
         icon: "socket", role: "limb", quiet: true, group: "unused",
-        name: "Unused ports", detail: `${empties.length} port${empties.length > 1 ? "s" : ""} with nothing connected`,
+        name: `Unused ports (${empties.length})`,
       }, empties.map((p) => node({
         icon: portIcon(p.kind), role: "twig", quiet: true,
-        name: label(p), detail: portNuance(p), battery: { muted: true, label: "Empty" },
+        name: label(p), detail: portNuance(p),
       }))));
     }
     if (snap.bluetooth && snap.bluetooth.length) {
@@ -241,11 +241,15 @@ function rowEl(r) {
   const badge = el("span", "badge"); setIcon(badge, r.icon); dev.append(badge);
   const txt = el("div", "dtext");
   const nameRow = el("div", "nameRow");
-  if (r.collapsible) nameRow.append(el("span", `caret ${r.collapsed ? "closed" : "open"}`, r.collapsed ? "\u25b8" : "\u25be"));
   nameRow.append(el("span", "name", r.name)); if (r.chip) nameRow.append(el("span", "chip", r.chip)); txt.append(nameRow);
   if (r.detail) txt.append(el("div", "detail", r.detail));
   dev.append(txt);
-  row.append(dev, el("div", "cell link", r.link || ""), cellPower(r.power), cellBattery(r.battery));
+  const batteryCell = cellBattery(r.battery);
+  if (r.collapsible) {
+    batteryCell.classList.add("endcaret");
+    batteryCell.append(el("span", `caret ${r.collapsed ? "closed" : "open"}`, r.collapsed ? "\u25b8" : "\u25be"));
+  }
+  row.append(dev, el("div", "cell link", r.link || ""), cellPower(r.power), batteryCell);
   if (r.collapsible) { row.classList.add("clickable"); row.addEventListener("click", () => toggleGroup(r.group)); }
   else if (r.raw && (r.raw.device || r.raw.mac)) { row.classList.add("clickable"); row.addEventListener("click", () => openDrawer(r)); }
   return row;
