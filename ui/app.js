@@ -259,13 +259,18 @@ const adapter = {
       right.append(btn);
     }
     right.append(el("span", `kv-value${p.colour ? " c-" + p.colour : ""}`, p.value));
+    if (p.open) {
+      const link = el("button", "kv-open", "Open"); link.type = "button"; link.title = `Open ${p.open} in Finder`;
+      link.addEventListener("click", (e) => { e.stopPropagation(); if (window.__TAURI__) window.__TAURI__.core.invoke("reveal", { path: p.open }).catch(() => {}); });
+      right.append(link);
+    }
     r.append(right);
     return r;
   },
 };
 
 // ----- detail drawer -----
-const kv = (label, value, opts = {}) => (value == null || value === "") ? null : ({ type: "pkv", props: { label, value: String(value), copy: !!opts.copy, colour: opts.colour }, children: [] });
+const kv = (label, value, opts = {}) => (value == null || value === "") ? null : ({ type: "pkv", props: { label, value: String(value), copy: !!opts.copy, colour: opts.colour, open: opts.open || null }, children: [] });
 const section = (title, kvs) => { const c = kvs.filter(Boolean); return c.length ? { type: "psection", props: { title }, children: c } : null; };
 const stateWord = { charging: "Charging", holding: "Holding", draining: "Draining", full: "Full", supplying: "Supplying", powered: "Powered", on_battery: "On battery" };
 const colourOf = (st) => (st === "draining" ? "red" : st === "charging" || st === "full" ? "green" : null);
@@ -298,12 +303,12 @@ function deviceDetailBlocks(d, where) {
       kv("Charger seen as", b.weak ? "Weak for this device" : null),
     ]),
     det.storage && section("Storage", [
-      kv("Volume", det.storage.volume, { copy: true }),
+      kv("Mounted as", `${det.storage.volume || "Untitled"} \u00b7 drive`, det.storage.mount ? { open: det.storage.mount } : {}),
       kv("Capacity", det.storage.capacity, { copy: true }),
       kv("Used", det.storage.used, { copy: true }),
       kv("Free", det.storage.free, { copy: true }),
       kv("Format", det.storage.filesystem),
-      kv("Mounted at", det.storage.mount, { copy: true }),
+      kv("Mount point", det.storage.mount, { copy: true, open: det.storage.mount }),
       kv("Disk", det.storage.node, { copy: true }),
     ]),
   ];

@@ -142,3 +142,5 @@ footer { display: grid; gap: 10px; }
 .kv-copy { flex: 0 0 auto; opacity: 0; transition: opacity 0.1s; border: 1px solid var(--rule); background: var(--panel); color: var(--muted); font-size: 11px; padding: 2px 8px; border-radius: 5px; cursor: pointer; }
 .kv:hover .kv-copy { opacity: 1; }
 .kv-copy:hover { color: var(--ink); border-color: var(--muted); }
+.kv-open { flex: 0 0 auto; border: 1px solid var(--rule); background: var(--panel); color: var(--muted); font-size: 11px; padding: 2px 8px; border-radius: 5px; cursor: pointer; }
+.kv-open:hover { color: var(--ink); border-color: var(--muted); }

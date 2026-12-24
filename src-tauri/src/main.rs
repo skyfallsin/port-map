@@ -18,6 +18,24 @@ async fn snapshot() -> Result<scan::Snapshot, String> {
         .map_err(|e| e.to_string())
 }
 
+/// Opens a mounted volume in Finder. Restricted to real mount points so the UI
+/// can only ask to reveal a drive, nothing else on disk.
+#[tauri::command]
+fn reveal(path: String) -> Result<(), String> {
+    let p = std::path::Path::new(&path);
+    let ok = p.is_absolute()
+        && p.is_dir()
+        && (path.starts_with("/Volumes/") || path == "/");
+    if !ok {
+        return Err("not a mount point".into());
+    }
+    std::process::Command::new("open")
+        .arg(&path)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 fn toggle_window(app: &tauri::AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
         if win.is_visible().unwrap_or(false) && win.is_focused().unwrap_or(false) {
@@ -46,7 +64,7 @@ fn main() {
     }
 
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![snapshot])
+        .invoke_handler(tauri::generate_handler![snapshot, reveal])
         .setup(|app| {
             // Full dock presence + normal focus while a window is open; drops to
             // no-dock Accessory only when everything is hidden.
