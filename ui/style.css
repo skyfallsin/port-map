@@ -29,7 +29,6 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .fine { font-size: var(--font-size-small); max-width: 78ch; }
 main { flex: 1; }
 
-
 .banner { background: var(--panel); border-left: 2px solid var(--holding); padding: var(--space-2) var(--space-3); }
 .banner.error { border-left-color: var(--draining); -webkit-user-select: text; user-select: text; }
 
@@ -143,23 +142,3 @@ footer { display: grid; gap: 10px; }
 .kv-copy { flex: 0 0 auto; opacity: 0; transition: opacity 0.1s; border: 1px solid var(--rule); background: var(--panel); color: var(--muted); font-size: 11px; padding: 2px 8px; border-radius: 5px; cursor: pointer; }
 .kv:hover .kv-copy { opacity: 1; }
 .kv-copy:hover { color: var(--ink); border-color: var(--muted); }
-
-/* ---------- visual editor ---------- */
-.editbar { position: fixed; right: 16px; bottom: 14px; display: flex; gap: 8px; z-index: 40; }
-.ebtn { font: inherit; font-size: var(--font-size-small); padding: 6px 12px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); border-radius: 6px; cursor: pointer; }
-.ebtn:hover { border-color: var(--muted); }
-.ebtn.ghost { color: var(--muted); }
-.ebtn.small { padding: 3px 8px; font-size: 12px; }
-.ebtn.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.ebtn:disabled { opacity: 0.4; cursor: default; }
-body.inspecting .prow.clickable { cursor: default; }
-body.inspecting [data-col] { cursor: pointer; outline-offset: -1px; }
-body.inspecting [data-col]:hover { outline: 1px dashed color-mix(in srgb, var(--ink) 35%, transparent); background: color-mix(in srgb, var(--ink) 4%, transparent); }
-[data-col].col-sel { outline: 2px solid var(--state-charging, #14805a); background: color-mix(in srgb, var(--state-charging, #14805a) 8%, transparent); }
-.inspector { position: fixed; z-index: 50; min-width: 240px; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.18); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-.insp-head { font-weight: 600; font-size: var(--font-size-small); }
-.insp-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.insp-lab { color: var(--muted); font-size: 12px; min-width: 44px; }
-.insp-inp { flex: 1; font: inherit; font-size: var(--font-size-small); padding: 4px 8px; border: 1px solid var(--rule); border-radius: 5px; background: var(--paper); color: var(--ink); }
-.insp-btns { display: flex; gap: 6px; flex-wrap: wrap; }
-.inspector[hidden] { display: none; }
