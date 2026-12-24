@@ -11,6 +11,9 @@ const ICONS = {
   pointer: '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3"/>',
   phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   audio: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
+  headphones: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
+  midi: '<circle cx="12" cy="12" r="8.5"/><path d="M12 6.5h.01M8 8h.01M16 8h.01M7 12.5h.01M17 12.5h.01"/>',
+  interface: '<rect x="3" y="6.5" width="18" height="11" rx="1.5"/><circle cx="8" cy="12" r="2.2"/><path d="M13.5 10h4.5M13.5 14h4.5"/>',
   laptop: '<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 18.5h19"/>',
   wall: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9.5 9.5v3M14.5 9.5v3M12 15.5v1"/>',
   socket: '<rect x="3" y="8.5" width="18" height="7" rx="3.5"/><path d="M8 12h8"/>',
@@ -53,12 +56,21 @@ const chipOf = (d) => (d.kind === "phone" || d.kind === "headset") ? "Needs USB 
 // --- node builders: structured props, children kept for flattening ---
 const node = (props, children) => ({ type: "node", props, children: (children || []).filter(Boolean) });
 
+// Bluetooth vendor IDs → manufacturer name (macOS doesn't give a vendor string).
+const BT_VENDORS = { "0x004c": "Apple", "0x05ac": "Apple" };
+// Formal identity: manufacturer + model, de-duplicated when the model already names the maker.
+function formalName(vendor, model) {
+  const v = (vendor || "").trim(), m = (model || "").trim();
+  if (!v || !m) return m || v;
+  return m.toLowerCase().startsWith(v.toLowerCase()) ? m : `${v} ${m}`;
+}
+
 function deviceRow(d, port, where, role) {
   return node({
     icon: ICONS[d.kind] ? d.kind : "device",
     role: role || "twig",
     state: d.state,
-    name: (d.guessed ? "Probably " : "") + (d.name || "Unnamed device"),
+    name: (d.guessed ? "Probably " : "") + formalName(d.vendor, d.name || "Unnamed device"),
     chip: chipOf(d),
     detail: where || (d.note ? d.note : ""),
     link: d.note ? "No data link" : d.link || "",
@@ -92,15 +104,20 @@ function buildNested(snap) {
     if (empties.length) kids.push(node({ icon: "socket", role: "limb", quiet: true, name: empties.join(", "), detail: "Nothing plugged in", battery: { muted: true, label: "Empty" } }));
     if (snap.bluetooth && snap.bluetooth.length) {
       kids.push(node({ icon: "bluetooth", role: "limb", state: "none", name: "Bluetooth", detail: "Wireless", link: "Bluetooth" },
-        snap.bluetooth.map((bt) => node({
+        snap.bluetooth.map((bt) => {
+          const mfr = BT_VENDORS[(bt.vendor_id || "").toLowerCase()] || "";
+          const top = formalName(mfr, bt.detail) || bt.name;
+          const friendly = bt.name && bt.name !== top ? bt.name : "";
+          return node({
           icon: ICONS[bt.kind] ? bt.kind : "device",
           role: "twig", state: "none",
-          name: bt.name || "Bluetooth device",
-          detail: bt.detail || "",
+          name: top,
+          detail: friendly,
           link: "Bluetooth",
           battery: bt.percent != null ? { percent: bt.percent, label: "" } : null,
-          raw: { device: { name: bt.name, kind: bt.kind, vendor: "", link: "Bluetooth", state: "none", detail: { address: bt.address, product_id: bt.product_id, vendor_id: bt.vendor_id }, battery: bt.percent != null ? { percent: bt.percent } : null } },
-        }))));
+          raw: { device: { name: bt.detail || top, vendor: mfr, link: "Bluetooth", state: "none", detail: { friendly: bt.name, address: bt.address, product_id: bt.product_id, vendor_id: bt.vendor_id }, battery: bt.percent != null ? { percent: bt.percent } : null } },
+          });
+        })));
     }
     return kids;
   };
@@ -236,6 +253,7 @@ function deviceDetailBlocks(d, where) {
   const secs = [
     section("Device", [
       kv("Model", d.name, { copy: true }),
+      kv("Named", det.friendly),
       kv("Made by", d.vendor),
       kv("Serial", det.serial, { copy: true }),
       kv("USB ID", det.usb_id, { copy: true }),

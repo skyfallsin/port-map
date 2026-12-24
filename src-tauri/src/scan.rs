@@ -269,11 +269,18 @@ pub fn guess_kind(name: &str, vendor: &str, is_hub: bool) -> &'static str {
     } else if has(&["iphone", "ipad", "pixel", "galaxy", "android", "phone"]) {
         "phone"
     } else if has(&[
-        "audio", "microphone", "speaker", "headphone", "dac", "headset",
-        "steinberg", "yamaha", "focusrite", "scarlett", "presonus", "motu",
-        "audient", "ixo", "mpk", "akai", "midi",
+        "mpk", "akai", "midi", "keystation", "launchkey", "oxygen", "mpd", "keylab",
     ]) {
-        "audio"
+        "midi"
+    } else if has(&[
+        "steinberg", "yamaha", "focusrite", "scarlett", "presonus", "motu",
+        "audient", "ixo", "interface", "dac", "ur22", "ur44", "apollo", "babyface",
+    ]) {
+        "interface"
+    } else if has(&[
+        "audio", "microphone", "speaker", "headphone", "headset", "earbud", "airpod", "buds",
+    ]) {
+        "headphones"
     } else if has(&["ethernet", "lan", "network"]) {
         "network"
     } else if has(&["ssd", "disk", "drive", "storage", "flash"]) {
@@ -498,7 +505,7 @@ fn bt_kind(minor: &str) -> &'static str {
     if m.contains("trackpad") { "trackpad" }
     else if m.contains("mouse") { "mouse" }
     else if m.contains("keyboard") { "keyboard" }
-    else if m.contains("airpod") || m.contains("headphone") || m.contains("headset") || m.contains("buds") || m.contains("speaker") { "headset" }
+    else if m.contains("airpod") || m.contains("headphone") || m.contains("headset") || m.contains("buds") || m.contains("earbud") || m.contains("speaker") { "headphones" }
     else if m.contains("phone") { "phone" }
     else { "device" }
 }
@@ -542,7 +549,19 @@ pub fn parse_bluetooth(root: &serde_json::Value) -> Vec<BtDevice> {
             }
         }
     }
-    out
+    // macOS often lists one physical device twice (e.g. an AirPods BLE identity
+    // endpoint and its audio endpoint). Collapse same-named entries, keeping the
+    // richer one (a real model type and a battery level beat a bare BLE stub).
+    let score = |d: &BtDevice| (!d.detail.is_empty()) as i32 * 2 + d.percent.is_some() as i32;
+    let mut merged: Vec<BtDevice> = Vec::new();
+    for d in out {
+        match merged.iter_mut().find(|e| e.name == d.name) {
+            Some(existing) if score(&d) > score(existing) => *existing = d,
+            Some(_) => {}
+            None => merged.push(d),
+        }
+    }
+    merged
 }
 
 /// Hangs USB devices on the physical port they came in through.
@@ -1199,7 +1218,7 @@ pub fn demo_snapshot() -> Snapshot {
             },
             BtDevice {
                 name: "AirPods Pro".into(),
-                kind: "headset".into(),
+                kind: "headphones".into(),
                 percent: Some(45),
                 detail: "Headphones".into(),
                 address: "A1:B2:C3:D4:E5:F6".into(),
