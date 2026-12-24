@@ -98,12 +98,7 @@ footer { display: grid; gap: 10px; }
 
 /* ----- clickable rows + detail drawer ----- */
 .prow.clickable { cursor: pointer; }
-.prow.clickable:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
-
-/* Devices scoped under a parent recede with a faint background band. */
-.prow[data-depth="2"] { background: color-mix(in srgb, var(--ink) 3%, transparent); }
-.prow[data-depth="3"] { background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.prow[data-depth="4"] { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.prow.clickable:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 
 #scrim { position: fixed; inset: 0; background: color-mix(in srgb, var(--ink) 28%, transparent); z-index: 10; }
 .drawer {
