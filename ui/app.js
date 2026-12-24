@@ -94,17 +94,15 @@ function bpsLabel(bps) {
   if (bps >= 1e9) return `${+(bps / 1e9).toFixed(bps % 1e9 ? 1 : 0)} Gb/s`;
   return `${Math.round(bps / 1e6)} Mb/s`;
 }
-// Which link is the limit. Prefer measured history: if this exact device has negotiated a
-// faster link before, today's slower link is the cable or port. Otherwise fall back to the
-// declared USB spec (a USB 2 device can never go faster than 480 Mb/s).
+// Which link is the limit, only when the evidence actually proves it.
+// A device that has negotiated a faster link before is proof that today's link is the
+// cable or port. Nothing else is provable: a USB 3 device on a USB 2 cable reports itself
+// as USB 2, so the spec version cannot tell a slow device from a slow cable. When there is
+// no proof we return null and the UI states the speed without a verdict.
 function bottleneck(d, ceil) {
   const bps = d.link_bps || 0;
   if (!bps || !ceil) return null;
-  const seen = d.seen_max_bps || 0;
-  if (seen > bps) return "port";                            // it has run faster: cable or port is the limit
-  if (d.usb_spec && d.usb_spec < 3 && bps <= 480e6) return "device";
-  if (d.usb_spec >= 3 && bps <= 480e6) return "port";
-  if (bps < ceil && seen === bps) return "port";
+  if ((d.seen_max_bps || 0) > bps) return "port";
   return null;
 }
 
@@ -283,9 +281,9 @@ function cellLink(r) {
     const frac = Math.min(1, r.speed.got / r.speed.max);
     f.style.width = `${Math.round(frac * 100)}%`;
     if (r.speed.why) {
-      const who = r.speed.why === "device" ? "limited by the device" : "limited by the cable or port";
+      const who = "limited by the cable or port";
       m.title = `${bpsLabel(r.speed.got)} of ${bpsLabel(r.speed.max)} \u2014 ${who}`;
-      if (r.speed.why === "port") m.classList.add("capped");
+      m.classList.add("capped");
     }
     m.append(f); c.append(m);
   }
@@ -386,6 +384,7 @@ function deviceDetailBlocks(d, where, speed) {
       kv("Address", det.address, { copy: true }),
       kv("Firmware", det.firmware),
       kv("Link speed", det.speed || d.link),
+      kv("Fastest seen", d.seen_max_bps ? bpsLabel(d.seen_max_bps) : null),
     ]),
     section("Power", [
       kv("Port offers", d.offered_w != null ? watts(d.offered_w) : null),
@@ -408,11 +407,7 @@ function deviceDetailBlocks(d, where, speed) {
       kv("Disk", det.storage.node, { copy: true }),
     ]),
     chipOf(d) && { type: "pnote", props: { title: "USB debugging", text: "Port Map can read this device's battery and model over USB, but only after you turn on USB debugging. On an Android phone, enable Developer options and then USB debugging; on a Meta Quest, enable Developer Mode. Until then its details stay limited." }, children: [] },
-    speed && speed.why && { type: "pnote", props: { title: "Link limit", text: (d.seen_max_bps > (d.link_bps || 0))
-      ? `This device has negotiated ${bpsLabel(d.seen_max_bps)} before, but only got ${bpsLabel(d.link_bps)} here. That points at the cable or the port it is running through, not the device.`
-      : speed.why === "device"
-        ? `This device only does USB 2, so 480 Mb/s is its own ceiling, not the cable or port.`
-        : `This device supports USB 3 or faster, but the link negotiated at ${bpsLabel(speed.got)} instead of ${bpsLabel(speed.max)}. That points at the cable or the port it is running through.` }, children: [] },
+    speed && speed.why && { type: "pnote", props: { title: "Link limit", text: `This device has negotiated ${bpsLabel(d.seen_max_bps)} before, but only got ${bpsLabel(d.link_bps)} here. That points at the cable or the port it is running through, not the device.` }, children: [] },
   ];
   return { type: "ppanel", props: { icon: ICONS[d.kind] ? d.kind : "device", name: d.name, sub, state: d.state, status, hasBattery: !!b }, children: secs.filter(Boolean) };
 }
