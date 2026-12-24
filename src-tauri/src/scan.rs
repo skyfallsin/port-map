@@ -507,7 +507,8 @@ fn bt_kind(minor: &str) -> &'static str {
     if m.contains("trackpad") { "trackpad" }
     else if m.contains("mouse") { "mouse" }
     else if m.contains("keyboard") { "keyboard" }
-    else if m.contains("airpod") || m.contains("headphone") || m.contains("headset") || m.contains("buds") || m.contains("earbud") || m.contains("speaker") { "headphones" }
+    else if m.contains("airpod") || m.contains("earbud") || m.contains("buds") { "airpods" }
+    else if m.contains("headphone") || m.contains("headset") || m.contains("speaker") { "headphones" }
     else if m.contains("phone") { "phone" }
     else { "device" }
 }
@@ -1303,7 +1304,7 @@ pub fn demo_snapshot() -> Snapshot {
             },
             BtDevice {
                 name: "AirPods Pro".into(),
-                kind: "headphones".into(),
+                kind: "airpods".into(),
                 percent: Some(45),
                 detail: "Headphones".into(),
                 address: "A1:B2:C3:D4:E5:F6".into(),

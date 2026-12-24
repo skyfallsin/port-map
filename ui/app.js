@@ -12,6 +12,7 @@ const ICONS = {
   phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   audio: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
   headphones: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
+  airpods: '<path d="M8 3.5a2 2 0 0 1 2 2v3a2 2 0 0 1-4 0v-3a2 2 0 0 1 2-2zM8 10.5V18M16 3.5a2 2 0 0 1 2 2v3a2 2 0 0 1-4 0v-3a2 2 0 0 1 2-2zM16 10.5V18"/>',
   midi: '<circle cx="12" cy="12" r="8.5"/><path d="M12 6.5h.01M8 8h.01M16 8h.01M7 12.5h.01M17 12.5h.01"/>',
   interface: '<rect x="3" y="6.5" width="18" height="11" rx="1.5"/><circle cx="8" cy="12" r="2.2"/><path d="M13.5 10h4.5M13.5 14h4.5"/>',
   laptop: '<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 18.5h19"/>',
