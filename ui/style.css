@@ -42,7 +42,7 @@ main { flex: 1; }
 .ptable { display: grid; }
 .prow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 100px 180px 200px;
+  grid-template-columns: minmax(0, 1fr) 150px 160px 190px;
   column-gap: 20px;
 }
 .cell { display: flex; align-items: center; min-width: 0; min-height: 60px; padding: 0; }
@@ -67,8 +67,12 @@ main { flex: 1; }
 .chip { flex: 0 0 auto; font-size: var(--font-size-small); color: var(--muted); background: var(--panel); border: 1px solid var(--rule); border-radius: 5px; padding: 1px 7px; }
 .detail { font-size: var(--font-size-small); color: var(--muted); max-width: 60ch; }
 
-/* link */
-.cell.link { color: var(--muted); }
+/* link: negotiated speed + a bar against the port's max */
+.cell.link { flex-wrap: wrap; align-items: baseline; gap: 0 6px; align-content: center; color: var(--muted); }
+.lk { color: var(--muted); }
+.lsub { color: var(--muted); font-size: var(--font-size-small); }
+.lmeter { flex: 1 0 100%; max-width: 140px; height: 2px; background: var(--rule); margin-top: 5px; }
+.lmeter > span { display: block; height: 100%; background: var(--ink); }
 
 /* power: value + sub on one line, meter below */
 .cell.power { flex-wrap: wrap; align-items: baseline; gap: 0 6px; align-content: center; }

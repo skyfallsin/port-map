@@ -141,7 +141,7 @@ pub struct Device {
     pub raw_vendor: String,
     #[serde(skip)]
     pub child_limit_ma: Option<i64>,
-    #[serde(skip)]
+    /// Negotiated USB link speed in bits/sec (0 when unknown, e.g. a Thunderbolt display).
     pub link_bps: i64,
 }
 

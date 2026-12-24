@@ -82,7 +82,22 @@ function formalName(vendor, model) {
   return m.toLowerCase().startsWith(v.toLowerCase()) ? m : `${v} ${m}`;
 }
 
-function deviceRow(d, port, where, role) {
+// Max data rate a port can carry, from what it supports (bits/sec).
+function maxBpsOfPort(p) {
+  const t = (p && p.transports_supported) || [];
+  if (t.includes("CIO") || t.includes("USB4")) return 40e9;
+  if (t.includes("USB3")) return 10e9;
+  if (t.includes("USB2")) return 480e6;
+  return 0;
+}
+function bpsLabel(bps) {
+  if (bps >= 1e9) return `${+(bps / 1e9).toFixed(bps % 1e9 ? 1 : 0)} Gb/s`;
+  return `${Math.round(bps / 1e6)} Mb/s`;
+}
+
+function deviceRow(d, port, where, role, maxBps) {
+  const ceil = maxBps != null ? maxBps : (port ? maxBpsOfPort(port) : 0);
+  const speed = (d.link_bps > 0 && ceil > 0) ? { got: d.link_bps, max: ceil } : null;
   return node({
     icon: ICONS[d.kind] ? d.kind : "device",
     role: role || "twig",
@@ -91,10 +106,11 @@ function deviceRow(d, port, where, role) {
     chip: chipOf(d),
     detail: where || (d.note ? d.note : ""),
     link: d.note ? "No data link" : d.link || "",
+    speed,
     power: powerOf(d, port),
     battery: batteryOf(d),
     raw: { device: d, where: where || "" },
-  }, (d.children || []).map((c) => deviceRow(c, null, "", "twig")));
+  }, (d.children || []).map((c) => deviceRow(c, null, "", "twig", d.link_bps || ceil)));
 }
 
 function macBat(b) {
@@ -197,13 +213,14 @@ function buildNested(snap) {
   if (!feed) return [macNode(null)];
 
   const source = feed.devices[0];
+  const pathBps = maxBpsOfPort(feed);
   const sourceNode = node({
     icon: ICONS[source.kind] ? source.kind : "device", role: "trunk", state: supplierState(mac),
     name: formalName(source.vendor, source.name), detail: "Powers this Mac over one cable",
     link: source.link === "Thunderbolt" ? "Thunderbolt" : source.link || "",
     power: { w: feed.power_in.watts, sub: "to Mac", frac: 1, solid: true },
     battery: null,
-  }, [macNode(feed), ...(source.children || []).map((c) => deviceRow(c, null, "On the display's rear port", "twig")), ...feed.devices.slice(1).map((d) => deviceRow(d, null, "", "twig"))]);
+  }, [macNode(feed), ...(source.children || []).map((c) => deviceRow(c, null, "On the display's rear port", "twig", pathBps)), ...feed.devices.slice(1).map((d) => deviceRow(d, null, "", "twig", pathBps))]);
 
   return [node({ icon: "wall", role: "trunk", state: "powered", quiet: true, name: "Wall outlet", detail: "Assumed. This Mac can't see power cords." }, [sourceNode])];
 }
@@ -243,6 +260,18 @@ function cellBattery(b) {
   c.append(el("span", "swatch")); c.append(el("span", "pct", `${b.percent}%`)); c.append(el("span", "blabel", b.label));
   return c;
 }
+function cellLink(r) {
+  const c = el("div", "cell link");
+  if (!r.link && !r.speed) return c;
+  if (r.link) c.append(el("span", "lk", r.link));
+  if (r.speed) {
+    c.append(el("span", "lsub", `of ${bpsLabel(r.speed.max)}`));
+    const m = el("div", "lmeter"); const f = el("span");
+    f.style.width = `${Math.round(Math.min(1, r.speed.got / r.speed.max) * 100)}%`;
+    m.append(f); c.append(m);
+  }
+  return c;
+}
 function rowEl(r) {
   const row = el("div", `prow ${r.state || "none"}${r.quiet ? " quiet" : ""}`);
   if (r.depth != null) row.dataset.depth = r.depth;
@@ -264,7 +293,7 @@ function rowEl(r) {
     batteryCell.classList.add("endcaret");
     batteryCell.append(el("span", `caret ${r.collapsed ? "closed" : "open"}`, r.collapsed ? "\u25b8" : "\u25be"));
   }
-  row.append(dev, el("div", "cell link", r.link || ""), cellPower(r.power), batteryCell);
+  row.append(dev, cellLink(r), cellPower(r.power), batteryCell);
   if (r.collapsible) { row.classList.add("clickable"); row.addEventListener("click", () => toggleGroup(r.group)); }
   else if (r.raw && (r.raw.device || r.raw.mac)) { row.classList.add("clickable"); row.addEventListener("click", () => openDrawer(r)); }
   return row;
