@@ -64,7 +64,8 @@ main { flex: 1; }
 .nameRow { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .caret { flex: 0 0 auto; font-size: 11px; color: var(--muted); width: 10px; line-height: 1; }
 .name { font-weight: 600; font-size: var(--font-size-heading); letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chip { flex: 0 0 auto; font-size: var(--font-size-small); color: var(--muted); background: var(--panel); border: 1px solid var(--rule); border-radius: 5px; padding: 1px 7px; }
+.chip { flex: 0 0 auto; font-size: var(--font-size-small); color: var(--muted); background: var(--panel); border: 1px solid var(--rule); border-radius: 5px; padding: 1px 7px; cursor: pointer; }
+.pnote { margin: 0; color: var(--muted); line-height: 1.5; }
 .detail { font-size: var(--font-size-small); color: var(--muted); max-width: 60ch; }
 
 /* link: negotiated speed + a bar against the port's max */

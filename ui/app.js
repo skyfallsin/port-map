@@ -325,6 +325,7 @@ const adapter = {
     return w;
   },
   psection: (p, kids) => { const s = el("section", "panel-sec"); s.append(el("h3", null, p.title), ...kids); return s; },
+  pnote: (p) => { const s = el("section", "panel-sec"); if (p.title) s.append(el("h3", null, p.title)); s.append(el("p", "pnote", p.text)); return s; },
   pkv: (p) => {
     const r = el("div", "kv");
     r.append(el("span", "kv-label", p.label));
@@ -387,6 +388,7 @@ function deviceDetailBlocks(d, where) {
       kv("Mount point", det.storage.mount, { copy: true, open: det.storage.mount }),
       kv("Disk", det.storage.node, { copy: true }),
     ]),
+    chipOf(d) && { type: "pnote", props: { title: "USB debugging", text: "Port Map can read this device's battery and model over USB, but only after you turn on USB debugging. On an Android phone, enable Developer options and then USB debugging; on a Meta Quest, enable Developer Mode. Until then its details stay limited." }, children: [] },
   ];
   return { type: "ppanel", props: { icon: ICONS[d.kind] ? d.kind : "device", name: d.name, sub, state: d.state, status, hasBattery: !!b }, children: secs.filter(Boolean) };
 }
