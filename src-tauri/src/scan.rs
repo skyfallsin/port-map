@@ -143,6 +143,9 @@ pub struct Device {
     pub child_limit_ma: Option<i64>,
     /// Negotiated USB link speed in bits/sec (0 when unknown, e.g. a Thunderbolt display).
     pub link_bps: i64,
+    /// Major USB spec the device itself declares: 2 = USB 2 (caps at 480 Mb/s), 3 = USB 3+.
+    /// Lets the UI tell a slow device apart from a slow cable/port.
+    pub usb_spec: u8,
 }
 
 #[derive(Serialize, Clone, Default, Debug)]
@@ -487,6 +490,7 @@ fn shape(nodes: &[Value], parent_limit_ma: Option<i64>) -> Vec<Device> {
             kind: String::new(),
             link: link_label(bps),
             link_bps: bps,
+            usb_spec: { let b = i(n, "bcdUSB").unwrap_or(0); ((b >> 8) & 0xff) as u8 },
             offered_w: parent_limit_ma.map(|ma| ma as f64 * 5.0 / 1000.0),
             state: "powered".into(),
             serial,

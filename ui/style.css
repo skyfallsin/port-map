@@ -74,6 +74,7 @@ main { flex: 1; }
 .lsub { color: var(--muted); font-size: var(--font-size-small); }
 .lmeter { flex: 1 0 100%; max-width: 140px; height: 2px; background: var(--rule); margin-top: 5px; }
 .lmeter > span { display: block; height: 100%; background: var(--ink); }
+.lmeter.capped > span { background: var(--warn, #c07a00); }
 
 /* power: value + sub on one line, meter below */
 .cell.power { flex-wrap: wrap; align-items: baseline; gap: 0 6px; align-content: center; }

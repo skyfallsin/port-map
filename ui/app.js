@@ -94,10 +94,20 @@ function bpsLabel(bps) {
   if (bps >= 1e9) return `${+(bps / 1e9).toFixed(bps % 1e9 ? 1 : 0)} Gb/s`;
   return `${Math.round(bps / 1e6)} Mb/s`;
 }
+// Which link is the limit: 'device' if the device itself tops out below the negotiated
+// rate, 'port' if a USB-3+ device is stuck at USB-2 speed (cable or port), else null.
+function bottleneck(d, ceil) {
+  const bps = d.link_bps || 0;
+  if (!bps || !ceil) return null;
+  if (d.usb_spec && d.usb_spec < 3 && bps <= 480e6) return "device";  // device is USB 2 only
+  if (d.usb_spec >= 3 && bps <= 480e6) return "port";                // USB 3+ device on a USB 2 link
+  if (bps < ceil) return "port";                                   // capped below what the path allows
+  return null;
+}
 
 function deviceRow(d, port, where, role, maxBps) {
   const ceil = maxBps != null ? maxBps : (port ? maxBpsOfPort(port) : 0);
-  const speed = (d.link_bps > 0 && ceil > 0) ? { got: d.link_bps, max: ceil } : null;
+  const speed = (d.link_bps > 0 && ceil > 0) ? { got: d.link_bps, max: ceil, why: bottleneck(d, ceil) } : null;
   return node({
     icon: ICONS[d.kind] ? d.kind : "device",
     role: role || "twig",
@@ -267,7 +277,13 @@ function cellLink(r) {
   if (r.speed) {
     c.append(el("span", "lsub", `of ${bpsLabel(r.speed.max)}`));
     const m = el("div", "lmeter"); const f = el("span");
-    f.style.width = `${Math.round(Math.min(1, r.speed.got / r.speed.max) * 100)}%`;
+    const frac = Math.min(1, r.speed.got / r.speed.max);
+    f.style.width = `${Math.round(frac * 100)}%`;
+    if (r.speed.why) {
+      const who = r.speed.why === "device" ? "limited by the device" : "limited by the cable or port";
+      m.title = `${bpsLabel(r.speed.got)} of ${bpsLabel(r.speed.max)} \u2014 ${who}`;
+      if (r.speed.why === "port") m.classList.add("capped");
+    }
     m.append(f); c.append(m);
   }
   return c;
@@ -352,7 +368,7 @@ const section = (title, kvs) => { const c = kvs.filter(Boolean); return c.length
 const stateWord = { charging: "Charging", holding: "Holding", draining: "Draining", full: "Full", supplying: "Supplying", powered: "Powered", on_battery: "On battery" };
 const colourOf = (st) => (st === "draining" ? "red" : st === "charging" || st === "full" ? "green" : null);
 
-function deviceDetailBlocks(d, where) {
+function deviceDetailBlocks(d, where, speed) {
   const det = d.detail || {};
   const b = d.battery;
   const sub = [where, d.link].filter(Boolean).join(" \u00b7 ");
@@ -389,6 +405,7 @@ function deviceDetailBlocks(d, where) {
       kv("Disk", det.storage.node, { copy: true }),
     ]),
     chipOf(d) && { type: "pnote", props: { title: "USB debugging", text: "Port Map can read this device's battery and model over USB, but only after you turn on USB debugging. On an Android phone, enable Developer options and then USB debugging; on a Meta Quest, enable Developer Mode. Until then its details stay limited." }, children: [] },
+    speed && speed.why && { type: "pnote", props: { title: "Link limit", text: speed.why === "device" ? `This device only does USB 2, so 480 Mb/s is its own ceiling, not the cable or port.` : `This device supports USB 3 or faster, but the link negotiated at ${bpsLabel(speed.got)} instead of ${bpsLabel(speed.max)}. That points at the cable or the port it is running through.` }, children: [] },
   ];
   return { type: "ppanel", props: { icon: ICONS[d.kind] ? d.kind : "device", name: d.name, sub, state: d.state, status, hasBattery: !!b }, children: secs.filter(Boolean) };
 }
@@ -412,7 +429,7 @@ function macDetailBlocks(m) {
 }
 
 function openDrawer(r) {
-  const block = r.raw.mac ? macDetailBlocks(r.raw.mac) : deviceDetailBlocks(r.raw.device, r.raw.where);
+  const block = r.raw.mac ? macDetailBlocks(r.raw.mac) : deviceDetailBlocks(r.raw.device, r.raw.where, r.speed);
   const body = document.querySelector("#drawer .drawer-body");
   body.replaceChildren(renderNode(block, adapter, { data: {} }));
   document.getElementById("drawer").hidden = false;
