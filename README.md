@@ -32,3 +32,10 @@ To register it with Pi:
     pi mcp add port-map -- ~/.local/bin/port-map --mcp
 
 (where `~/.local/bin/port-map` is a symlink to the built binary).
+
+The MCP server is off by default. The top-right control in the window shows whether it is on
+and turns it on or off; turning it on sets `enabled: true` on the `port-map` entry in Pi's
+`mcp.json` and turning it off sets it back, leaving every other server untouched. **Copy prompt
+for your agent** copies instructions the user can paste to any agent so it can register the
+server itself in whatever runtime it runs in. The first time an agent calls a tool the switch
+turns on by itself. From the command line: `--mcp-on`, `--mcp-off`, `--mcp-prompt`.

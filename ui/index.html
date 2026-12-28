@@ -9,6 +9,16 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <header class="topbar">
+    <div class="mcp" id="mcp">
+      <button type="button" id="mcp-toggle" class="mcp-switch" role="switch" aria-checked="false">
+        <span class="mcp-dot" aria-hidden="true"></span>
+        <span class="mcp-label">MCP server off</span>
+      </button>
+      <button type="button" id="mcp-copy" class="mcp-copy">Copy prompt for your agent</button>
+    </div>
+  </header>
+
   <p id="sample-note" class="banner" hidden>Sample data. Nothing here was read from this Mac.</p>
   <p id="error" class="banner error" role="alert" hidden></p>
 

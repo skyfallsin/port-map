@@ -32,6 +32,26 @@ main { flex: 1; }
 .banner { background: var(--panel); border-left: 2px solid var(--holding); padding: var(--space-2) var(--space-3); }
 .banner.error { border-left-color: var(--draining); -webkit-user-select: text; user-select: text; }
 
+/* top-right: MCP server switch + copy-prompt button */
+.topbar { display: flex; justify-content: flex-end; }
+.mcp { display: flex; align-items: center; gap: 10px; }
+.mcp-switch {
+  display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--rule); background: var(--panel); color: var(--muted);
+  font: inherit; font-size: var(--font-size-small); padding: 5px 11px;
+  border-radius: 999px; cursor: pointer;
+}
+.mcp-switch:hover { border-color: var(--muted); color: var(--ink); }
+.mcp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.mcp-switch[aria-checked="true"] { color: var(--charging); border-color: var(--rule); }
+.mcp-switch[aria-checked="true"] .mcp-dot { background: var(--charging); }
+.mcp-copy {
+  border: 1px solid var(--rule); background: var(--panel); color: var(--muted);
+  font: inherit; font-size: var(--font-size-small); padding: 5px 11px;
+  border-radius: 999px; cursor: pointer;
+}
+.mcp-copy:hover { color: var(--ink); border-color: var(--muted); }
+
 /* State colour is set once on the element and read by the ring, the wire and the text. */
 .charging, .full { --state: var(--charging); }
 .holding { --state: var(--holding); }

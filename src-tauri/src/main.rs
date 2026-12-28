@@ -18,6 +18,25 @@ async fn snapshot() -> Result<scan::Snapshot, String> {
         .map_err(|e| e.to_string())
 }
 
+/// The MCP server switch as the UI shows it: on/off plus when an agent last used it.
+#[tauri::command]
+fn mcp_state() -> serde_json::Value {
+    port_map::mcp::switch_state()
+}
+
+/// Turn the MCP server on or off from the top-right control.
+#[tauri::command]
+fn mcp_set(on: bool) -> serde_json::Value {
+    port_map::mcp::set_switch(on);
+    port_map::mcp::switch_state()
+}
+
+/// The prompt to hand an AI agent so it can add Port Map's MCP server itself.
+#[tauri::command]
+fn mcp_prompt() -> String {
+    port_map::mcp::prompt()
+}
+
 /// Opens a mounted volume in Finder. Restricted to real mount points so the UI
 /// can only ask to reveal a drive, nothing else on disk.
 #[tauri::command]
@@ -64,9 +83,25 @@ fn main() {
         port_map::mcp::serve();
         return;
     }
+    // `port-map --mcp-on` / `--mcp-off` flip the switch from outside the window.
+    if args.iter().any(|a| a == "--mcp-on") {
+        port_map::mcp::set_switch(true);
+        println!("MCP server on");
+        return;
+    }
+    if args.iter().any(|a| a == "--mcp-off") {
+        port_map::mcp::set_switch(false);
+        println!("MCP server off");
+        return;
+    }
+    // `port-map --mcp-prompt` prints the prompt to give an agent.
+    if args.iter().any(|a| a == "--mcp-prompt") {
+        println!("{}", port_map::mcp::prompt());
+        return;
+    }
 
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![snapshot, reveal])
+        .invoke_handler(tauri::generate_handler![snapshot, reveal, mcp_state, mcp_set, mcp_prompt])
         .setup(|app| {
             // Full dock presence + normal focus while a window is open; drops to
             // no-dock Accessory only when everything is hidden.

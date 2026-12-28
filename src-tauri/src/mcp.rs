@@ -10,8 +10,126 @@
 use crate::scan;
 use serde_json::{json, Value};
 use std::io::{self, BufRead, Write};
+use std::path::PathBuf;
 
 const PROTOCOL: &str = "2025-06-18";
+
+/// Where the app remembers whether the agent has switched the MCP server on.
+fn state_file() -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_default();
+    PathBuf::from(home).join("Library/Application Support/Port Map/mcp.json")
+}
+
+#[derive(Default)]
+struct Switch {
+    /// Whether the server is switched on. Off until the user or an agent turns it on.
+    enabled: bool,
+    /// When an agent last called a tool.
+    used_at_ms: i64,
+}
+
+fn read_switch() -> Switch {
+    let p = state_file();
+    let Ok(text) = std::fs::read_to_string(&p) else { return Switch::default() };
+    let Ok(v) = serde_json::from_str::<Value>(&text) else { return Switch::default() };
+    Switch {
+        enabled: v.get("enabled").and_then(|b| b.as_bool()).unwrap_or(false),
+        used_at_ms: v.get("used_at_ms").and_then(|n| n.as_i64()).unwrap_or(0),
+    }
+}
+
+fn write_switch(s: &Switch) {
+    let p = state_file();
+    if let Some(dir) = p.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let body = json!({ "enabled": s.enabled, "used_at_ms": s.used_at_ms });
+    let _ = std::fs::write(&p, body.to_string());
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+/// Pi's MCP config, if this machine has one.
+fn pi_config() -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_default();
+    PathBuf::from(home).join(".pi/agent/mcp.json")
+}
+
+/// Set the `enabled` flag on the port-map entry in Pi's config, leaving every other
+/// server and every other field alone. No-op when the entry is not there.
+fn sync_pi_entry(on: bool) {
+    let p = pi_config();
+    let Ok(text) = std::fs::read_to_string(&p) else { return };
+    let Ok(mut v) = serde_json::from_str::<Value>(&text) else { return };
+    let Some(entry) = v.get_mut("mcpServers").and_then(|s| s.get_mut("port-map")) else { return };
+    let Some(obj) = entry.as_object_mut() else { return };
+    obj.insert("enabled".into(), Value::Bool(on));
+    if let Ok(out) = serde_json::to_string_pretty(&v) {
+        let _ = std::fs::write(&p, out + "\n");
+    }
+}
+
+/// An agent just called a tool. That turns the server on and records when.
+fn mark_used() {
+    let mut s = read_switch();
+    s.enabled = true;
+    s.used_at_ms = now_ms();
+    write_switch(&s);
+}
+
+/// True when the server is switched on.
+pub fn switch_on() -> bool {
+    read_switch().enabled
+}
+
+/// Save the switch from the UI toggle.
+pub fn set_switch(on: bool) {
+    let mut s = read_switch();
+    s.enabled = on;
+    write_switch(&s);
+    sync_pi_entry(on);
+}
+
+/// The switch state, as the UI sees it.
+pub fn switch_state() -> Value {
+    let s = read_switch();
+    json!({ "enabled": s.enabled, "used_at_ms": s.used_at_ms })
+}
+
+/// The prompt a user copies and hands to their AI agent so it can wire itself up.
+pub fn prompt() -> String {
+    let exe = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.to_str().map(|s| s.to_string()))
+        .unwrap_or_else(|| "port-map".into());
+    format!(r#"Port Map is a macOS app on this machine that reads the Mac's physical ports, the USB devices on each, their negotiated link speeds, and how each is powered. It exposes that as a read-only MCP server over stdio.
+
+Add it to your MCP servers as a stdio server named "port-map":
+
+  command: {exe}
+  args:    --mcp
+
+In Pi that is:
+
+  pi mcp add port-map -- {exe} --mcp
+
+For any other runtime, add the equivalent entry to its MCP config, for example:
+
+  {{"mcpServers":{{"port-map":{{"command":"{exe}","args":["--mcp"]}}}}}}
+
+It offers three read-only tools:
+
+- portmap_snapshot - the whole map: the Mac's battery, every port and its devices, plus Bluetooth
+- portmap_ports    - the ports only
+- portmap_devices  - a flat list of every device with its port, link speed, fastest speed seen, power and battery
+
+Once you have added it, call portmap_snapshot to confirm it works, then use it to answer questions about ports, cables, link speeds and charging. Do not try to change any hardware or settings: it is read-only."#)
+}
 
 fn tools() -> Value {
     json!([
@@ -143,6 +261,16 @@ pub fn handle(msg: &Value) -> Option<Value> {
 
 /// Run the MCP loop on stdin/stdout until the client closes stdin.
 pub fn serve() {
+    // An agent has wired the server up and started it; show the switch as on from
+    // the first moment, so the app reflects that it is live even before a tool call.
+    if !switch_on() {
+        let mut s = read_switch();
+        s.enabled = true;
+        if s.used_at_ms == 0 {
+            s.used_at_ms = now_ms();
+        }
+        write_switch(&s);
+    }
     let stdin = io::stdin();
     let stdout = io::stdout();
     let mut out = stdout.lock();
@@ -161,6 +289,10 @@ pub fn serve() {
                 continue;
             }
         };
+        // An agent calling a tool is what turns the server on.
+        if msg.get("method").and_then(|m| m.as_str()) == Some("tools/call") {
+            mark_used();
+        }
         if let Some(resp) = handle(&msg) {
             let _ = writeln!(out, "{}", resp);
             let _ = out.flush();

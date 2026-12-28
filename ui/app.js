@@ -488,3 +488,44 @@ setInterval(tick, 4000);
 
 document.getElementById("scrim").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+
+// ----- MCP server switch (top right) -----
+const mcpBtn = document.getElementById("mcp-toggle");
+const mcpCopy = document.getElementById("mcp-copy");
+
+function paintMcp(state) {
+  const on = !!state.enabled;
+  mcpBtn.setAttribute("aria-checked", String(on));
+  mcpBtn.querySelector(".mcp-label").textContent = on ? "MCP server on" : "MCP server off";
+}
+
+async function refreshMcp() {
+  if (!window.__TAURI__) return; // plain browser preview: no switch
+  try { paintMcp(await window.__TAURI__.core.invoke("mcp_state")); } catch {}
+}
+
+mcpBtn.addEventListener("click", async () => {
+  if (!window.__TAURI__) return;
+  const next = mcpBtn.getAttribute("aria-checked") !== "true";
+  try { paintMcp(await window.__TAURI__.core.invoke("mcp_set", { on: next })); } catch {}
+});
+
+mcpCopy.addEventListener("click", async () => {
+  const label = mcpCopy.textContent;
+  let text;
+  if (window.__TAURI__) {
+    try { text = await window.__TAURI__.core.invoke("mcp_prompt"); } catch {}
+  }
+  if (!text) {
+    // Browser preview: build the prompt here from the binary path.
+    text = `Port Map is a macOS app on this machine that reads the Mac's physical ports, the USB devices on each, their negotiated link speeds, and how each is powered. It exposes that as a read-only MCP server over stdio.\n\nAdd it to your MCP servers as a stdio server named "port-map":\n\n  command: ~/.local/bin/port-map\n  args:    --mcp\n\nIn Pi that is:\n\n  pi mcp add port-map -- ~/.local/bin/port-map --mcp\n\nIt offers three read-only tools: portmap_snapshot, portmap_ports and portmap_devices. Once added, call portmap_snapshot to confirm it works.`;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    mcpCopy.textContent = "Copied. Paste it to your agent.";
+    setTimeout(() => (mcpCopy.textContent = label), 2200);
+  } catch {}
+});
+
+refreshMcp();
+setInterval(refreshMcp, 4000);
