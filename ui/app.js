@@ -57,6 +57,7 @@ function powerOf(d, port) {
   return { w, max, sub: max != null ? `of ${watts(max)}` : "", frac: max ? Math.min(1, w / max) : 1 };
 }
 const chipOf = (d) => {
+  if (d.guessed) return null;                            // a hint has not identified itself yet, so we cannot say
   if (/apple/i.test(d.vendor || "")) return null;      // iOS has no USB-debugging concept
   if (d.battery) return null;                           // already have the reading
   return (d.kind === "phone" || d.kind === "headset") ? "Needs USB debugging" : null;
