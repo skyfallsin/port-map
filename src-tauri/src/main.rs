@@ -18,6 +18,26 @@ async fn snapshot() -> Result<scan::Snapshot, String> {
         .map_err(|e| e.to_string())
 }
 
+/// Network interfaces, read separately from the port tree. It costs several seconds
+/// (macOS's airport profiler is slow), so the window asks for it on its own and far
+/// less often than it refreshes the ports.
+#[tauri::command]
+async fn network() -> Result<serde_json::Value, String> {
+    let demo = DEMO.load(Ordering::Relaxed);
+    tauri::async_runtime::spawn_blocking(move || {
+        let snap = scan::snapshot(demo);
+        let mut net = if demo {
+            snap.network.unwrap_or_default()
+        } else {
+            port_map::network::snapshot()
+        };
+        port_map::network::annotate(&mut net, &snap.ports);
+        serde_json::to_value(net).unwrap_or(serde_json::Value::Null)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 /// The MCP server switch as the UI shows it: on/off plus when an agent last used it.
 #[tauri::command]
 fn mcp_state() -> serde_json::Value {
@@ -93,7 +113,7 @@ fn main() {
 
     // `port-map --json` prints one scan and exits, for checking readings without the window.
     if args.iter().any(|a| a == "--json") {
-        println!("{}", serde_json::to_string_pretty(&scan::snapshot(demo)).unwrap());
+        println!("{}", serde_json::to_string_pretty(&scan::snapshot_full(demo)).unwrap());
         return;
     }
     // `port-map --mcp` runs as an MCP server on stdio, so an agent can read the map as a tool.
@@ -146,6 +166,7 @@ fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             snapshot,
+            network,
             reveal,
             mcp_state,
             mcp_set,

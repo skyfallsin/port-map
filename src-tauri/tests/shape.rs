@@ -1840,3 +1840,66 @@ fn the_pi_entry_sets_its_own_timeout_so_a_long_wait_can_return() {
     assert!(v["mcpServers"]["other"].get("requestTimeoutMs").is_none(), "{v}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// ---------- network ----------
+
+#[test]
+fn the_demo_network_has_every_group_and_names_no_invented_peer_count() {
+    let snap = port_map::scan::snapshot_full(true);
+    let net = snap.network.expect("the demo carries a network");
+    let titles: Vec<&str> = net.groups.iter().map(|g| g.title.as_str()).collect();
+    assert_eq!(titles, vec!["Wi-Fi", "Ethernet", "VPNs", "Other interfaces"]);
+
+    let wifi = &net.groups[0].interfaces[0];
+    assert_eq!(wifi.iface, "en0");
+    assert_eq!(wifi.wifi.as_ref().map(|w| w.ssid.as_str()), Some("Studio Wi-Fi"));
+    // A Wi-Fi association rate is reported, and no port is invented for it.
+    assert_eq!(wifi.port, None);
+    assert!(wifi.peers.is_none(), "a demo peer count would be an invented number");
+
+    // The wired group keeps the interface proven to be on a port, and the absent
+    // services stay as rows saying there is no interface.
+    let wired = &net.groups[1];
+    let names: Vec<&str> = wired.interfaces.iter().filter_map(|i| i.name.as_deref()).collect();
+    assert_eq!(names, vec!["Studio Display", "RNDIS_Ethernet Gadget"]);
+    assert!(wired.absent.iter().any(|a| a.state_word == "No interface"));
+}
+
+#[test]
+fn a_network_tool_call_for_one_port_never_folds_wifi_or_vpns_into_it() {
+    let snap = port_map::scan::snapshot_full(true);
+    let net = snap.network.clone().unwrap();
+    let v = port_map::mcp::network_view(&net, "USB-C 1", 0);
+    // Wi-Fi, VPNs and port-less interfaces are in their own list.
+    let sep: Vec<String> = v["wifi_vpn_and_portless"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|i| i["iface"].as_str().map(String::from))
+        .collect();
+    assert!(sep.contains(&"en0".to_string()), "Wi-Fi is listed separately: {sep:?}");
+    assert!(sep.contains(&"utun6".to_string()), "the VPN is listed separately: {sep:?}");
+    let on: Vec<String> = v["interfaces_on_port"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|i| i["iface"].as_str().map(String::from))
+        .collect();
+    assert!(!on.contains(&"en0".to_string()), "Wi-Fi is never folded onto a port: {on:?}");
+
+    // A port with nothing proven on it says so instead of guessing.
+    let e = port_map::mcp::network_view(&net, "USB-C 2", 0);
+    assert_eq!(e["interfaces_on_port"].as_array().unwrap().len(), 0);
+    assert!(e["note"].as_str().unwrap().contains("never used to place"));
+    let _ = net;
+}
+
+#[test]
+fn a_wifi_interface_carries_no_negotiated_rate_and_no_bar() {
+    let snap = port_map::scan::snapshot_full(true);
+    let net = snap.network.unwrap();
+    let wifi = &net.groups[0].interfaces[0];
+    assert!(wifi.wifi.is_some());
+    // The association rate is the Wi-Fi rate; there is no separate negotiated link rate.
+    assert!(wifi.negotiated_mbps.is_none());
+}

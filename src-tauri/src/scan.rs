@@ -30,6 +30,9 @@ pub struct Snapshot {
     pub bluetooth: Vec<BtDevice>,
     pub demo: bool,
     pub taken_at_ms: u64,
+    /// Network interfaces, read from macOS. Separate from the port tree: nothing
+    /// here invents a port assignment.
+    pub network: Option<crate::network::Network>,
 }
 
 #[derive(Serialize, Clone, Default, Debug)]
@@ -1498,7 +1501,191 @@ pub fn snapshot(demo: bool) -> Snapshot {
 
     ports.push(headphone_jack_port());
 
-    Snapshot { machine, ports, unplaced, bluetooth, demo: false, taken_at_ms }
+    // The port tree alone. Network facts cost several seconds (the airport profiler is
+    // slow), so they are read by `snapshot_full` only: a watch that polls every 250 ms
+    // must not pay for them.
+    Snapshot { machine, ports, unplaced, bluetooth, demo: false, taken_at_ms, network: None }
+}
+
+/// The same scan with the network added. Used by the window, `--json`, and the tools
+/// that report network. Nothing here feeds the port tree; a port tie is only recorded
+/// where the USB device really is in the tree.
+pub fn snapshot_full(demo: bool) -> Snapshot {
+    let mut snap = snapshot(demo);
+    if snap.network.is_none() {
+        let mut net = crate::network::snapshot();
+        crate::network::annotate(&mut net, &snap.ports);
+        snap.network = Some(net);
+    }
+    snap
+}
+
+/// What the network screen shows in demo mode, shaped like a real scan.
+fn demo_network() -> crate::network::Network {
+    use crate::network::*;
+    fn wifi() -> NetWifi {
+        NetWifi {
+            ssid: "Studio Wi-Fi".into(),
+            rate_mbps: 650.0,
+            band: "5 GHz".into(),
+            phy: "802.11ac".into(),
+            channel: 64,
+            width_mhz: 80,
+            mcs: Some(7),
+            security: "WPA2 Personal".into(),
+            signal_dbm: Some(-58),
+            noise_dbm: Some(-95),
+        }
+    }
+    Network {
+        groups: vec![
+            NetGroup {
+                group: "netwifi".into(),
+                title: "Wi-Fi".into(),
+                sub: Some("Built-in, on en0".into()),
+                icon: Some("wifi".into()),
+                link: None,
+                interfaces: vec![NetIface {
+                    iface: "en0".into(),
+                    name: Some("Wi-Fi".into()),
+                    sub: Some("Studio Wi-Fi".into()),
+                    kind: "wifi".into(),
+                    state: "active".into(),
+                    state_word: "Default route".into(),
+                    icon: Some("wifi".into()),
+                    group: Some("netwifi".into()),
+                    ipv4: vec!["192.168.4.109".into()],
+                    ipv6: vec!["fd4d:5a28:3811:4bbe:c1e:f578:2c7e:56d6/64".into()],
+                    mac: Some("60:3e:5f:44:12:b4".into()),
+                    service: Some("Wi-Fi".into()),
+                    traffic: Some(NetTraffic { rx_bps: 4637472.0, tx_bps: 67712.0 }),
+                    wifi: Some(wifi()),
+                    ..Default::default()
+                }],
+                absent: vec![],
+            },
+            NetGroup {
+                group: "netwired".into(),
+                title: "Ethernet".into(),
+                sub: Some("Wired interfaces macOS knows about".into()),
+                icon: Some("ethernet".into()),
+                link: None,
+                interfaces: vec![
+                    NetIface {
+                        iface: "anri0".into(),
+                        name: Some("Studio Display".into()),
+                        kind: "ethernet".into(),
+                        state: "active".into(),
+                        state_word: "Link up".into(),
+                        icon: Some("ethernet".into()),
+                        group: Some("netwired".into()),
+                        mac: Some("22:c1:82:b0:1d:bc".into()),
+                        service: Some("Display Ethernet".into()),
+                        port: Some("USB-C 1".into()),
+                        runs_through: Some("USB-C 1".into()),
+                        driver: Some("com.apple.driver.usb.cdc.ncm".into()),
+                        carrier: Some(true),
+                        max_mbps: Some(10000),
+                        traffic: Some(NetTraffic { rx_bps: 1261.0, tx_bps: 1134.0 }),
+                        ..Default::default()
+                    },
+                    NetIface {
+                        iface: "en24".into(),
+                        name: Some("RNDIS_Ethernet Gadget".into()),
+                        sub: Some("RNDIS/Ethernet Gadget".into()),
+                        kind: "ethernet".into(),
+                        state: "active".into(),
+                        state_word: "Link up".into(),
+                        icon: Some("ethernet".into()),
+                        group: Some("netwired".into()),
+                        ipv4: vec!["192.168.15.201".into()],
+                        mac: Some("ee:49:00:00:00:00".into()),
+                        service: Some("RNDIS/Ethernet Gadget".into()),
+                        port: Some("USB-C 1".into()),
+                        runs_through: Some("USB-C 1, under Studio Display".into()),
+                        driver: Some("com.apple.DriverKit.AppleUserECM".into()),
+                        carrier: Some(true),
+                        negotiated_mbps: Some(100),
+                        duplex: Some("full".into()),
+                        max_mbps: Some(480),
+                        traffic: Some(NetTraffic { rx_bps: 0.0, tx_bps: 114.0 }),
+                        ..Default::default()
+                    },
+                ],
+                absent: vec![NetIface {
+                    iface: "en7".into(),
+                    name: Some("iPhone USB".into()),
+                    sub: Some("no interface present".into()),
+                    kind: "ethernet".into(),
+                    state: "none".into(),
+                    state_word: "No interface".into(),
+                    icon: Some("ethernet".into()),
+                    group: Some("netwired".into()),
+                    service: Some("iPhone USB".into()),
+                    quiet: true,
+                    ..Default::default()
+                }],
+            },
+            NetGroup {
+                group: "netvpn".into(),
+                title: "VPNs".into(),
+                sub: Some("Tunnels macOS reports".into()),
+                icon: Some("vpn".into()),
+                link: None,
+                interfaces: vec![
+                    NetIface {
+                        iface: "utun6".into(),
+                        name: Some("Tailscale".into()),
+                        sub: Some("utun6".into()),
+                        kind: "vpn".into(),
+                        state: "active".into(),
+                        state_word: "Connected".into(),
+                        icon: Some("vpn".into()),
+                        group: Some("netvpn".into()),
+                        ipv4: vec!["100.72.97.27".into()],
+                        service: Some("Tailscale".into()),
+                        connected: Some(true),
+                        traffic: Some(NetTraffic { rx_bps: 5.0, tx_bps: 0.0 }),
+                        ..Default::default()
+                    },
+                    NetIface {
+                        name: Some("fly-wireguard".into()),
+                        kind: "vpn".into(),
+                        state: "down".into(),
+                        state_word: "Disconnected".into(),
+                        icon: Some("vpn".into()),
+                        group: Some("netvpn".into()),
+                        service: Some("fly-wireguard".into()),
+                        connected: Some(false),
+                        quiet: true,
+                        ..Default::default()
+                    },
+                ],
+                absent: vec![],
+            },
+            NetGroup {
+                group: "netother".into(),
+                title: "Other interfaces".into(),
+                sub: Some("No port of their own".into()),
+                icon: Some("bridge".into()),
+                link: None,
+                interfaces: vec![NetIface {
+                    iface: "bridge100".into(),
+                    name: Some("bridge100".into()),
+                    kind: "bridge".into(),
+                    state: "active".into(),
+                    state_word: "Link up".into(),
+                    icon: Some("bridge".into()),
+                    group: Some("netother".into()),
+                    ipv4: vec!["192.168.139.3".into()],
+                    carrier: Some(true),
+                    quiet: true,
+                    ..Default::default()
+                }],
+                absent: vec![],
+            },
+        ],
+    }
 }
 
 /// The built-in 3.5 mm headphone jack. macOS doesn't list it as an IOPort, so we synthesize
@@ -1656,6 +1843,7 @@ pub fn demo_snapshot() -> Snapshot {
             },
         ],
         demo: true,
+        network: Some(demo_network()),
         taken_at_ms: 0,
     }
 }

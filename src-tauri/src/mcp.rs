@@ -1127,8 +1127,83 @@ fn tools() -> Value {
                 },
                 "additionalProperties": false
             }
+        },
+        {
+            "name": "portmap_network",
+            "description": "What macOS knows about this Mac's network, read-only and with no scanning or probing: Wi-Fi, wired Ethernet interfaces, VPN tunnels, and interfaces with no port of their own. Every interface carries its link state, address, observed traffic (bytes actually moving, which is not a speed test), and any negotiated link rate. A wired interface macOS reports as a USB device is tied to the port it sits on only by matching that USB device in the port tree; nothing is assigned by interface number. Neighbour-table entries are what macOS already holds and do not mean any of them answered. Ask for a port to see that port's network alongside the Wi-Fi, VPNs and port-less interfaces, which are listed separately.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "port": {
+                        "type": "string",
+                        "description": "Optional. \"all\" (the default) lists every interface. A port selector like \"USB-C 1\" returns only the interfaces proven to sit on that port, with the Wi-Fi, VPN and port-less interfaces kept in their own separate lists rather than being folded in."
+                    }
+                },
+                "additionalProperties": false
+            }
         }
     ])
+}
+
+/// The network as a tool result. `port: "all"` returns every group whole. A specific
+/// port narrows only the wired part: Wi-Fi, VPNs and port-less interfaces stay in their
+/// own lists, because none of them sits on a port and none is folded into one.
+pub fn network_view(net: &crate::network::Network, selector: &str, taken_at_ms: u64) -> Value {
+    let sel = selector.trim();
+    let want_all = sel.is_empty() || sel.eq_ignore_ascii_case("all");
+    let norm = |s: &str| s.trim().to_lowercase().replace('-', " ").replace(' ', " ");
+    let target = norm(sel);
+
+    let mut on_port: Vec<Value> = Vec::new();
+    let mut absent_for_port: Vec<Value> = Vec::new();
+    let mut separate: Vec<Value> = Vec::new();
+
+    for g in &net.groups {
+        let is_wired = g.group == "netwired";
+        for i in &g.interfaces {
+            let v = serde_json::to_value(i).unwrap_or(Value::Null);
+            if want_all {
+                continue;
+            }
+            if is_wired {
+                if let Some(p) = i.port.as_deref() {
+                    if norm(p) == target {
+                        on_port.push(v);
+                    }
+                }
+            } else {
+                separate.push(v);
+            }
+        }
+        for a in &g.absent {
+            if want_all {
+                continue;
+            }
+            if is_wired && a.port.as_deref().map(|p| norm(p) == target).unwrap_or(false) {
+                absent_for_port.push(serde_json::to_value(a).unwrap_or(Value::Null));
+            }
+        }
+    }
+
+    if want_all {
+        return json!({
+            "network": net,
+            "taken_at_ms": taken_at_ms,
+        });
+    }
+
+    json!({
+        "port": sel,
+        "interfaces_on_port": on_port,
+        "absent_for_port": absent_for_port,
+        "wifi_vpn_and_portless": separate,
+        "note": if on_port.is_empty() {
+            "No interface is proven to sit on that port. A wired interface is only tied to a port when macOS reports it as a USB device that is in the port tree; an interface number is never used to place one."
+        } else {
+            "Only interfaces whose USB device is in that port's tree are listed here. Wi-Fi, VPNs and interfaces with no port of their own are in `wifi_vpn_and_portless`; none of them is on this port."
+        },
+        "taken_at_ms": taken_at_ms,
+    })
 }
 
 /// Flatten the device tree into one row per device, keeping the port it came from.
@@ -1578,7 +1653,7 @@ pub fn explain_link_where(
 fn run_tool(name: &str, args: &Value) -> Result<Value, String> {
     match name {
         "portmap_snapshot" => {
-            let snap = scan::snapshot(false);
+            let snap = scan::snapshot_full(false);
             serde_json::to_value(snap).map_err(|e| e.to_string())
         }
         "portmap_ports" => {
@@ -1619,6 +1694,12 @@ fn run_tool(name: &str, args: &Value) -> Result<Value, String> {
             }
             let serial = args.get("serial").and_then(|v| v.as_str());
             Ok(link_history(usb_id, serial))
+        }
+        "portmap_network" => {
+            let selector = args.get("port").and_then(|v| v.as_str()).unwrap_or("all");
+            let snap = scan::snapshot_full(false);
+            let net = snap.network.clone().unwrap_or_default();
+            Ok(network_view(&net, selector, snap.taken_at_ms))
         }
         "portmap_explain_link" => {
             let selector = args.get("port").and_then(|v| v.as_str()).unwrap_or("all");

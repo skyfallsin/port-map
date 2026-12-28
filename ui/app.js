@@ -32,10 +32,20 @@ const collapsed = new Set(["unused"]);
 const netCollapsed = new Set(["netother"]);
 if (new URLSearchParams(location.search).has("expand")) collapsed.clear();
 let lastSnap = null;
+let lastNet = null;
 function toggleGroup(id) {
-  if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id);
-  if (netCollapsed.has(id)) netCollapsed.delete(id); else netCollapsed.add(id);
-  if (lastSnap) render(lastSnap);
+  if (netCollapsed.has(id)) {
+    netCollapsed.delete(id);
+  } else if (collapsed.has(id)) {
+    collapsed.delete(id);
+  } else if (id.startsWith("net")) {
+    netCollapsed.add(id);
+  } else {
+    collapsed.add(id);
+  }
+  // Repaint only the table the click belongs to.
+  if (id.startsWith("net")) paintNetwork(lastNet ? { network: lastNet } : {});
+  else if (lastSnap) render(lastSnap);
 }
 hooks.toggleGroup = toggleGroup;
 
@@ -45,7 +55,9 @@ function render(snap) {
   const table = tableFor(snap, { collapsed });
   const rows = table.children.map((c) => c.props);
   document.getElementById("app").replaceChildren(renderNode(table, adapter, { data: {} }));
-  paintNetwork(snap);
+  // Network facts arrive on their own schedule; a snapshot without them (the static
+  // sample, or a watch) leaves whatever network is already drawn alone.
+  if (snap.network) paintNetwork(snap);
   const q = new URLSearchParams(location.search);
   if (q.has("drawer") && !window.__drawn) {
     window.__drawn = true;
@@ -55,14 +67,15 @@ function render(snap) {
   }
 }
 
-// The network table sits under the port table and only exists when the snapshot
-// carries network facts, so a snapshot without them renders exactly as before.
+// The network table sits under the port table and only exists once network facts have
+// been read, so a snapshot without them renders exactly as before.
 function paintNetwork(snap) {
   const app = document.getElementById("app");
+  const net = snap.network;
   let host = document.getElementById("net");
-  if (!snap.network || !snap.network.groups || !snap.network.groups.length) { if (host) host.remove(); return; }
+  if (!net || !net.groups || !net.groups.length) { if (host) host.remove(); return; }
   if (!host) { host = el("section", "net"); host.id = "net"; app.append(host); }
-  host.replaceChildren(renderNode(netTableFor(snap, { collapsed: netCollapsed }), adapter, { data: {} }));
+  host.replaceChildren(renderNode(netTableFor({ network: net }, { collapsed: netCollapsed }), adapter, { data: {} }));
 }
 
 async function read() {
@@ -71,10 +84,30 @@ async function read() {
   return res.json();
 }
 
+// Network reading takes seconds while the ports take milliseconds, so it is asked for
+// on its own and far less often. It never blocks the port refresh.
+async function readNetwork() {
+  if (!window.__TAURI__) return null;
+  try {
+    const net = await window.__TAURI__.core.invoke("network");
+    return net && net.groups ? net : null;
+  } catch { return null; }
+}
+async function netTick() {
+  const net = await readNetwork();
+  if (!net) return;
+  lastNet = net;
+  paintNetwork({ network: net });
+}
+setInterval(netTick, 15000);
+netTick();
+
 let lastGood = 0;
 async function tick() {
   const error = document.getElementById("error");
-  try { render(await read()); lastGood = Date.now(); error.hidden = true; }
+  try {
+    render(await read()); lastGood = Date.now(); error.hidden = true;
+  }
   catch (e) { error.textContent = `Could not read the ports: ${e}. Trying again.`; error.hidden = false; }
 }
 setInterval(() => {
