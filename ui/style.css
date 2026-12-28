@@ -33,7 +33,7 @@ main { flex: 1; }
 .banner.error { border-left-color: var(--draining); -webkit-user-select: text; user-select: text; }
 
 /* top-right: MCP server switch + copy-prompt button */
-.topbar { display: flex; justify-content: flex-end; }
+.topbar { display: flex; justify-content: flex-end; padding-bottom: 6px; }
 .mcp { display: flex; align-items: center; gap: 10px; }
 .mcp-switch {
   display: inline-flex; align-items: center; gap: 8px;
