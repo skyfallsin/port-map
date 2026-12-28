@@ -42,6 +42,23 @@ main { flex: 1; }
   border-radius: 999px; cursor: pointer; white-space: nowrap;
 }
 .agent-btn:hover { border-color: var(--muted); color: var(--ink); }
+.agent-btn[aria-expanded="true"] { border-color: var(--muted); }
+.agent-btn .chev { width: 10px; height: 6px; margin-left: 2px; }
+.agent-menu-wrap { position: relative; }
+.agent-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 12; min-width: 178px;
+  display: grid; padding: 4px; gap: 2px;
+  background: var(--panel); border: 1px solid var(--rule); border-radius: 9px;
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.agent-menu[hidden] { display: none; }
+.agent-item {
+  border: none; background: none; color: var(--ink); text-align: left;
+  font: inherit; font-size: var(--font-size-small); padding: 7px 10px;
+  border-radius: 6px; cursor: pointer; white-space: nowrap;
+}
+.agent-item:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.agent-item[aria-checked="true"] { color: var(--charging); }
 .agent-hint[hidden] { display: none; }
 .agent-hint { color: var(--muted); font-size: var(--font-size-small); white-space: nowrap; }
 .agent-hint-act {

@@ -12,10 +12,17 @@
   <header class="topbar">
     <div class="agent" id="agent">
       <span class="agent-hint" id="agent-hint" role="status" hidden></span>
-      <button type="button" id="agent-btn" class="agent-btn" aria-checked="false" title="Copy a prompt and paste it into your AI agent">
-        <span class="mcp-dot" aria-hidden="true"></span>
-        <span class="mcp-label">Connect your AI agent</span>
-      </button>
+      <div class="agent-menu-wrap">
+        <button type="button" id="agent-btn" class="agent-btn" aria-haspopup="true" aria-expanded="false" aria-controls="agent-menu" aria-checked="false">
+          <span class="mcp-dot" aria-hidden="true"></span>
+          <span class="mcp-label">Connect your AI agent</span>
+          <svg class="chev" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/></svg>
+        </button>
+        <div class="agent-menu" id="agent-menu" role="menu" aria-labelledby="agent-btn" hidden>
+          <button type="button" role="menuitem" id="agent-copy" class="agent-item">Copy prompt</button>
+          <button type="button" role="menuitemcheckbox" id="mcp-toggle" class="agent-item" aria-checked="false">Enable MCP server</button>
+        </div>
+      </div>
     </div>
   </header>
 

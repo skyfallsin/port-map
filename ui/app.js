@@ -489,32 +489,41 @@ setInterval(tick, 4000);
 document.getElementById("scrim").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
 
-// ----- One top-right button: copies the agent prompt and toasts -----
+// ----- Top-right: one dropdown with Copy prompt and Enable MCP server -----
 const agentBtn = document.getElementById("agent-btn");
+const agentMenu = document.getElementById("agent-menu");
 const agentHint = document.getElementById("agent-hint");
+const agentCopy = document.getElementById("agent-copy");
+const mcpToggle = document.getElementById("mcp-toggle");
 let hintTimer = null;
 
-function hint(text, actionLabel, action) {
+function hint(text) {
   clearTimeout(hintTimer);
-  agentHint.textContent = "";
-  if (!text) { agentHint.hidden = true; return; }
-  agentHint.append(text);
-  if (actionLabel && action) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "agent-hint-act";
-    b.textContent = actionLabel;
-    b.addEventListener("click", action);
-    agentHint.append(" ", b);
-  }
-  agentHint.hidden = false;
-  hintTimer = setTimeout(() => hint(null), 6000);
+  agentHint.textContent = text || "";
+  agentHint.hidden = !text;
+  if (text) hintTimer = setTimeout(() => hint(null), 6000);
 }
+
+function openMenu(open) {
+  agentMenu.hidden = !open;
+  agentBtn.setAttribute("aria-expanded", String(open));
+}
+
+agentBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  openMenu(agentMenu.hidden);
+});
+document.addEventListener("click", () => openMenu(false));
+agentMenu.addEventListener("click", (e) => e.stopPropagation());
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") openMenu(false); });
 
 function paintMcp(state) {
   const on = !!state.enabled;
   agentBtn.setAttribute("aria-checked", String(on));
   agentBtn.querySelector(".mcp-label").textContent = on ? "AI agent connected" : "Connect your AI agent";
+  mcpToggle.setAttribute("aria-checked", String(on));
+  mcpToggle.textContent = on ? "Disable MCP server" : "Enable MCP server";
+  mcpToggle.title = on ? "The MCP server is on. Click to turn it off." : "Turn the MCP server on.";
 }
 
 async function refreshMcp() {
@@ -522,29 +531,27 @@ async function refreshMcp() {
   try { paintMcp(await window.__TAURI__.core.invoke("mcp_state")); } catch {}
 }
 
-async function disconnect() {
+mcpToggle.addEventListener("click", async () => {
+  openMenu(false);
   if (!window.__TAURI__) return;
+  const next = agentBtn.getAttribute("aria-checked") !== "true";
   try {
-    paintMcp(await window.__TAURI__.core.invoke("mcp_set", { on: false }));
-    hint("Disconnected.");
+    paintMcp(await window.__TAURI__.core.invoke("mcp_set", { on: next }));
+    hint(next ? "MCP server on. Agents can connect now." : "MCP server off.");
   } catch {}
-}
+});
 
 const PREVIEW_PROMPT = `Port Map is a macOS app on this machine that reads the Mac's physical ports, the USB devices on each, their negotiated link speeds, and how each is powered. It exposes that as a read-only MCP server over stdio.\n\nDo these three things:\n\n1. Install its skill so you can find Port Map in future sessions:\n\n     ~/.local/bin/port-map --skill-install\n\n2. Add the read-only MCP server, named "port-map", as a stdio server:\n\n     command: ~/.local/bin/port-map\n     args:    --mcp\n\n   In Pi that is:\n\n     pi mcp add port-map -- ~/.local/bin/port-map --mcp\n\n3. Call portmap_snapshot once to confirm it works. That first call also switches Port Map's\n   agent connection on, so the app shows "AI agent connected" from then on.\n\nIt offers three read-only tools: portmap_snapshot, portmap_ports and portmap_devices.`;
 
-agentBtn.addEventListener("click", async () => {
+agentCopy.addEventListener("click", async () => {
+  openMenu(false);
   let text;
   if (window.__TAURI__) {
     try { text = await window.__TAURI__.core.invoke("mcp_prompt"); } catch {}
   }
   if (!text) text = PREVIEW_PROMPT;
   try { await navigator.clipboard.writeText(text); } catch {}
-  const on = agentBtn.getAttribute("aria-checked") === "true";
-  if (on) {
-    hint("Prompt copied. Paste it into another agent.", "Disconnect", disconnect);
-  } else {
-    hint("Prompt copied. Paste it into your AI agent.");
-  }
+  hint("Prompt copied. Paste it into your AI agent.");
 });
 
 refreshMcp();
