@@ -489,14 +489,40 @@ setInterval(tick, 4000);
 document.getElementById("scrim").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
 
-// ----- MCP server switch (top right) -----
+// ----- Connect to agent: one menu, plus the green status button -----
 const mcpBtn = document.getElementById("mcp-toggle");
-const mcpCopy = document.getElementById("mcp-copy");
+const mcpCopy = document.getElementById("agent-copy");
+const agentBtn = document.getElementById("agent-btn");
+const agentMenu = document.getElementById("agent-menu");
+const agentHint = document.getElementById("agent-hint");
+const skillBtn = document.getElementById("skill-btn");
+let hintTimer = null;
+
+function hint(text) {
+  if (!text) { agentHint.hidden = true; agentHint.textContent = ""; return; }
+  agentHint.textContent = text;
+  agentHint.hidden = false;
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => hint(null), 4000);
+}
+
+function openMenu(open) {
+  agentMenu.hidden = !open;
+  agentBtn.setAttribute("aria-expanded", String(open));
+}
+
+agentBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  openMenu(agentMenu.hidden);
+});
+document.addEventListener("click", () => openMenu(false));
+agentMenu.addEventListener("click", (e) => e.stopPropagation());
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") openMenu(false); });
 
 function paintMcp(state) {
   const on = !!state.enabled;
   mcpBtn.setAttribute("aria-checked", String(on));
-  mcpBtn.querySelector(".mcp-label").textContent = on ? "MCP server on" : "MCP server off";
+  mcpBtn.querySelector(".mcp-label").textContent = on ? "AI Agents can connect" : "AI Agents can't connect";
 }
 
 async function refreshMcp() {
@@ -511,7 +537,7 @@ mcpBtn.addEventListener("click", async () => {
 });
 
 mcpCopy.addEventListener("click", async () => {
-  const label = mcpCopy.textContent;
+  openMenu(false);
   let text;
   if (window.__TAURI__) {
     try { text = await window.__TAURI__.core.invoke("mcp_prompt"); } catch {}
@@ -522,19 +548,16 @@ mcpCopy.addEventListener("click", async () => {
   }
   try {
     await navigator.clipboard.writeText(text);
-    mcpCopy.textContent = "Copied. Paste it to your agent.";
-    setTimeout(() => (mcpCopy.textContent = label), 2200);
+    hint("Prompt copied. Paste it to your agent.");
   } catch {}
 });
 
 // ----- Install-for-agent skill stubs (the way Rex onboards an agent) -----
-const skillBtn = document.getElementById("skill-btn");
-
 function paintSkill(state) {
   const items = (state && state.items) || [];
   const here = items.filter((i) => i.state !== "not_installed");
   const installed = here.length > 0 && here.every((i) => i.state === "current" || i.state === "installed");
-  skillBtn.textContent = installed ? "Installed for your agent" : "Install for your agent";
+  skillBtn.textContent = installed ? "Skill installed" : "Install skill";
   skillBtn.dataset.installed = installed ? "true" : "false";
 }
 
@@ -544,16 +567,18 @@ async function refreshSkill() {
 }
 
 skillBtn.addEventListener("click", async () => {
+  openMenu(false);
   if (!window.__TAURI__) return;
   const on = skillBtn.dataset.installed === "true";
   try {
     if (on) {
       await window.__TAURI__.core.invoke("skill_remove");
       paintSkill({ items: [] });
+      hint("Skill removed.");
     } else {
       const res = await window.__TAURI__.core.invoke("skill_install");
       paintSkill(res);
-      skillBtn.textContent = "Installed. Your agent will find Port Map.";
+      hint("Installed. Your agent will find Port Map.");
       setTimeout(() => refreshSkill(), 2400);
     }
   } catch {}
