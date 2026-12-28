@@ -41,6 +41,8 @@ function cellLink(r) {
       m.classList.add("capped");
     }
     m.append(f); c.append(m);
+  } else if (r.lsub) {
+    c.append(el("span", "lsub", r.lsub));
   }
   return c;
 }
@@ -71,10 +73,54 @@ function rowEl(r) {
   return row;
 }
 const header = () => { const h = el("div", "prow head"); ["Device", "Link", "Power", "Battery"].forEach((t) => h.append(el("div", "cell", t))); return h; };
+const netHeader = () => { const h = el("div", "prow netrow head"); ["Interface", "Link", "Traffic", "State"].forEach((t) => h.append(el("div", "cell", t))); return h; };
+
+// Traffic is bytes actually seen moving. An interface with no counters stays quiet.
+function cellTraffic(t) {
+  const c = el("div", "cell traffic");
+  if (!t) return c;
+  c.append(el("span", "pw", `\u2193 ${t.rx}`));
+  c.append(el("span", "psub", `\u2191 ${t.tx}`));
+  return c;
+}
+const netRowEl = (r) => {
+  const row = el("div", `prow netrow ${r.state === "on" ? "none" : "none"}${r.quiet ? " quiet" : ""}`);
+  if (r.depth != null) row.dataset.depth = r.depth;
+  const dev = el("div", "cell device");
+  for (const g of r.guides || []) {
+    if (g.kind === "blank") { dev.append(el("span", "guide")); continue; }
+    const s = el("span", `guide ${g.kind}${g.w ? " w" + g.w : ""}`);
+    if (g.kind === "pass" || g.kind === "mid") s.append(el("i", "cont"));
+    dev.append(s);
+  }
+  const badge = el("span", "badge"); setIcon(badge, r.icon); dev.append(badge);
+  const txt = el("div", "dtext");
+  const nameRow = el("div", "nameRow");
+  nameRow.append(el("span", "name", r.name));
+  if (r.peers) nameRow.append(el("span", "chip", `${r.peers} known peer${r.peers === 1 ? "" : "s"}`));
+  txt.append(nameRow);
+  if (r.detail) txt.append(el("div", "detail", r.detail));
+  dev.append(txt);
+  const batteryCell = el("div", "cell battery");
+  if (r.stateWord) {
+    if (r.state === "on") batteryCell.append(el("span", "swatch"));
+    batteryCell.append(el("span", r.state === "on" ? "blabel" : "bmuted", r.stateWord));
+  }
+  if (r.collapsible) {
+    batteryCell.classList.add("endcaret");
+    batteryCell.append(el("span", `caret ${r.collapsed ? "closed" : "open"}`, r.collapsed ? "\u25b8" : "\u25be"));
+  }
+  row.append(dev, cellLink(r), cellTraffic(r.traffic), batteryCell);
+  if (r.collapsible) { row.classList.add("clickable"); row.addEventListener("click", () => hooks.toggleGroup(r.group)); }
+  else if (r.raw && r.raw.net) { row.classList.add("clickable"); row.addEventListener("click", () => hooks.openDrawer(r)); }
+  return row;
+};
 
 const adapter = {
   ptable: (p, kids) => { const t = el("div", "ptable"); t.append(header(), ...kids); return t; },
   prow: (p) => rowEl(p),
+  nettable: (p, kids) => { const t = el("div", "net table"); t.append(netHeader(), ...kids); return t; },
+  netrow: (p) => netRowEl(p),
   ppanel: (p, kids) => {
     const w = el("div", "panel");
     const head = el("div", "panel-head");

@@ -6,12 +6,15 @@ import {
   num, watts, amps, supplierState, batteryOf, powerOf, chipOf, node, cleanVendor, formalName,
   maxBpsOfPort, bpsLabel, bottleneck, deviceRow, macBat, portIcon, portCaps, portNuance,
   buildNested, flatten, tableFor, deviceDetailBlocks, macDetailBlocks,
+  netTableFor, netDetailBlocks,
 } from "./model.js";
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
 function openDrawer(r) {
-  const block = r.raw.mac ? macDetailBlocks(r.raw.mac) : deviceDetailBlocks(r.raw.device, r.raw.where, r.speed);
+  const block = r.raw.net
+    ? netDetailBlocks(r.raw.net, r.raw.where || "")
+    : r.raw.mac ? macDetailBlocks(r.raw.mac) : deviceDetailBlocks(r.raw.device, r.raw.where, r.speed);
   const body = document.querySelector("#drawer .drawer-body");
   body.replaceChildren(renderNode(block, adapter, { data: {} }));
   document.getElementById("drawer").hidden = false;
@@ -26,10 +29,12 @@ hooks.openDrawer = openDrawer;
 hooks.closeDrawer = closeDrawer;
 
 const collapsed = new Set(["unused"]);
+const netCollapsed = new Set(["netother"]);
 if (new URLSearchParams(location.search).has("expand")) collapsed.clear();
 let lastSnap = null;
 function toggleGroup(id) {
   if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id);
+  if (netCollapsed.has(id)) netCollapsed.delete(id); else netCollapsed.add(id);
   if (lastSnap) render(lastSnap);
 }
 hooks.toggleGroup = toggleGroup;
@@ -40,6 +45,7 @@ function render(snap) {
   const table = tableFor(snap, { collapsed });
   const rows = table.children.map((c) => c.props);
   document.getElementById("app").replaceChildren(renderNode(table, adapter, { data: {} }));
+  paintNetwork(snap);
   const q = new URLSearchParams(location.search);
   if (q.has("drawer") && !window.__drawn) {
     window.__drawn = true;
@@ -47,6 +53,16 @@ function render(snap) {
     const row = rows.find((r) => (r.name || "").toLowerCase().includes(want));
     if (row) openDrawer(row);
   }
+}
+
+// The network table sits under the port table and only exists when the snapshot
+// carries network facts, so a snapshot without them renders exactly as before.
+function paintNetwork(snap) {
+  const app = document.getElementById("app");
+  let host = document.getElementById("net");
+  if (!snap.network || !snap.network.groups || !snap.network.groups.length) { if (host) host.remove(); return; }
+  if (!host) { host = el("section", "net"); host.id = "net"; app.append(host); }
+  host.replaceChildren(renderNode(netTableFor(snap, { collapsed: netCollapsed }), adapter, { data: {} }));
 }
 
 async function read() {

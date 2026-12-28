@@ -1,0 +1,440 @@
+{
+  "type": "__root__",
+  "children": [
+    {
+      "type": "vstack",
+      "props": {
+        "gap": 16
+      },
+      "children": [
+        {
+          "type": "nettable",
+          "children": [
+            {
+              "type": "netrow",
+              "props": {
+                "icon": "wifi",
+                "role": "limb",
+                "state": "none",
+                "quiet": true,
+                "group": "netwifi",
+                "name": "Wi-Fi",
+                "detail": "Built-in, on en0",
+                "link": "Wi-Fi",
+                "depth": 0,
+                "guides": [],
+                "collapsible": true,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "netrow",
+              "props": {
+                "icon": "wifi",
+                "role": "twig",
+                "quiet": false,
+                "name": "Wi-Fi",
+                "detail": "supermonkeys22 · 192.168.4.109 · en0",
+                "link": "650 Mb/s",
+                "speed": null,
+                "lsub": "5 GHz · 802.11ac · ch 64 · 80 MHz",
+                "traffic": {
+                  "rx": "4.4 MB/s",
+                  "tx": "66.1 kB/s"
+                },
+                "state": "on",
+                "stateWord": "Default route",
+                "peers": 17,
+                "raw": {
+                  "net": {
+                    "icon": "wifi",
+                    "name": "Wi-Fi",
+                    "detail": "supermonkeys22 · 192.168.4.109 · en0",
+                    "iface": "en0",
+                    "kind": "wifi",
+                    "state": "active",
+                    "stateWord": "Default route",
+                    "ipv4": [
+                      "192.168.4.109"
+                    ],
+                    "wifi": {
+                      "ssid": "supermonkeys22",
+                      "rate_mbps": 650,
+                      "max_mbps": 650,
+                      "band": "5 GHz",
+                      "channel": 64,
+                      "width_mhz": 80,
+                      "phy": "802.11ac",
+                      "security": "WPA2 Personal",
+                      "signal_dbm": -58,
+                      "noise_dbm": -95,
+                      "mcs": 7
+                    },
+                    "traffic": {
+                      "rx_bps": 4637472,
+                      "tx_bps": 67712
+                    },
+                    "peers": 17,
+                    "sub": "supermonkeys22",
+                    "mac": "6a:81:ec:d6:1d:fc",
+                    "ipv6": [
+                      "fd4d:5a28:3811:4bbe:c1e:f578:2c7e:56d6/64"
+                    ],
+                    "service": "Wi-Fi",
+                    "runs_through": null
+                  }
+                },
+                "depth": 1,
+                "guides": [
+                  {
+                    "kind": "last",
+                    "w": 1
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "netrow",
+              "props": {
+                "icon": "ethernet",
+                "role": "limb",
+                "state": "none",
+                "quiet": true,
+                "group": "netwired",
+                "name": "Ethernet",
+                "detail": "Wired interfaces macOS knows about",
+                "link": "Ethernet",
+                "depth": 0,
+                "guides": [],
+                "collapsible": true,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "netrow",
+              "props": {
+                "icon": "ethernet",
+                "role": "twig",
+                "quiet": false,
+                "name": "Studio Display",
+                "detail": "Display Ethernet · anri0",
+                "link": "Link up",
+                "speed": null,
+                "lsub": "up to 10 Gb/s",
+                "traffic": {
+                  "rx": "1.2 kB/s",
+                  "tx": "1.1 kB/s"
+                },
+                "state": "on",
+                "stateWord": "Link up",
+                "peers": 0,
+                "raw": {
+                  "net": {
+                    "icon": "ethernet",
+                    "name": "Studio Display",
+                    "detail": "Display Ethernet · anri0 · on USB-C 1",
+                    "iface": "anri0",
+                    "kind": "ethernet",
+                    "carrier": true,
+                    "state": "active",
+                    "stateWord": "Link up",
+                    "max_mbps": 10000,
+                    "negotiated_mbps": null,
+                    "traffic": {
+                      "rx_bps": 1261,
+                      "tx_bps": 1134
+                    },
+                    "sub": "Display Ethernet",
+                    "mac": "22:c1:82:b0:1d:bc",
+                    "driver": "com.apple.driver.usb.cdc.ncm",
+                    "service": "Display Ethernet",
+                    "runs_through": "USB-C 1, the Studio Display"
+                  }
+                },
+                "depth": 1,
+                "guides": [
+                  {
+                    "kind": "mid",
+                    "w": 1
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "netrow",
+              "props": {
+                "icon": "ethernet",
+                "role": "twig",
+                "quiet": false,
+                "name": "RNDIS/Ethernet Gadget",
+                "detail": "192.168.15.201 · en24",
+                "link": "100 Mb/s",
+                "speed": null,
+                "lsub": "full duplex · up to 480 Mb/s",
+                "traffic": {
+                  "rx": "0 B/s",
+                  "tx": "114 B/s"
+                },
+                "state": "on",
+                "stateWord": "Link up",
+                "peers": 1,
+                "raw": {
+                  "net": {
+                    "icon": "ethernet",
+                    "name": "RNDIS/Ethernet Gadget",
+                    "detail": "RNDIS/Ethernet Gadget · en24 · on USB-C 1",
+                    "iface": "en24",
+                    "kind": "ethernet",
+                    "carrier": true,
+                    "state": "active",
+                    "stateWord": "Link up",
+                    "negotiated_mbps": 100,
+                    "duplex": "full",
+                    "traffic": {
+                      "rx_bps": 0,
+                      "tx_bps": 114
+                    },
+                    "peers": 1,
+                    "sub": "",
+                    "mac": "ee:49:00:00:00:00",
+                    "driver": "com.apple.DriverKit.AppleUserECM",
+                    "service": "RNDIS/Ethernet Gadget",
+                    "runs_through": "USB-C 1, the Studio Display's USB hub",
+                    "max_mbps": 480,
+                    "ipv4": [
+                      "192.168.15.201"
+                    ]
+                  }
+                },
+                "depth": 1,
+                "guides": [
+                  {
+                    "kind": "mid",
+                    "w": 1
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "netrow",
+              "props": {
+                "icon": "ethernet",
+                "role": "twig",
+                "quiet": true,
+                "name": "iPhone USB",
+                "detail": "",
+                "link": "",
+                "speed": null,
+                "lsub": "",
+                "traffic": null,
+                "state": "none",
+                "stateWord": "No interface",
+                "peers": 0,
+                "raw": {
+                  "net": {
+                    "name": "iPhone USB",
+                    "detail": "en7 · no interface present",
+                    "sub": "",
+                    "icon": "ethernet",
+                    "quiet": true,
+                    "state": "none",
+                    "stateWord": "No interface"
+                  }
+                },
+                "depth": 1,
+                "guides": [
+                  {
+                    "kind": "mid",
+                    "w": 1
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "netrow",
+              "props": {
+                "icon": "ethernet",
+                "role": "twig",
+                "quiet": true,
+                "name": "Quest 3",
+                "detail": "",
+                "link": "",
+                "speed": null,
+                "lsub": "",
+                "traffic": null,
+                "state": "none",
+                "stateWord": "No interface",
+                "peers": 0,
+                "raw": {
+                  "net": {
+                    "name": "Quest 3",
+                    "detail": "en19 · no interface present",
+                    "sub": "",
+                    "icon": "ethernet",
+                    "quiet": true,
+                    "state": "none",
+                    "stateWord": "No interface"
+                  }
+                },
+                "depth": 1,
+                "guides": [
+                  {
+                    "kind": "last",
+                    "w": 1
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "netrow",
+              "props": {
+                "icon": "vpn",
+                "role": "limb",
+                "state": "none",
+                "quiet": true,
+                "group": "netvpn",
+                "name": "VPNs",
+                "detail": "Tunnels macOS reports",
+                "link": "VPN",
+                "depth": 0,
+                "guides": [],
+                "collapsible": true,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "netrow",
+              "props": {
+                "icon": "vpn",
+                "role": "twig",
+                "quiet": false,
+                "name": "Tailscale",
+                "detail": "100.72.97.27 · utun6",
+                "link": "",
+                "speed": null,
+                "lsub": "",
+                "traffic": {
+                  "rx": "5 B/s",
+                  "tx": "0 B/s"
+                },
+                "state": "on",
+                "stateWord": "Connected",
+                "peers": 0,
+                "raw": {
+                  "net": {
+                    "icon": "vpn",
+                    "name": "Tailscale",
+                    "detail": "100.72.97.27 · utun6",
+                    "iface": "utun6",
+                    "kind": "vpn",
+                    "connected": true,
+                    "stateWord": "Connected",
+                    "traffic": {
+                      "rx_bps": 5,
+                      "tx_bps": 0
+                    },
+                    "sub": "",
+                    "ipv4": [
+                      "100.72.97.27"
+                    ],
+                    "service": "Tailscale",
+                    "runs_through": null,
+                    "ipv6": [
+                      "fd7a:115c:a1e0::8201:6130/48"
+                    ]
+                  }
+                },
+                "depth": 1,
+                "guides": [
+                  {
+                    "kind": "mid",
+                    "w": 1
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "netrow",
+              "props": {
+                "icon": "vpn",
+                "role": "twig",
+                "quiet": true,
+                "name": "fly-wireguard",
+                "detail": "",
+                "link": "",
+                "speed": null,
+                "lsub": "",
+                "traffic": null,
+                "state": "none",
+                "stateWord": "Disconnected",
+                "peers": 0,
+                "raw": {
+                  "net": {
+                    "icon": "vpn",
+                    "name": "fly-wireguard",
+                    "detail": "com.wireguard.macos",
+                    "iface": null,
+                    "kind": "vpn",
+                    "connected": false,
+                    "stateWord": "Disconnected",
+                    "quiet": true,
+                    "sub": ""
+                  }
+                },
+                "depth": 1,
+                "guides": [
+                  {
+                    "kind": "last",
+                    "w": 1
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "netrow",
+              "props": {
+                "icon": "bridge",
+                "role": "limb",
+                "state": "none",
+                "quiet": true,
+                "group": "netother",
+                "name": "Other interfaces",
+                "detail": "No port of their own",
+                "link": "",
+                "depth": 0,
+                "guides": [],
+                "collapsible": true,
+                "collapsed": true
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

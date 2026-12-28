@@ -25,6 +25,11 @@ const ICONS = {
   mouse: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>',
   trackpad: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 14.5h.01"/>',
   unknown: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9.3 9.2a2.7 2.7 0 0 1 5.1 1.2c0 1.8-2.4 2.1-2.4 3.6M12 16.5h.01"/>',
+  wifi: '<path d="M3.2 9.4a12.4 12.4 0 0 1 17.6 0M6.4 12.7a7.9 7.9 0 0 1 11.2 0M9.6 16a4 4 0 0 1 4.8 0"/><circle cx="12" cy="18.8" r=".9"/>',
+  ethernet: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7.5 10v2M12 10v2M16.5 10v2M9.5 13.6h5"/>',
+  vpn: '<path d="M12 3.4l7 2.4v6c0 4-2.9 7.1-7 8.8-4.1-1.7-7-4.8-7-8.8V5.8z"/><path d="M9.4 11.8l2 2 3.4-3.6"/>',
+  bridge: '<path d="M3 16.5h18M4.8 16.5v-5a7.2 7.2 0 0 1 14.4 0v5"/><path d="M4.8 11.5h14.4"/>',
+  tunnel: '<ellipse cx="12" cy="7.6" rx="7" ry="3.2"/><path d="M5 7.6v8.8c0 1.8 3.1 3.2 7 3.2s7-1.4 7-3.2V7.6"/>',
   device: '<rect x="8" y="3" width="8" height="12" rx="1.5"/><path d="M10.5 7h.01M13.5 7h.01M12 15v6"/>',
 };
 const svg = (i) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="miter" aria-hidden="true">${i}</svg>`;
@@ -327,12 +332,140 @@ function macDetailBlocks(m) {
   return { type: "ppanel", props: { icon: "laptop", name: m.machine.name || "This Mac", sub: "Internal battery", state: b.state, status: stateWord[b.state] || "", hasBattery: true }, children: secs.filter(Boolean) };
 }
 
+// ----- network: interfaces, their link state, observed traffic and known peers -----
+// A network row is NOT a USB row. Its link state (up/down, default route) is kept apart from
+// the USB link speed of the device it may run through, and traffic is bytes actually moved,
+// never a speed test. A port tie comes from USB ancestry, never from an interface number.
+const BYTE_RATE = (Bps) => {
+  if (Bps == null) return null;
+  if (Bps < 1024) return `${Math.round(Bps)} B/s`;
+  if (Bps < 1024 * 1024) return `${num(Bps / 1024, 1)} kB/s`;
+  return `${num(Bps / (1024 * 1024), Bps < 10 * 1024 * 1024 ? 1 : 0)} MB/s`;
+};
+
+// The link column for an interface: what it negotiated, against the most the port can do.
+// A Wi-Fi association rate is not measured against a known maximum, so it carries no bar.
+function netLink(i) {
+  const w = i.wifi;
+  if (w) {
+    return {
+      link: `${w.rate_mbps} Mb/s`,
+      speed: null,
+      lsub: [w.band, w.phy, w.channel ? `ch ${w.channel}` : "", w.width_mhz ? `${w.width_mhz} MHz` : ""].filter(Boolean).join(" \u00b7 "),
+    };
+  }
+  if (i.negotiated_mbps) {
+    return {
+      link: `${i.negotiated_mbps} Mb/s`,
+      speed: null,
+      lsub: [i.duplex === "full" ? "full duplex" : i.duplex === "half" ? "half duplex" : "", i.max_mbps ? `up to ${bpsLabel(i.max_mbps * 1e6)}` : ""].filter(Boolean).join(" \u00b7 "),
+    };
+  }
+  if (i.carrier) {
+    return {
+      link: "Link up",
+      speed: null,
+      lsub: i.max_mbps ? `up to ${bpsLabel(i.max_mbps * 1e6)}` : "",
+    };
+  }
+  if (i.state === "down") {
+    return { link: "Link down", speed: null, lsub: i.max_mbps ? `up to ${bpsLabel(i.max_mbps * 1e6)}` : "" };
+  }
+  return { link: "", speed: null, lsub: "" };
+}
+
+function netRow(i) {
+  const l = netLink(i);
+  const detail = [i.sub, (i.ipv4 || [])[0], i.iface].filter(Boolean).join(" \u00b7 ");
+  return node({
+    icon: i.icon || "ethernet",
+    role: i.role || "twig",
+    quiet: !!i.quiet,
+    group: i.group,
+    name: i.name,
+    detail,
+    link: l.link,
+    speed: l.speed,
+    lsub: l.lsub,
+    traffic: i.traffic ? { rx: BYTE_RATE(i.traffic.rx_bps), tx: BYTE_RATE(i.traffic.tx_bps) } : null,
+    state: i.state === "active" || i.connected ? "on" : "none",
+    stateWord: i.stateWord || "",
+    peers: i.peers || 0,
+    raw: { net: i },
+  });
+}
+
+// What macOS knows about the network, as rows. Wi-Fi, wired Ethernet, VPNs and
+// port-less interfaces are kept as separate groups, and nothing here invents a port.
+function buildNetwork(net) {
+  if (!net || !net.groups) return [];
+  const out = [];
+  const make = (g) => {
+    const kids = (g.interfaces || []).map(netRow);
+    const empties = (g.absent || []).map((a) => netRow({ ...a, icon: "ethernet", quiet: true, state: "none", stateWord: "No interface" }));
+    const all = [...kids, ...empties];
+    if (!all.length) return;
+    out.push(node({
+      icon: g.icon || "ethernet", role: "limb", state: "none", quiet: true,
+      group: g.group, name: g.title, detail: g.sub || "",
+      link: g.link || "",
+    }, all));
+  };
+  net.groups.forEach(make);
+  return out;
+}
+
+function netTableFor(snap, { collapsed = new Set(["netother", "netabsent"]) } = {}) {
+  const rows = flatten(buildNetwork(snap.network), collapsed);
+  return { type: "nettable", children: rows.map((r) => ({ type: "netrow", props: r, children: [] })) };
+}
+
+// A network interface's own detail: what macOS reports about it, and how the numbers
+// were obtained. Peers are addresses macOS already holds; they are not proof of reach.
+function netDetailBlocks(i, where) {
+  const w = i.wifi || {};
+  const sub = [where, i.iface].filter(Boolean).join(" \u00b7 ");
+  const status = i.connected === false ? "Disconnected" : i.connected === true ? "Connected" : (i.carrier ? "Link up" : i.state === "down" ? "Link down" : "No interface");
+  const secs = [
+    section("Interface", [
+      kv("BSD name", i.iface, { copy: true }),
+      kv("Service", i.service),
+      kv("Address", i.mac ? i.mac : null, { copy: true }),
+      kv("IPv4", (i.ipv4 || []).join(", ") || null, { copy: true }),
+      kv("IPv6", (i.ipv6 || []).join(", ") || null, { copy: true }),
+      kv("Runs through", i.runs_through),
+    ]),
+    w.ssid && section("Wi-Fi", [
+      kv("Network", w.ssid, { copy: true }),
+      kv("Band", w.band ? `${w.band} \u00b7 ${w.channel ? `channel ${w.channel}` : ""}${w.width_mhz ? `, ${w.width_mhz} MHz` : ""}`.trim() : null),
+      kv("Radio", [w.phy, w.mcs != null ? `MCS ${w.mcs}` : ""].filter(Boolean).join(" \u00b7 ")),
+      kv("Association rate", w.rate_mbps ? `${w.rate_mbps} Mb/s` : null),
+      kv("Security", w.security),
+      kv("Signal", w.signal_dbm != null ? `${w.signal_dbm} dBm` : null),
+      kv("Noise", w.noise_dbm != null ? `${w.noise_dbm} dBm` : null),
+    ]),
+    i.kind === "ethernet" && section("Link", [
+      kv("Link state", i.carrier ? "Carrier present" : "No carrier"),
+      kv("Negotiated", i.negotiated_mbps ? `${i.negotiated_mbps} Mb/s${i.duplex ? ` \u00b7 ${i.duplex} duplex` : ""}` : "Not reported"),
+      kv("Port can do", i.max_mbps ? bpsLabel(i.max_mbps * 1e6) : null),
+      kv("Driver", i.driver),
+    ]),
+    i.traffic && section("Traffic observed", [
+      kv("Received", BYTE_RATE(i.traffic.rx_bps)),
+      kv("Sent", BYTE_RATE(i.traffic.tx_bps)),
+    ]),
+    i.peers != null && { type: "pnote", props: { title: "Peers", text: `${i.peers} address${i.peers === 1 ? " is" : "es are"} in macOS's neighbour table on this interface. That is what macOS already knows; it does not mean any of them answered.` }, children: [] },
+  ];
+  return { type: "ppanel", props: { icon: i.icon || "ethernet", name: i.name, sub, state: i.state === "active" || i.connected ? "on" : "none", status, hasBattery: false }, children: secs.filter(Boolean) };
+}
+
 // Everything the app and the studio adapter both need.
 export {
   ICONS, svg, num, watts, amps, supplierState, batteryOf, powerOf, chipOf, node,
   cleanVendor, formalName, maxBpsOfPort, bpsLabel, bottleneck, deviceRow, macBat,
   portIcon, portCaps, portNuance, buildNested, WEIGHT, flatten,
   kv, section, stateWord, colourOf, deviceDetailBlocks, macDetailBlocks,
+  BYTE_RATE, netLink, buildNetwork, netTableFor, netDetailBlocks,
 };
 
 // The whole screen as one tree: a table of flattened rows. Both the app and the
