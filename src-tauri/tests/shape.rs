@@ -398,3 +398,49 @@ fn one_odd_reading_does_not_turn_a_full_plugged_in_mac_red() {
     settle_mac_battery(&mut unplugged, Some(-1600.0));
     assert_eq!(unplugged.state, "on_battery");
 }
+
+// ---------- MCP server ----------
+
+fn rpc(msg: &str) -> Option<serde_json::Value> {
+    port_map::mcp::handle(&serde_json::from_str(msg).unwrap())
+}
+
+#[test]
+fn mcp_handshakes_and_lists_tools() {
+    let init = rpc(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#).unwrap();
+    assert_eq!(init["result"]["serverInfo"]["name"], "port-map");
+    assert!(init["result"]["capabilities"]["tools"].is_object());
+
+    // Notifications get no reply.
+    assert!(rpc(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).is_none());
+
+    let list = rpc(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#).unwrap();
+    let names: Vec<&str> = list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["name"].as_str())
+        .collect();
+    assert!(names.contains(&"portmap_snapshot"));
+    assert!(names.contains(&"portmap_ports"));
+    assert!(names.contains(&"portmap_devices"));
+}
+
+#[test]
+fn mcp_tool_calls_return_json_as_text() {
+    // portmap_ports runs a real scan; only assert the shape, not the readings.
+    let ports = rpc(r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"portmap_ports"}}"#).unwrap();
+    assert_eq!(ports["result"]["isError"], false);
+    let text = ports["result"]["content"][0]["text"].as_str().unwrap();
+    let body: serde_json::Value = serde_json::from_str(text).unwrap();
+    assert!(body["ports"].is_array());
+    assert!(body["machine"].is_object());
+
+    // An unknown tool is an error, not a crash.
+    let bad = rpc(r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"nope"}}"#).unwrap();
+    assert_eq!(bad["result"]["isError"], true);
+
+    // An unknown method is a JSON-RPC error.
+    let unknown = rpc(r#"{"jsonrpc":"2.0","id":5,"method":"bogus/method"}"#).unwrap();
+    assert_eq!(unknown["error"]["code"], -32601);
+}

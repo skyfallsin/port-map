@@ -59,6 +59,11 @@ fn main() {
         println!("{}", serde_json::to_string_pretty(&scan::snapshot(demo)).unwrap());
         return;
     }
+    // `port-map --mcp` runs as an MCP server on stdio, so an agent can read the map as a tool.
+    if args.iter().any(|a| a == "--mcp") {
+        port_map::mcp::serve();
+        return;
+    }
 
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![snapshot, reveal])
