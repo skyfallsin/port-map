@@ -152,6 +152,12 @@ pub struct Device {
     /// 0 when never seen before. Higher than today's link_bps => cable/port is the limit.
     #[serde(default)]
     pub seen_max_bps: i64,
+    /// How this Mac decided which physical port this device is on, when that was
+    /// inferred rather than read. Absent when the port came from the device's own
+    /// location. "single_thunderbolt_port" means the USB tree sits behind a tunnelled
+    /// Thunderbolt link and there is only one active Thunderbolt port to put it behind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placement: Option<String>,
 }
 
 #[derive(Serialize, Clone, Default, Debug, PartialEq)]
@@ -822,6 +828,16 @@ pub fn place(
                 continue;
             };
             let host = port.devices.first_mut().expect("thunderbolt device was added above");
+            // The devices behind a tunnelled link are put on this port because it is the
+            // only active Thunderbolt port, not because the device reported a location.
+            let inferred = Some("single_thunderbolt_port".to_string());
+            // Everything behind this link is on the inferred port, all the way down a hub.
+            fn tag(d: &mut Device, how: &str) {
+                d.placement = Some(how.to_string());
+                for c in d.children.iter_mut() {
+                    tag(c, how);
+                }
+            }
             for d in c.devices {
                 // The Thunderbolt device's own internal hub is the device itself, not a guest.
                 if d.is_hub {
@@ -831,9 +847,16 @@ pub fn place(
                             continue;
                         }
                         child.offered_w = child.offered_w.or(per_port);
+                        if let Some(how) = &inferred {
+                            tag(&mut child, how);
+                        }
                         host.children.push(child);
                     }
                 } else if d.name != host.name {
+                    let mut d = d;
+                    if let Some(how) = &inferred {
+                        tag(&mut d, how);
+                    }
                     host.children.push(d);
                 }
             }

@@ -103,7 +103,14 @@ rating is not a USB speed), what the device negotiated, the fastest this exact d
 been seen at, and a verdict. Pass `usb_id` to explain one device, including one behind a
 hub: its row carries `path`, the chain of devices it sits behind, and its own negotiated
 speed rather than the hub's. When several devices share the id, every candidate comes
-back; pass `serial` to pick one. `faster_seen` means a faster link happened here before; it
+back; pass `serial` to pick one.
+
+A row also carries `placement`: absent when the port came from the device's own location,
+and `single_thunderbolt_port` when the port was inferred because the device sits behind a
+Thunderbolt link and only one Thunderbolt port is active. `placement_note` says so in
+plain words: the negotiated speed is read from the device, only the port was worked out.
+A device this Mac cannot put on any port comes back with verdict `unplaced` and a null
+port, never dropped and never called disconnected. `faster_seen` means a faster link happened here before; it
 does not say what differed. `unknown` means the readings cannot isolate the cable, the
 device, or the port and path. It never names a cable.
 

@@ -1275,6 +1275,7 @@ fn hub_on_usbc1() -> Vec<Port> {
         child_limit_ma: None,
         link_bps: bps,
         seen_max_bps: bps,
+        placement: None,
     };
     let hub = mk(
         "Anker USB-C Hub Device", "Anker", "hub", 5_000_000_000,
@@ -1365,4 +1366,95 @@ fn the_explain_tool_accepts_a_usb_id_filter() {
     assert!(e["inputSchema"]["required"].is_null(), "filters stay optional");
     let desc = e["inputSchema"]["properties"]["usb_id"]["description"].as_str().unwrap();
     assert!(desc.contains("path"), "{desc}");
+}
+
+// ---------- placement confidence ----------
+
+#[test]
+fn explain_link_separates_the_measured_link_from_an_inferred_port() {
+    let memory = Memory::default();
+    let mut ports = hub_on_usbc1();
+    // Mark the hub and its children as placed by the single-Thunderbolt-port rule.
+    fn tag(d: &mut PortDevice, how: &str) {
+        d.placement = Some(how.into());
+        for c in d.children.iter_mut() {
+            tag(c, how);
+        }
+    }
+    use port_map::scan::Device as PortDevice;
+    let p1 = ports.iter().position(|p| p.kind == "USB-C" && p.number == 1).unwrap();
+    for d in ports[p1].devices.iter_mut() {
+        for c in d.children.iter_mut() {
+            tag(c, "single_thunderbolt_port");
+        }
+    }
+    let snap = snap_of(ports);
+
+    let out = port_map::mcp::explain_link_for(&snap, &memory, "all", Some("05e3:0749")).unwrap();
+    let r = &out["ports"][0];
+    // The measured link is still the reader's own 5 Gb/s.
+    assert_eq!(r["negotiated_bps"], 5_000_000_000i64, "{r}");
+    assert_eq!(r["placement"], "single_thunderbolt_port", "{r}");
+    let note = r["placement_note"].as_str().unwrap();
+    assert!(note.contains("was inferred"), "{note}");
+    assert!(note.contains("read from the device"), "{note}");
+    assert!(note.contains("only which port it is on was worked out"), "{note}");
+}
+
+#[test]
+fn explain_link_returns_an_unplaceable_device_as_unplaced_not_disconnected() {
+    let memory = Memory::default();
+    use port_map::scan::{Device as PortDevice, DeviceDetail};
+    let mut snap = snap_of(vec![]);
+    snap.unplaced = vec![PortDevice {
+        name: "USB3.0 Card Reader".into(),
+        vendor: "Generic".into(),
+        kind: "card".into(),
+        link_bps: 5_000_000_000,
+        state: "powered".into(),
+        detail: Some(DeviceDetail {
+            serial: "000000001539".into(),
+            usb_id: "05e3:0749".into(),
+            firmware: String::new(),
+            speed: String::new(),
+            storage: None,
+        }),
+        ..Default::default()
+    }];
+
+    let out = port_map::mcp::explain_link_for(&snap, &memory, "all", Some("05e3:0749")).unwrap();
+    let rows = out["ports"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "the device is reported, not dropped: {out}");
+    let r = &rows[0];
+    assert_eq!(r["verdict"], "unplaced", "{r}");
+    assert!(r["port"].is_null(), "no port is claimed: {r}");
+    assert_eq!(r["negotiated_bps"], 5_000_000_000i64, "the link is still reported: {r}");
+    let text = r["explanation"].as_str().unwrap();
+    assert!(text.contains("cannot tell which port it is on"), "{text}");
+    assert!(text.contains("rather than disconnected") || text.contains("no port is claimed"), "{text}");
+    assert!(out["note"].as_str().unwrap().contains("unplaced"));
+}
+
+#[test]
+fn explain_link_does_not_call_an_unplaceable_device_missing() {
+    let memory = Memory::default();
+    let mut snap = snap_of(vec![]);
+    snap.unplaced = vec![port_map::scan::Device {
+        name: "Kindle".into(),
+        vendor: "Amazon".into(),
+        kind: "reader".into(),
+        link_bps: 480_000_000,
+        detail: Some(port_map::scan::DeviceDetail {
+            serial: "G001".into(),
+            usb_id: "1949:0324".into(),
+            firmware: String::new(),
+            speed: String::new(),
+            storage: None,
+        }),
+        ..Default::default()
+    }];
+    let out = port_map::mcp::explain_link_for(&snap, &memory, "all", Some("1949:0324")).unwrap();
+    let note = out["note"].as_str().unwrap();
+    assert!(!note.contains("No device with usb_id"), "it is attached, just unplaced: {note}");
+    assert_eq!(out["ports"].as_array().unwrap().len(), 1);
 }

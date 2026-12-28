@@ -840,6 +840,7 @@ fn flat_devices(snap: &scan::Snapshot) -> Vec<Value> {
             "offered_w": dev.offered_w,
             "supplies_w": dev.supplies_w,
             "state": dev.state,
+            "placement": dev.placement,
             "guessed": dev.guessed,
             "note": dev.note,
             "last_known_on_port": dev.last_known_on_port.as_ref().map(|k| json!({
@@ -1136,6 +1137,13 @@ pub fn explain_link_where(
             "negotiated_bps": bps,
             "negotiated": scan::link_label(bps),
             "device_fastest_seen_bps": fastest_before,
+            "placement": d.placement,
+            "placement_note": d.placement.as_deref().map(|how| match how {
+                "single_thunderbolt_port" => format!(
+                    "{port_label} was inferred: this device sits behind a Thunderbolt link and {port_label} is the only active Thunderbolt port, so that is where it was put. The negotiated speed above is read from the device; only which port it is on was worked out."
+                ),
+                other => format!("{port_label} was worked out rather than read ({other})."),
+            }),
             "verdict": verdict,
             "explanation": why,
         }));
@@ -1177,13 +1185,66 @@ pub fn explain_link_where(
     let mut note = String::from(
         "port_capabilities lists each protocol the port supports separately, because a Thunderbolt rating says nothing about a USB device's link. A verdict of faster_seen means this exact device has negotiated a faster link on this Mac before; it does not say what differed. A verdict of unknown means no reading isolates the cable, the device, or the port and path.",
     );
-    if usb_id.is_none() && serial.is_some() {
-        if explained.is_empty() {
-            note = format!(
-                "No device with serial {} is attached to the selected ports.",
-                serial.unwrap_or("")
-            );
+    // A device this Mac put on no port is still a device it knows about. Return it as
+    // unplaced rather than letting it look disconnected.
+    let mut unplaced_rows: Vec<Value> = Vec::new();
+    if usb_id.is_some() || serial.is_some() {
+        fn walk_unplaced(
+            d: &scan::Device,
+            parent: &[String],
+            usb_id: Option<&str>,
+            serial: Option<&str>,
+            out: &mut Vec<Value>,
+        ) {
+            let id_ok = match usb_id {
+                None => true,
+                Some(w) => d.detail.as_ref().map(|x| x.usb_id.as_str()) == Some(w),
+            };
+            let ser_ok = match serial {
+                None => true,
+                Some(w) => d.detail.as_ref().map(|x| x.serial.as_str()) == Some(w),
+            };
+            if id_ok && ser_ok {
+                out.push(json!({
+                    "device": d.name,
+                    "vendor": d.vendor,
+                    "usb_id": d.detail.as_ref().map(|x| x.usb_id.clone()),
+                    "serial": d.detail.as_ref().map(|x| x.serial.clone()),
+                    "negotiated_bps": d.link_bps,
+                    "negotiated": scan::link_label(d.link_bps),
+                    "path": parent,
+                    "port": Value::Null,
+                    "verdict": "unplaced",
+                    "explanation": format!(
+                        "{} is attached, but this Mac cannot tell which port it is on, so no port is claimed. Its {} link is read from the device.",
+                        d.name,
+                        scan::link_label(d.link_bps).unwrap_or_else(|| format!("{} bps", d.link_bps))
+                    ),
+                }));
+            }
+            let mut path = parent.to_vec();
+            path.push(d.name.clone());
+            for c in &d.children {
+                walk_unplaced(c, &path, usb_id, serial, out);
+            }
         }
+        for d in &snap.unplaced {
+            walk_unplaced(d, &[], usb_id, serial, &mut unplaced_rows);
+        }
+    }
+
+    if usb_id.is_none() && serial.is_some() && explained.is_empty() && unplaced_rows.is_empty() {
+        note = format!(
+            "No device with serial {} is attached to the selected ports.",
+            serial.unwrap_or("")
+        );
+    }
+    if !unplaced_rows.is_empty() {
+        note = format!(
+            "{} device(s) matched but this Mac cannot tell which port they are on, so they are listed as unplaced rather than disconnected. port_capabilities lists each protocol a port supports separately, because a Thunderbolt rating says nothing about a USB device's link.",
+            unplaced_rows.len()
+        );
+        explained.extend(unplaced_rows.iter().cloned());
     }
     if let Some(want) = usb_id {
         if explained.is_empty() {
