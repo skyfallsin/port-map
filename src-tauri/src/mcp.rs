@@ -772,13 +772,21 @@ pub fn wait_for_change_sampling(
     // The opt-in measured-draw series, kept apart from the events. A sample never counts
     // as a change and never resets the settle timer.
     let mut samples: Vec<Value> = Vec::new();
-    let mut next_sample_at: Option<Instant> = sample_every.map(|d| started + d);
+    // A slot is a scheduled sample time, counted from the start of the watch. The slot a
+    // sample was meant to fill is kept next to when the scan actually ran, so a late
+    // sample is visible as late rather than looking on time.
+    let interval_ms = sample_every.map(|d| d.as_millis() as i64);
+    let mut next_slot_ms: Option<i64> = interval_ms;
+    // Slots a scan never ran for. Kept apart from a scan that ran and got no reading:
+    // that one is a sample with measured_draw_w null, not a gap.
+    let mut gaps: Vec<i64> = Vec::new();
     let mut last_change_at: Option<Instant> = None;
-    let sample_of = |at_ms: i64, view: &Value| -> Vec<Value> {
+    let sample_of = |slot_ms: i64, at_ms: i64, view: &Value| -> Vec<Value> {
         view["ports"].as_array().map(|ports| {
             ports.iter().filter_map(|p| {
                 let power = &p["power"];
                 power.get("measured_draw_w").map(|w| json!({
+                    "scheduled_ms": slot_ms,
                     "at_ms": at_ms,
                     "port": p["port"],
                     "measured_draw_w": w,
@@ -809,16 +817,23 @@ pub fn wait_for_change_sampling(
                 out["timeline"] = json!(timeline);
                 if sample_every.is_some() {
                     out["samples"] = json!(samples);
+                    out["sampling_gaps"] = json!(gaps);
                 }
             }
             return out;
         }
-        if let Some(due) = next_sample_at {
-            if Instant::now() >= due {
-                let at_ms = started.elapsed().as_millis() as i64;
-                samples.extend(sample_of(at_ms, &last_view));
-                let step = sample_every.unwrap_or(Duration::from_secs(1));
-                next_sample_at = Some(due + step);
+        if let (Some(slot), Some(step)) = (next_slot_ms, interval_ms) {
+            let now_ms = started.elapsed().as_millis() as i64;
+            if now_ms >= slot {
+                // One scan can only fill one slot. If several slots came due before this
+                // scan ran, every slot before the latest is a gap: no scan happened for it.
+                let mut due = slot;
+                while now_ms >= due + step {
+                    gaps.push(due);
+                    due += step;
+                }
+                samples.extend(sample_of(due, now_ms, &last_view));
+                next_slot_ms = Some(due + step);
             }
         }
         // While settling, stop once the view has held still long enough.
@@ -839,6 +854,7 @@ pub fn wait_for_change_sampling(
                     out["timeline"] = json!(timeline);
                     if sample_every.is_some() {
                         out["samples"] = json!(samples);
+                        out["sampling_gaps"] = json!(gaps);
                     }
                 }
                 return out;
@@ -895,6 +911,7 @@ pub fn wait_for_change_sampling(
                         out["timeline"] = json!(timeline);
                         if sample_every.is_some() {
                             out["samples"] = json!(samples);
+                            out["sampling_gaps"] = json!(gaps);
                         }
                     }
                     return out;

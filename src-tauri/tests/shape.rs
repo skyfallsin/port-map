@@ -1680,3 +1680,53 @@ fn no_samples_field_without_the_interval() {
     assert!(body.get("samples").is_none(), "omitting the interval gives no series: {body}");
     assert!(body["timeline"].is_array(), "the timeline is still there");
 }
+
+// ---------- sampling gaps ----------
+
+#[test]
+fn each_sample_says_when_it_was_scheduled_and_when_it_ran() {
+    let out = rpc(r#"{"jsonrpc":"2.0","id":80,"method":"tools/call","params":{"name":"portmap_wait_for_change","arguments":{"port":"USB-C 3","watch":"all","timeout_secs":13,"sample_interval_secs":4}}}"#).unwrap();
+    let body: serde_json::Value =
+        serde_json::from_str(out["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    let samples = body["samples"].as_array().expect("samples series present");
+    assert!(!samples.is_empty(), "{body}");
+    for s in samples {
+        assert!(s["scheduled_ms"].is_number(), "every sample says its scheduled slot: {s}");
+        assert!(s["at_ms"].is_number(), "and when it actually ran: {s}");
+        // A sample never pretends to be earlier than its slot.
+        assert!(s["at_ms"].as_i64().unwrap() >= s["scheduled_ms"].as_i64().unwrap(), "{s}");
+    }
+    // The slots step by the interval.
+    let sched: Vec<i64> = samples.iter().map(|s| s["scheduled_ms"].as_i64().unwrap()).collect();
+    for w in sched.windows(2) {
+        assert_eq!(w[1] - w[0], 4000, "slots step by the interval: {sched:?}");
+    }
+    assert!(body["sampling_gaps"].is_array(), "gaps listed separately: {body}");
+}
+
+#[test]
+fn a_run_that_got_no_reading_is_a_sample_not_a_gap() {
+    // The scan ran and found no draw: that is a sample with a null reading. Only a slot
+    // with no scan at all is a gap. Here the view has one port and the draw is null.
+    let out = rpc(r#"{"jsonrpc":"2.0","id":81,"method":"tools/call","params":{"name":"portmap_wait_for_change","arguments":{"port":"USB-C 3","watch":"all","timeout_secs":5,"sample_interval_secs":2}}}"#).unwrap();
+    let body: serde_json::Value =
+        serde_json::from_str(out["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    let samples = body["samples"].as_array().expect("samples present");
+    assert!(!samples.is_empty(), "{body}");
+    for s in samples {
+        // The field is always there and either a number or null - not missing.
+        assert!(s.get("measured_draw_w").is_some(), "{s}");
+        if s["measured_draw_w"].is_null() {
+            assert!(s["at_ms"].is_number(), "a null reading still carries when the scan ran: {s}");
+        }
+    }
+}
+
+#[test]
+fn no_gaps_list_without_the_interval() {
+    let out = rpc(r#"{"jsonrpc":"2.0","id":82,"method":"tools/call","params":{"name":"portmap_wait_for_change","arguments":{"port":"USB-C 3","watch":"all","timeout_secs":1}}}"#).unwrap();
+    let body: serde_json::Value =
+        serde_json::from_str(out["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert!(body.get("sampling_gaps").is_none(), "no sampling, no gaps list: {body}");
+    assert!(body.get("samples").is_none());
+}
