@@ -38,4 +38,21 @@ and turns it on or off; turning it on sets `enabled: true` on the `port-map` ent
 `mcp.json` and turning it off sets it back, leaving every other server untouched. **Copy prompt
 for your agent** copies instructions the user can paste to any agent so it can register the
 server itself in whatever runtime it runs in. The first time an agent calls a tool the switch
-turns on by itself. From the command line: `--mcp-on`, `--mcp-off`, `--mcp-prompt`.
+turns on by itself. From the command line: `--mcp-on`, `--mcp-off`, `--mcp-prompt`, `--mcp-status`.
+
+## Agent onboarding, the way Rex does it
+
+Rather than only handing over a prompt, Port Map can install a small **skill stub** into each
+agent's skills directory, so an agent finds Port Map on its own:
+
+    port-map --skill-install     # write the stub for installed agents
+    port-map --skill-status      # current / out_of_date / conflict / missing, per agent
+    port-map --skill-remove      # remove only the stub this app installed
+    port-map --skill             # print the live guide the stub points at
+
+The stub is a few lines of frontmatter whose body says `port-map --skill`. The guide itself
+lives in the binary, so updating Port Map updates the instructions and the stub never goes
+stale. `--skill-install` writes to `~/.agents/skills/port-map/` (read by Codex, OpenCode and
+Pi) and `~/.claude/skills/port-map/` (Claude Code), silently skipping an agent that is not
+installed. It never overwrites a skill of the same name it did not write, and `--skill-remove`
+removes only its own stub. The window's **Install for your agent** button does the same.

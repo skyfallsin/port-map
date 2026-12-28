@@ -95,10 +95,23 @@ pub fn set_switch(on: bool) {
     sync_pi_entry(on);
 }
 
-/// The switch state, as the UI sees it.
+/// True when the `port-map` entry in Pi's config is enabled. None when there is no entry.
+fn pi_entry_enabled() -> Option<bool> {
+    let text = std::fs::read_to_string(pi_config()).ok()?;
+    let v: Value = serde_json::from_str(&text).ok()?;
+    v.get("mcpServers")
+        .and_then(|s| s.get("port-map"))
+        .map(|e| e.get("enabled").and_then(|b| b.as_bool()).unwrap_or(true))
+}
+
+/// The switch state, as the UI sees it. On when our own switch is on, or when an
+/// agent runtime's config has the entry enabled (the user may have edited it there).
 pub fn switch_state() -> Value {
     let s = read_switch();
-    json!({ "enabled": s.enabled, "used_at_ms": s.used_at_ms })
+    json!({
+        "enabled": s.enabled || pi_entry_enabled().unwrap_or(false),
+        "used_at_ms": s.used_at_ms,
+    })
 }
 
 /// The prompt a user copies and hands to their AI agent so it can wire itself up.

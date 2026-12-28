@@ -1,0 +1,206 @@
+//! Installs a stub skill so an AI agent discovers Port Map on its own, the way Rex does.
+//!
+//! The stub is a few lines of frontmatter pointing at `port-map --skill`, which prints
+//! the live guide. Updating the binary updates the guide; the stub never goes stale.
+//!
+//! Target directories mirror Rex: `~/.claude/skills/` for Claude Code, and the shared
+//! `~/.agents/skills/` that Codex, OpenCode and Pi all read.
+
+use serde_json::{json, Value};
+use std::path::PathBuf;
+
+const MARKER: &str = "port-map --skill-install";
+
+const STUB: &str = r#"---
+name: port-map
+description: Read this Mac's physical ports, the USB devices on each, their negotiated link speeds, and how each is powered. Use when asked what is plugged into this Mac, which port a device is on, whether a cable or port is the limit, or how a device is charging.
+metadata:
+  port-map-stub: "1"
+---
+<!-- Installed by "port-map --skill-install". Remove it with "port-map --skill-remove". -->
+
+Run `port-map --skill` and follow the guide it prints. The guide comes from
+the installed Port Map binary, so it describes the version you have.
+"#;
+
+/// The live guide, printed by `port-map --skill`. It lives in the binary so it always
+/// matches the tools and CLI flags this build actually has.
+pub fn guide() -> String {
+    let exe = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.to_str().map(|s| s.to_string()))
+        .unwrap_or_else(|| "port-map".into());
+    format!(
+        r#"# Port Map
+
+Port Map is a macOS app on this machine that reads the Mac's physical ports, the USB
+devices on each, their negotiated link speeds, and how each one is powered. It is
+read-only: it never changes hardware, volume or settings.
+
+## Read the map
+
+    {exe} --json    # one scan, printed as JSON, exits
+
+The JSON has `machine` (name, model, `battery`), `ports` (each with `kind`, `number`,
+`connected`, `transports`, `transports_supported`, `power_in`, `offers_w`, `draw_w`,
+`devices`), devices nested under ports and under each other for hubs, `bluetooth` for
+wireless peripherals, and `unplaced` for devices it could not tie to a port.
+
+Run it fresh each time: the scan reflects what is plugged in right now.
+
+### What the numbers mean
+
+- `link` / `link_bps` - the speed the device negotiated. `0` or `null` means unknown,
+  which is the case for a Thunderbolt display.
+- `seen_max_bps` - the fastest link this exact device has ever negotiated on this Mac,
+  remembered across runs. Higher than today's `link_bps` means the cable or port is the
+  limit. When it is equal, macOS exposes nothing that proves which one it is, so do not
+  claim it. (A device never seen faster has no verdict.)
+- `transports_supported` on a port - what an *empty* port can do: a USB-C port lists
+  Thunderbolt, USB 3, DisplayPort. An HDMI port lists DisplayPort. MagSafe is power only.
+- `offers_w` - what the port says it can give a device. `draw_w` - what is measured
+  leaving the port. `power_in` - what the Mac itself is taking in.
+- `state` on a device - `charging`, `holding`, `draining`, `full`, or `supplying` when the
+  device is powering the Mac (a display can supply 94 W to the Mac over one cable).
+- `battery.weak` - the device itself says the charger is too weak for it.
+
+## As a tool over MCP
+
+Port Map can also run as an MCP server over stdio with three read-only tools:
+`portmap_snapshot` (the whole map), `portmap_ports` (ports only) and `portmap_devices`
+(a flat list, with port, link speed, fastest seen, power and battery).
+
+Register it as a stdio server named `port-map` with command `{exe}` and args `["--mcp"]`.
+In Pi:
+
+    pi mcp add port-map -- {exe} --mcp
+
+The server is off until an agent calls one of its tools; that first call turns it on by
+itself. Until then, `{exe} --json` works directly.
+
+## Questions this answers
+
+- What is plugged into each port, and what is on the other end of a hub?
+- Why is this device on a slow link, and is the cable or the port the limit?
+- How much power is each device getting, and is anything draining?
+- What does this empty port support?
+"#
+    )
+}
+
+fn clean(s: &str) -> String {
+    s.trim().to_string()
+}
+
+/// Only write into an agent's directory when that agent is installed here, the way Rex
+/// skips agents it cannot find. `~/.agents/skills` is shared, so it needs only its parent.
+fn agent_present(path: &std::path::Path) -> bool {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let h = std::path::Path::new(&home);
+    if path.starts_with(h.join(".agents")) {
+        return h.join(".agents").exists();
+    }
+    if path.starts_with(h.join(".claude")) {
+        return h.join(".claude").exists();
+    }
+    false
+}
+
+fn installable() -> Vec<(&'static str, PathBuf)> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let h = PathBuf::from(&home);
+    vec![
+        // Shared by Codex, OpenCode and Pi.
+        ("agents", h.join(".agents/skills/port-map/SKILL.md")),
+        // Claude Code reads its own directory.
+        ("claude", h.join(".claude/skills/port-map/SKILL.md")),
+    ]
+}
+
+
+
+/// Report where the stub is installed and whether it is current.
+pub fn status() -> Value {
+    let mut items = Vec::new();
+    for (agent, path) in installable() {
+        if !agent_present(&path) {
+            items.push(json!({ "agent": agent, "path": path.to_string_lossy(), "state": "not_installed" }));
+            continue;
+        }
+        let state = match std::fs::read_to_string(&path) {
+            Ok(text) if clean(&text) == clean(STUB) => "current",
+            Ok(text) if text.contains(MARKER) => "out_of_date",
+            Ok(_) => "conflict",
+            Err(_) => "missing",
+        };
+        items.push(json!({
+            "agent": agent,
+            "path": path.to_string_lossy(),
+            "state": state,
+        }));
+    }
+    json!({ "items": items })
+}
+
+/// Write the stub to each agent's skill directory. Leaves an unrelated file of the same
+/// name alone and reports it as a conflict, like Rex does.
+pub fn install() -> Value {
+    let mut items = Vec::new();
+    for (agent, path) in installable() {
+        if !agent_present(&path) {
+            items.push(json!({ "agent": agent, "path": path.to_string_lossy(), "state": "not_installed" }));
+            continue;
+        }
+        if path.exists() {
+            if let Ok(text) = std::fs::read_to_string(&path) {
+                if text.contains(MARKER) {
+                    let _ = std::fs::write(&path, STUB);
+                    items.push(json!({ "agent": agent, "path": path.to_string_lossy(), "state": "installed" }));
+                    continue;
+                }
+                items.push(json!({ "agent": agent, "path": path.to_string_lossy(), "state": "conflict" }));
+                continue;
+            }
+        }
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let ok = std::fs::write(&path, STUB).is_ok();
+        items.push(json!({
+            "agent": agent,
+            "path": path.to_string_lossy(),
+            "state": if ok { "installed" } else { "failed" },
+        }));
+    }
+    json!({ "items": items })
+}
+
+/// Remove only the stub this app installed. Other skills are left alone.
+pub fn remove() -> Value {
+    let mut items = Vec::new();
+    for (agent, path) in installable() {
+        if !agent_present(&path) {
+            items.push(json!({ "agent": agent, "removed": false, "state": "not_installed" }));
+            continue;
+        }
+        let removed = match std::fs::read_to_string(&path) {
+            Ok(text) if text.contains(MARKER) => {
+                let ok = std::fs::remove_file(&path).is_ok();
+                if let Some(dir) = path.parent() {
+                    let _ = std::fs::remove_dir(dir);
+                }
+                ok
+            }
+            _ => false,
+        };
+        items.push(json!({ "agent": agent, "path": path.to_string_lossy(), "removed": removed }));
+    }
+    json!({ "items": items })
+}
+
+/// True when the stub is installed for at least one agent.
+pub fn is_installed() -> bool {
+    installable().iter().any(|(_, p)| {
+        std::fs::read_to_string(p).map(|t| t.contains(MARKER)).unwrap_or(false)
+    })
+}

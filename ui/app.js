@@ -527,5 +527,38 @@ mcpCopy.addEventListener("click", async () => {
   } catch {}
 });
 
+// ----- Install-for-agent skill stubs (the way Rex onboards an agent) -----
+const skillBtn = document.getElementById("skill-btn");
+
+function paintSkill(state) {
+  const items = (state && state.items) || [];
+  const here = items.filter((i) => i.state !== "not_installed");
+  const installed = here.length > 0 && here.every((i) => i.state === "current" || i.state === "installed");
+  skillBtn.textContent = installed ? "Installed for your agent" : "Install for your agent";
+  skillBtn.dataset.installed = installed ? "true" : "false";
+}
+
+async function refreshSkill() {
+  if (!window.__TAURI__) return;
+  try { paintSkill(await window.__TAURI__.core.invoke("skill_state")); } catch {}
+}
+
+skillBtn.addEventListener("click", async () => {
+  if (!window.__TAURI__) return;
+  const on = skillBtn.dataset.installed === "true";
+  try {
+    if (on) {
+      await window.__TAURI__.core.invoke("skill_remove");
+      paintSkill({ items: [] });
+    } else {
+      const res = await window.__TAURI__.core.invoke("skill_install");
+      paintSkill(res);
+      skillBtn.textContent = "Installed. Your agent will find Port Map.";
+      setTimeout(() => refreshSkill(), 2400);
+    }
+  } catch {}
+});
+
 refreshMcp();
+refreshSkill();
 setInterval(refreshMcp, 4000);

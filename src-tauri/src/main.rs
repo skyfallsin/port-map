@@ -37,6 +37,24 @@ fn mcp_prompt() -> String {
     port_map::mcp::prompt()
 }
 
+/// Whether the skill stub is installed for any agent on this machine.
+#[tauri::command]
+fn skill_state() -> serde_json::Value {
+    port_map::skill::status()
+}
+
+/// Install the skill stub into each installed agent's skills directory.
+#[tauri::command]
+fn skill_install() -> serde_json::Value {
+    port_map::skill::install()
+}
+
+/// Remove the skill stub this app installed.
+#[tauri::command]
+fn skill_remove() -> serde_json::Value {
+    port_map::skill::remove()
+}
+
 /// Opens a mounted volume in Finder. Restricted to real mount points so the UI
 /// can only ask to reveal a drive, nothing else on disk.
 #[tauri::command]
@@ -94,14 +112,47 @@ fn main() {
         println!("MCP server off");
         return;
     }
+    // `port-map --mcp-status` prints the switch as the window shows it.
+    if args.iter().any(|a| a == "--mcp-status") {
+        println!("{}", port_map::mcp::switch_state());
+        return;
+    }
     // `port-map --mcp-prompt` prints the prompt to give an agent.
     if args.iter().any(|a| a == "--mcp-prompt") {
         println!("{}", port_map::mcp::prompt());
         return;
     }
+    // `port-map --skill` prints the live guide the installed stub points at.
+    if args.iter().any(|a| a == "--skill") {
+        println!("{}", port_map::skill::guide());
+        return;
+    }
+    // `port-map --skill-install` / `--skill-remove` / `--skill-status` manage the stub
+    // an agent discovers Port Map through, the way `rex skill setup` does.
+    if args.iter().any(|a| a == "--skill-install") {
+        println!("{}", port_map::skill::install());
+        return;
+    }
+    if args.iter().any(|a| a == "--skill-remove") {
+        println!("{}", port_map::skill::remove());
+        return;
+    }
+    if args.iter().any(|a| a == "--skill-status") {
+        println!("{}", port_map::skill::status());
+        return;
+    }
 
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![snapshot, reveal, mcp_state, mcp_set, mcp_prompt])
+        .invoke_handler(tauri::generate_handler![
+            snapshot,
+            reveal,
+            mcp_state,
+            mcp_set,
+            mcp_prompt,
+            skill_state,
+            skill_install,
+            skill_remove
+        ])
         .setup(|app| {
             // Full dock presence + normal focus while a window is open; drops to
             // no-dock Accessory only when everything is hidden.

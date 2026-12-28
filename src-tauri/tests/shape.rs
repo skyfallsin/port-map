@@ -444,3 +444,16 @@ fn mcp_tool_calls_return_json_as_text() {
     let unknown = rpc(r#"{"jsonrpc":"2.0","id":5,"method":"bogus/method"}"#).unwrap();
     assert_eq!(unknown["error"]["code"], -32601);
 }
+
+// ---------- skill stub (the Rex-style onboarding) ----------
+
+#[test]
+fn skill_guide_covers_the_tools_and_flags() {
+    let g = port_map::skill::guide();
+    assert!(g.contains("--json"));
+    assert!(g.contains("portmap_snapshot"));
+    assert!(g.contains("portmap_devices"));
+    assert!(g.contains("--mcp"));
+    // The guide must not promise cable identity macOS does not expose.
+    assert!(g.contains("seen_max_bps"));
+}
