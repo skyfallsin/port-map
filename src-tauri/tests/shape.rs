@@ -1731,6 +1731,70 @@ fn no_gaps_list_without_the_interval() {
     assert!(body.get("samples").is_none());
 }
 
+// ---------- Long waits keep the caller's timer alive ----------
+
+#[test]
+fn a_long_wait_emits_progress_so_a_short_client_timeout_does_not_cut_it_off() {
+    // A client's per-request timeout resets on a progress notification. A wait long
+    // enough that a 60s timeout could fire first must therefore send progress while it
+    // is still blocked, and a short wait must not (it keeps the plain reply shape).
+    let exe = env!("CARGO_BIN_EXE_port-map");
+    let mut child = std::process::Command::new(exe)
+        .arg("--mcp")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    {
+        use std::io::Write;
+        let stdin = child.stdin.as_mut().unwrap();
+        writeln!(
+            stdin,
+            r#"{{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{{"name":"portmap_wait_for_change","arguments":{{"port":"all","timeout_secs":50}},"_meta":{{"progressToken":7}}}}}}"#
+        )
+        .unwrap();
+    }
+    let out = child.wait_with_output().unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    let progress = text
+        .lines()
+        .filter(|l| l.contains("notifications/progress"))
+        .count();
+    assert!(progress >= 1, "a 50s wait must report progress, got {progress}: {text}");
+    let last = text.lines().last().unwrap();
+    assert!(last.contains("\"id\":7") || last.contains("\"id\": 7"), "the reply still arrives: {last}");
+    assert!(!last.contains("notifications/progress"), "{last}");
+    // The notification echoes the caller's token so the client can tie it to the call.
+    assert!(text.contains("\"progressToken\":7") || text.contains("\"progressToken\": 7"), "{text}");
+}
+
+#[test]
+fn a_short_wait_keeps_the_plain_reply_and_sends_no_progress() {
+    let exe = env!("CARGO_BIN_EXE_port-map");
+    let mut child = std::process::Command::new(exe)
+        .arg("--mcp")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    {
+        use std::io::Write;
+        let stdin = child.stdin.as_mut().unwrap();
+        writeln!(
+            stdin,
+            r#"{{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{{"name":"portmap_wait_for_change","arguments":{{"port":"all","timeout_secs":2}},"_meta":{{"progressToken":8}}}}}}"#
+        )
+        .unwrap();
+    }
+    let out = child.wait_with_output().unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        !text.contains("notifications/progress"),
+        "a 2s wait returns well before any client timeout: {text}"
+    );
+    assert!(text.contains("timed_out"), "{text}");
+}
+
 // ---------- Pi entry timeout ----------
 
 #[test]

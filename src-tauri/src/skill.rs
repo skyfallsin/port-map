@@ -142,10 +142,14 @@ In Pi:
 
     pi mcp add port-map -- {exe} --mcp
 
-Into the port-map entry in Pi's mcp.json the app writes one field of its own:
-"timeout": 180. Pi's default per-request timeout is 60 seconds, and a wait can run up to
-120, so without it a long watch is cut off before it can return. No other key in the file
-is written.
+A long wait keeps the caller's own timer alive. A client's per-request timeout resets on a
+progress notification, so a wait long enough that a 60-second timeout could fire first
+reports progress while it is still blocked, and the answer comes back before the client
+gives up. Short waits send no progress and keep the plain reply.
+
+Into the port-map entry in Pi's mcp.json the app also writes one field of its own:
+"timeout": 180, so a client that does not use progress still waits long enough. No other
+key in the file is written.
 
 The server is off until an agent calls one of its tools; that first call turns it on by
 itself. Until then, `{exe} --json` works directly.

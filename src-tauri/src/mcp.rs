@@ -1669,6 +1669,87 @@ pub fn handle(msg: &Value) -> Option<Value> {
     Some(out)
 }
 
+/// How often a long wait tells the client it is still going. A progress notification
+/// restarts the client's per-request timeout, so this only has to be shorter than the
+/// smallest timeout a client is likely to use, not the whole wait.
+const PROGRESS_EVERY: Duration = Duration::from_secs(8);
+
+/// Whether this request is a wait long enough that the caller's own per-request timeout
+/// could fire before the answer comes back.
+fn is_long_wait(msg: &Value) -> bool {
+    if msg.get("method").and_then(|m| m.as_str()) != Some("tools/call") {
+        return false;
+    }
+    let params = msg.get("params").cloned().unwrap_or(Value::Null);
+    if params.get("name").and_then(|n| n.as_str()) != Some("portmap_wait_for_change") {
+        return false;
+    }
+    // Anything under this returns before a typical 60s client timeout, so it needs no
+    // progress and keeps the plain request/response shape.
+    let secs = params
+        .get("arguments")
+        .and_then(|a| a.get("timeout_secs"))
+        .and_then(|v| v.as_u64())
+        .unwrap_or(20)
+        .min(MAX_WAIT_SECS);
+    secs * 1000 > 45_000
+}
+
+/// Answer one long wait, emitting progress notifications until it finishes. The wait runs
+/// on its own thread so this loop can report progress while it is still blocked.
+fn wait_with_progress(msg: &Value) -> Vec<String> {
+    let id = msg.get("id").cloned().unwrap_or(Value::Null);
+    let params = msg.get("params").cloned().unwrap_or(Value::Null);
+    let args = params.get("arguments").cloned().unwrap_or(Value::Null);
+    let secs = args
+        .get("timeout_secs")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(20)
+        .min(MAX_WAIT_SECS);
+    // The client sends its own token with the request; echoing it back is what ties the
+    // notification to this call. Some clients omit it, in which case the id is used.
+    let token = params
+        .get("_meta")
+        .and_then(|m| m.get("progressToken"))
+        .cloned()
+        .unwrap_or_else(|| id.clone());
+
+    let call = msg.clone();
+    let (tx, rx) = mpsc::channel::<Option<Value>>();
+    thread::spawn(move || {
+        let _ = tx.send(handle(&call));
+    });
+
+    let started = Instant::now();
+    let mut lines: Vec<String> = Vec::new();
+    let mut progress = 0u64;
+    loop {
+        match rx.recv_timeout(PROGRESS_EVERY) {
+            Ok(resp) => {
+                if let Some(resp) = resp {
+                    lines.push(resp.to_string());
+                }
+                return lines;
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                progress += 1;
+                let note = json!({
+                    "jsonrpc": "2.0",
+                    "method": "notifications/progress",
+                    "params": {
+                        "progressToken": token,
+                        "progress": progress,
+                        "total": (secs + PROGRESS_EVERY.as_secs() - 1) / PROGRESS_EVERY.as_secs(),
+                        "message": format!("still watching, {}s elapsed", started.elapsed().as_secs()),
+                    }
+                });
+                lines.push(note.to_string());
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => return lines,
+        }
+    }
+}
+
 /// Run the MCP loop on stdin/stdout until the client closes stdin.
 pub fn serve() {
     // Keep this server's own timeout current in Pi's entry, so a wait longer than Pi's
@@ -1705,6 +1786,16 @@ pub fn serve() {
         // An agent calling a tool is what turns the server on.
         if msg.get("method").and_then(|m| m.as_str()) == Some("tools/call") {
             mark_used();
+        }
+        // A wait can outlast the client's per-request timeout. A progress notification
+        // restarts that timer, so a long wait reports it is still working instead of
+        // being cut off. Everything else answers inline, exactly as before.
+        if is_long_wait(&msg) {
+            for line in wait_with_progress(&msg) {
+                let _ = writeln!(out, "{}", line);
+                let _ = out.flush();
+            }
+            continue;
         }
         if let Some(resp) = handle(&msg) {
             let _ = writeln!(out, "{}", resp);
