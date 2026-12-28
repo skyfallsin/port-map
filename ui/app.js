@@ -489,41 +489,32 @@ setInterval(tick, 4000);
 document.getElementById("scrim").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
 
-// ----- One AI-agents button: status + a menu of agent actions -----
-const mcpBtn = document.getElementById("mcp-toggle");
-const mcpCopy = document.getElementById("agent-copy");
+// ----- One top-right button: copies the agent prompt and toasts -----
 const agentBtn = document.getElementById("agent-btn");
-const agentMenu = document.getElementById("agent-menu");
 const agentHint = document.getElementById("agent-hint");
-const skillBtn = document.getElementById("skill-btn");
 let hintTimer = null;
 
-function hint(text) {
-  if (!text) { agentHint.hidden = true; agentHint.textContent = ""; return; }
-  agentHint.textContent = text;
-  agentHint.hidden = false;
+function hint(text, actionLabel, action) {
   clearTimeout(hintTimer);
-  hintTimer = setTimeout(() => hint(null), 4000);
+  agentHint.textContent = "";
+  if (!text) { agentHint.hidden = true; return; }
+  agentHint.append(text);
+  if (actionLabel && action) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "agent-hint-act";
+    b.textContent = actionLabel;
+    b.addEventListener("click", action);
+    agentHint.append(" ", b);
+  }
+  agentHint.hidden = false;
+  hintTimer = setTimeout(() => hint(null), 6000);
 }
-
-function openMenu(open) {
-  agentMenu.hidden = !open;
-  agentBtn.setAttribute("aria-expanded", String(open));
-}
-
-agentBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  openMenu(agentMenu.hidden);
-});
-document.addEventListener("click", () => openMenu(false));
-agentMenu.addEventListener("click", (e) => e.stopPropagation());
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") openMenu(false); });
 
 function paintMcp(state) {
   const on = !!state.enabled;
   agentBtn.setAttribute("aria-checked", String(on));
   agentBtn.querySelector(".mcp-label").textContent = on ? "AI agent connected" : "Connect your AI agent";
-  mcpBtn.textContent = on ? "Disconnect agents" : "Connect agents";
 }
 
 async function refreshMcp() {
@@ -531,64 +522,30 @@ async function refreshMcp() {
   try { paintMcp(await window.__TAURI__.core.invoke("mcp_state")); } catch {}
 }
 
-mcpBtn.addEventListener("click", async () => {
-  openMenu(false);
+async function disconnect() {
   if (!window.__TAURI__) return;
-  const next = agentBtn.getAttribute("aria-checked") !== "true";
   try {
-    paintMcp(await window.__TAURI__.core.invoke("mcp_set", { on: next }));
-    hint(next ? "AI agents can connect now." : "AI agents can no longer connect.");
+    paintMcp(await window.__TAURI__.core.invoke("mcp_set", { on: false }));
+    hint("Disconnected.");
   } catch {}
-});
+}
 
-mcpCopy.addEventListener("click", async () => {
-  openMenu(false);
+const PREVIEW_PROMPT = `Port Map is a macOS app on this machine that reads the Mac's physical ports, the USB devices on each, their negotiated link speeds, and how each is powered. It exposes that as a read-only MCP server over stdio.\n\nDo these three things:\n\n1. Install its skill so you can find Port Map in future sessions:\n\n     ~/.local/bin/port-map --skill-install\n\n2. Add the read-only MCP server, named "port-map", as a stdio server:\n\n     command: ~/.local/bin/port-map\n     args:    --mcp\n\n   In Pi that is:\n\n     pi mcp add port-map -- ~/.local/bin/port-map --mcp\n\n3. Call portmap_snapshot once to confirm it works. That first call also switches Port Map's\n   agent connection on, so the app shows "AI agent connected" from then on.\n\nIt offers three read-only tools: portmap_snapshot, portmap_ports and portmap_devices.`;
+
+agentBtn.addEventListener("click", async () => {
   let text;
   if (window.__TAURI__) {
     try { text = await window.__TAURI__.core.invoke("mcp_prompt"); } catch {}
   }
-  if (!text) {
-    // Browser preview: build the prompt here from the binary path.
-    text = `Port Map is a macOS app on this machine that reads the Mac's physical ports, the USB devices on each, their negotiated link speeds, and how each is powered. It exposes that as a read-only MCP server over stdio.\n\nAdd it to your MCP servers as a stdio server named "port-map":\n\n  command: ~/.local/bin/port-map\n  args:    --mcp\n\nIn Pi that is:\n\n  pi mcp add port-map -- ~/.local/bin/port-map --mcp\n\nIt offers three read-only tools: portmap_snapshot, portmap_ports and portmap_devices. Once added, call portmap_snapshot to confirm it works.`;
+  if (!text) text = PREVIEW_PROMPT;
+  try { await navigator.clipboard.writeText(text); } catch {}
+  const on = agentBtn.getAttribute("aria-checked") === "true";
+  if (on) {
+    hint("Prompt copied. Paste it into another agent.", "Disconnect", disconnect);
+  } else {
+    hint("Prompt copied. Paste it into your AI agent.");
   }
-  try {
-    await navigator.clipboard.writeText(text);
-    hint("Prompt copied. Paste it to your agent.");
-  } catch {}
-});
-
-// ----- Install-for-agent skill stubs (the way Rex onboards an agent) -----
-function paintSkill(state) {
-  const items = (state && state.items) || [];
-  const here = items.filter((i) => i.state !== "not_installed");
-  const installed = here.length > 0 && here.every((i) => i.state === "current" || i.state === "installed");
-  skillBtn.textContent = installed ? "Skill installed" : "Install skill";
-  skillBtn.dataset.installed = installed ? "true" : "false";
-}
-
-async function refreshSkill() {
-  if (!window.__TAURI__) return;
-  try { paintSkill(await window.__TAURI__.core.invoke("skill_state")); } catch {}
-}
-
-skillBtn.addEventListener("click", async () => {
-  openMenu(false);
-  if (!window.__TAURI__) return;
-  const on = skillBtn.dataset.installed === "true";
-  try {
-    if (on) {
-      await window.__TAURI__.core.invoke("skill_remove");
-      paintSkill({ items: [] });
-      hint("Skill removed.");
-    } else {
-      const res = await window.__TAURI__.core.invoke("skill_install");
-      paintSkill(res);
-      hint("Installed. Your agent will find Port Map.");
-      setTimeout(() => refreshSkill(), 2400);
-    }
-  } catch {}
 });
 
 refreshMcp();
-refreshSkill();
 setInterval(refreshMcp, 4000);

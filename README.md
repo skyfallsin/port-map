@@ -33,19 +33,20 @@ To register it with Pi:
 
 (where `~/.local/bin/port-map` is a symlink to the built binary).
 
-The MCP server is off by default. One top-right button carries the state and the actions. It
-reads **Connect your AI agent**, with no dot, and turns green with **AI agent connected** when
-a switch or agent turns it on. Its menu holds **Copy prompt**, **Install skill**, and **Connect
-agents** / **Disconnect agents**. Turning it on sets `enabled: true` on the `port-map` entry in
-Pi's `mcp.json` and turning it off sets it back, leaving every other server untouched. **Copy
-prompt** copies instructions to paste to any agent so it can register the server itself in
-whatever runtime it runs in. The first time an agent calls a tool the switch turns on by
-itself. From the command line: `--mcp-on`, `--mcp-off`, `--mcp-prompt`, `--mcp-status`.
+The MCP server is off by default. The top-right button reads **Connect your AI agent**, with no
+dot, and turns green with **AI agent connected** once an agent connects. Clicking it copies a
+prompt and toasts **Prompt copied. Paste it into your AI agent.** The prompt tells the agent
+to run `--skill-install` (step 1), register the read-only MCP server (step 2), and call
+`portmap_snapshot` once to confirm (step 3). That first call turns the switch on by itself, so
+the button turns green with no further clicks. When the connection is already on, the toast
+also offers a **Disconnect** action; disconnecting sets `enabled: false` on the `port-map`
+entry in Pi's `mcp.json` and off in the app, leaving every other server untouched. From the
+command line: `--mcp-on`, `--mcp-off`, `--mcp-prompt`, `--mcp-status`.
 
 ## Agent onboarding, the way Rex does it
 
-Rather than only handing over a prompt, Port Map can install a small **skill stub** into each
-agent's skills directory, so an agent finds Port Map on its own:
+Port Map can install a small **skill stub** into each agent's skills directory, so an agent
+finds Port Map on its own (the prompt does this for you as step 1):
 
     port-map --skill-install     # write the stub for installed agents
     port-map --skill-status      # current / out_of_date / conflict / missing, per agent
@@ -57,4 +58,4 @@ lives in the binary, so updating Port Map updates the instructions and the stub 
 stale. `--skill-install` writes to `~/.agents/skills/port-map/` (read by Codex, OpenCode and
 Pi) and `~/.claude/skills/port-map/` (Claude Code), silently skipping an agent that is not
 installed. It never overwrites a skill of the same name it did not write, and `--skill-remove`
-removes only its own stub. **AI Agents → Install skill** in the window does the same.
+removes only its own stub.

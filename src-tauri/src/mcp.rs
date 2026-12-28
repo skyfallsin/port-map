@@ -122,18 +122,31 @@ pub fn prompt() -> String {
         .unwrap_or_else(|| "port-map".into());
     format!(r#"Port Map is a macOS app on this machine that reads the Mac's physical ports, the USB devices on each, their negotiated link speeds, and how each is powered. It exposes that as a read-only MCP server over stdio.
 
-Add it to your MCP servers as a stdio server named "port-map":
+Do these three things:
 
-  command: {exe}
-  args:    --mcp
+1. Install its skill so you can find Port Map in future sessions:
 
-In Pi that is:
+     {exe} --skill-install
 
-  pi mcp add port-map -- {exe} --mcp
+2. Add the read-only MCP server, named "port-map", as a stdio server:
 
-For any other runtime, add the equivalent entry to its MCP config, for example:
+     command: {exe}
+     args:    --mcp
 
-  {{"mcpServers":{{"port-map":{{"command":"{exe}","args":["--mcp"]}}}}}}
+   In Pi that is:
+
+     pi mcp add port-map -- {exe} --mcp
+
+   For any other runtime, add the equivalent entry to its MCP config, for example:
+
+     {{"mcpServers":{{"port-map":{{"command":"{exe}","args":["--mcp"]}}}}}}
+
+   If an entry for port-map already exists but is disabled, enable it with:
+
+     {exe} --mcp-on
+
+3. Call portmap_snapshot once to confirm it works. That first call also switches Port Map's
+   agent connection on, so the app shows "AI agent connected" from then on.
 
 It offers three read-only tools:
 
@@ -141,7 +154,7 @@ It offers three read-only tools:
 - portmap_ports    - the ports only
 - portmap_devices  - a flat list of every device with its port, link speed, fastest speed seen, power and battery
 
-Once you have added it, call portmap_snapshot to confirm it works, then use it to answer questions about ports, cables, link speeds and charging. Do not try to change any hardware or settings: it is read-only."#)
+Use it to answer questions about ports, cables, link speeds and charging. Do not try to change any hardware or settings: it is read-only."#)
 }
 
 fn tools() -> Value {
