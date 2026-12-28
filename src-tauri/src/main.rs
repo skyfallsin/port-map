@@ -161,6 +161,12 @@ fn main() {
             app.set_activation_policy(tauri::ActivationPolicy::Regular);
 
             if let Some(win) = app.get_webview_window("main") {
+                // Open at the size the window was last left at, if one was stored. The
+                // size is in logical points, so it comes back the same on a display of
+                // another scale. The window is still centered.
+                if let Some(size) = port_map::window::load() {
+                    let _ = win.set_size(tauri::LogicalSize::new(size.width, size.height));
+                }
                 let _ = win.center();
                 let _ = win.show();
                 let _ = win.set_focus();
@@ -203,6 +209,17 @@ fn main() {
                 let _ = win
                     .app_handle()
                     .set_activation_policy(tauri::ActivationPolicy::Accessory);
+            }
+            // Remember where the resize left the window. Logical points, so the size
+            // survives a move to a display of another scale.
+            if let tauri::WindowEvent::Resized(size) = event {
+                if size.width > 0 && size.height > 0 {
+                    let scale = win.scale_factor().unwrap_or(1.0);
+                    port_map::window::remember(
+                        size.width as f64 / scale,
+                        size.height as f64 / scale,
+                    );
+                }
             }
         })
         .run(tauri::generate_context!())
