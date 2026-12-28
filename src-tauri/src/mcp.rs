@@ -641,7 +641,7 @@ fn tools() -> Value {
         },
         {
             "name": "portmap_explain_link",
-            "description": "Why a device is running at the link speed it is, for one port or all of them. Reports what the port supports, what the device negotiated, and what this Mac can prove about the limit. Only says the cable or port is the limit when this exact device has negotiated a faster link here before; otherwise the verdict is unknown and the explanation says the readings do not prove either end. Never names a cable. Read-only.",
+            "description": "Why a device is running at the link speed it is, for one port or all of them. Reports each protocol the port supports separately, what the device negotiated, and the fastest this exact device has been seen at here. A verdict of faster_seen means a faster link happened on this Mac before, not what differed. A verdict of unknown means the readings cannot isolate the cable, the device, or the port and path. Never names a cable. Read-only.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -818,20 +818,36 @@ pub fn link_history_in(memory: &scan::Memory, usb_id: &str, serial: Option<&str>
     })
 }
 
-/// The most a port can carry, from what it supports when empty. A USB-C port that offers
-/// Thunderbolt caps far above USB 3; an HDMI or SD port carries no USB data rate at all.
-pub fn port_capacity_bps(p: &scan::Port) -> i64 {
+/// What a port's own capability list means, one entry per protocol. A Thunderbolt rating is
+/// a different protocol from USB data, so it says nothing about how fast a USB device on
+/// this port should run; keeping them separate stops that being read as a promise.
+pub fn port_capabilities(p: &scan::Port) -> Vec<Value> {
+    let mut out = Vec::new();
+    for t in &p.transports_supported {
+        let (capability, bps) = match t.as_str() {
+            "CC" => ("USB-C charging and power", Value::Null),
+            "USB2" => ("USB 2 data", json!(480_000_000i64)),
+            "USB3" => ("USB 3 data, 5 Gb/s or faster", Value::Null),
+            "USB4" => ("USB4 data, 20 Gb/s or faster", Value::Null),
+            "CIO" => ("Thunderbolt", Value::Null),
+            "DisplayPort" => ("DisplayPort video", Value::Null),
+            "SD" => ("SD card", Value::Null),
+            other => (other, Value::Null),
+        };
+        out.push(json!({ "transport": t, "capability": capability, "bps": bps }));
+    }
+    out
+}
+
+/// The fastest USB data rate this port *definitely* offers, and only when the protocol makes
+/// the number certain. A USB 3 or Thunderbolt rating is a range, so it gives no ceiling and
+/// must not be used to claim a device is already at the port's maximum.
+pub fn port_definite_usb_cap_bps(p: &scan::Port) -> Option<i64> {
     let t = &p.transports_supported;
-    if t.iter().any(|x| x == "CIO" || x == "USB4") {
-        return 40_000_000_000;
+    if t.iter().any(|x| x == "CIO" || x == "USB4" || x == "USB3") {
+        return None;
     }
-    if t.iter().any(|x| x == "USB3") {
-        return 10_000_000_000;
-    }
-    if t.iter().any(|x| x == "USB2") {
-        return 480_000_000;
-    }
-    0
+    t.iter().any(|x| x == "USB2").then_some(480_000_000)
 }
 
 /// The USB generation a negotiated link speed belongs to, for plain wording.
@@ -844,25 +860,21 @@ pub fn usb_generation(bps: i64) -> &'static str {
     }
 }
 
-/// Why an attached device is running at the link speed it is: what the port supports, what
-/// the device negotiated, and what this Mac can actually prove about the limit. Never blames
-/// a cable it cannot identify.
+/// Why an attached device is running at the link speed it is: what the port's protocols say,
+/// what the device negotiated, and what the readings can and cannot prove. A faster reading
+/// in history shows a faster link happened here before; it does not show what differed.
 pub fn explain_link_in(snap: &scan::Snapshot, memory: &scan::Memory, selector: &str) -> Result<Value, String> {
     let ports = select_ports(snap, selector)?;
     let mut explained: Vec<Value> = Vec::new();
 
     fn walk(
         d: &scan::Device,
-        ceiling: i64,
-        port_supports: i64,
+        port_cap: Option<i64>,
         port_label: &str,
         memory: &scan::Memory,
         out: &mut Vec<Value>,
     ) {
         let bps = d.link_bps;
-        // A device that has negotiated a faster link before is the only proof there is that
-        // today's link is the cable or port. Nothing else is provable: a USB 3 device on a
-        // USB 2 cable reports itself as USB 2, so the spec version cannot tell them apart.
         let fastest_before = d
             .seen_max_bps
             .max(
@@ -870,6 +882,8 @@ pub fn explain_link_in(snap: &scan::Snapshot, memory: &scan::Memory, selector: &
                     .and_then(|k| memory.devices.get(&k).map(|v| v.max_bps))
                     .unwrap_or(0),
             );
+        let label = scan::link_label(bps).unwrap_or_else(|| format!("{bps} bps"));
+        let gen = usb_generation(bps);
         let (verdict, why) = if d.guessed || bps <= 0 {
             (
                 "no_link",
@@ -878,44 +892,30 @@ pub fn explain_link_in(snap: &scan::Snapshot, memory: &scan::Memory, selector: &
                     d.name, port_label
                 ),
             )
-        } else if ceiling > 0 && bps >= ceiling {
+        } else if port_cap == Some(bps) {
             (
                 "at_port_max",
                 format!(
-                    "{} is using {} at {}. That is as fast as this port goes, so nothing here is limiting it.",
-                    d.name,
-                    usb_generation(bps),
-                    scan::link_label(bps).unwrap_or_else(|| format!("{bps} bps"))
+                    "{} is using {} at {}. That is the fastest USB data rate this port offers, so no link here is above it.",
+                    d.name, gen, label
                 ),
             )
         } else if fastest_before > bps {
+            let prior = scan::link_label(fastest_before)
+                .unwrap_or_else(|| format!("{fastest_before} bps"));
             (
-                "cable_or_port",
+                "faster_seen",
                 format!(
-                    "{} is using {} at {}. This exact device has negotiated {} before, so today's slower link points at the cable or the path it runs through, not the device.",
-                    d.name,
-                    usb_generation(bps),
-                    scan::link_label(bps).unwrap_or_else(|| format!("{bps} bps")),
-                    scan::link_label(fastest_before).unwrap_or_else(|| format!("{fastest_before} bps"))
+                    "{} is using {} at {}. This exact device has negotiated {} on this Mac before, so a faster link happened here. The history does not say what differed - cable, port or path, or the device's own mode - so do not name one.",
+                    d.name, gen, label, prior
                 ),
             )
         } else {
-            let port_says = if port_supports > bps {
-                format!(
-                    "This Mac port supports up to {}, so the port itself is not the limit at this speed.",
-                    scan::link_label(port_supports).unwrap_or_else(|| format!("{port_supports} bps"))
-                )
-            } else {
-                "The port's own rating is not above this link.".to_string()
-            };
             (
                 "unknown",
                 format!(
-                    "{} is using {} at {}. {} This device has no faster link recorded here. The available readings do not tell us whether the cable or the device limited the link.",
-                    d.name,
-                    usb_generation(bps),
-                    scan::link_label(bps).unwrap_or_else(|| format!("{bps} bps")),
-                    port_says
+                    "{} is using {} at {}. This device has no faster link recorded here. The readings cannot isolate the cable, the device, or the port and path it runs through.",
+                    d.name, gen, label
                 ),
             )
         };
@@ -928,23 +928,25 @@ pub fn explain_link_in(snap: &scan::Snapshot, memory: &scan::Memory, selector: &
             "serial": d.detail.as_ref().map(|x| x.serial.clone()),
             "negotiated_bps": bps,
             "negotiated": scan::link_label(bps),
-            "port_supports_bps": port_supports,
-            "port_supports": scan::link_label(port_supports),
             "device_fastest_seen_bps": fastest_before,
             "verdict": verdict,
             "explanation": why,
         }));
 
         for c in &d.children {
-            walk(c, bps.max(ceiling), port_supports, port_label, memory, out);
+            walk(c, port_cap, port_label, memory, out);
         }
     }
 
     for p in ports {
         let label = format!("{} {}", p.kind, p.number);
-        let supports = port_capacity_bps(p);
+        let caps = port_capabilities(p);
+        let definite = port_definite_usb_cap_bps(p);
         for d in &p.devices {
-            walk(d, supports, supports, &label, memory, &mut explained);
+            walk(d, definite, &label, memory, &mut explained);
+            if let Some(last) = explained.last_mut() {
+                last["port_capabilities"] = json!(caps);
+            }
         }
         if p.devices.is_empty() {
             explained.push(json!({
@@ -952,8 +954,7 @@ pub fn explain_link_in(snap: &scan::Snapshot, memory: &scan::Memory, selector: &
                 "port": label,
                 "negotiated_bps": 0,
                 "negotiated": Value::Null,
-                "port_supports_bps": supports,
-                "port_supports": scan::link_label(supports),
+                "port_capabilities": caps,
                 "device_fastest_seen_bps": 0,
                 "verdict": "empty",
                 "explanation": format!("{label} has nothing attached, so there is no negotiated link to explain."),
@@ -964,7 +965,7 @@ pub fn explain_link_in(snap: &scan::Snapshot, memory: &scan::Memory, selector: &
     Ok(json!({
         "selector": selector,
         "ports": explained,
-        "note": "A verdict of cable_or_port means this exact device has negotiated a faster link on this Mac before. A verdict of unknown means no reading proves which end limited the link, so do not name a cable.",
+        "note": "port_capabilities lists each protocol the port supports separately, because a Thunderbolt rating says nothing about a USB device's link. A verdict of faster_seen means this exact device has negotiated a faster link on this Mac before; it does not say what differed. A verdict of unknown means no reading isolates the cable, the device, or the port and path.",
     }))
 }
 

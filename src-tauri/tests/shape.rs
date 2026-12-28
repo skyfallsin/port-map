@@ -1014,11 +1014,12 @@ fn a_single_observation_reads_as_one_port_and_speed_not_one_visit() {
 fn explain_quest(seen_max: i64) -> (serde_json::Value, String) {
     let memory = Memory::default();
     let mut ports = port3_with_quest();
-    // Force the recorded max: the fixture's Quest is at 5 Gb/s and has no history here.
     let p3 = ports.iter().position(|p| p.kind == "USB-C" && p.number == 3).unwrap();
     ports[p3].devices[0].seen_max_bps = seen_max;
-    // What a USB-C port reports it can carry, the same shape the live scan sets.
-    ports[p3].transports_supported = vec!["CC".into(), "USB2".into(), "USB3".into(), "CIO".into(), "DisplayPort".into()];
+    // What a USB-C port reports it supports, the same shape the live scan sets.
+    ports[p3].transports_supported = vec![
+        "CC".into(), "USB2".into(), "USB3".into(), "CIO".into(), "DisplayPort".into(),
+    ];
     ports[p3].devices[0].link_bps = 480_000_000;
     ports[p3].devices[0].link = Some("480 Mb/s".into());
     let snap = snap_of(ports);
@@ -1028,10 +1029,25 @@ fn explain_quest(seen_max: i64) -> (serde_json::Value, String) {
 }
 
 #[test]
-fn explain_link_stops_at_the_port_maximum_without_blaming_anything() {
+fn explain_link_reports_each_protocol_the_port_supports_separately() {
+    let (p, _) = explain_quest(0);
+    let caps = p["port_capabilities"].as_array().unwrap();
+    let tb = caps.iter().find(|c| c["transport"] == "CIO").unwrap();
+    assert_eq!(tb["capability"], "Thunderbolt", "{tb}");
+    // Thunderbolt must not be given a USB bit rate: it is a different protocol.
+    assert!(tb["bps"].is_null(), "Thunderbolt is not a USB speed: {tb}");
+    let usb2 = caps.iter().find(|c| c["transport"] == "USB2").unwrap();
+    assert_eq!(usb2["bps"], 480_000_000i64, "{usb2}");
+    let usb3 = caps.iter().find(|c| c["transport"] == "USB3").unwrap();
+    assert!(usb3["bps"].is_null(), "USB 3 is a range, not a number: {usb3}");
+    // No single combined maximum that could be read as a USB 3 promise.
+    assert!(p.get("port_supports_bps").is_none(), "{p}");
+}
+
+#[test]
+fn explain_link_stops_at_the_port_maximum_only_when_the_protocol_is_certain() {
     let memory = Memory::default();
     let mut ports = port3_with_quest();
-    // A port rated only for USB 2, and the device already at 480 Mb/s: nothing limits it.
     let p3 = ports.iter().position(|p| p.kind == "USB-C" && p.number == 3).unwrap();
     ports[p3].transports_supported = vec!["CC".into(), "USB2".into()];
     ports[p3].devices[0].link_bps = 480_000_000;
@@ -1042,40 +1058,37 @@ fn explain_link_stops_at_the_port_maximum_without_blaming_anything() {
     let p = &out["ports"][0];
     assert_eq!(p["verdict"], "at_port_max", "{p}");
     let text = p["explanation"].as_str().unwrap();
-    assert!(text.contains("as fast as this port goes"), "{text}");
+    assert!(text.contains("fastest USB data rate this port offers"), "{text}");
 }
 
 #[test]
-fn explain_link_names_the_cable_or_port_only_with_proof() {
-    // The exact device negotiated 5 Gb/s before and is at 480 Mb/s now: proof.
-    let (p, text) = explain_quest(5_000_000_000);
-    assert_eq!(p["verdict"], "cable_or_port", "{p}");
-    assert!(text.contains("has negotiated"), "{text}");
-    assert!(text.contains("points at the cable or the path"), "{text}");
-    // Must not claim to know which of the two.
-    assert!(!text.contains("the cable is"), "{text}");
-    assert!(!text.contains("identifies the cable"), "{text}");
-}
-
-#[test]
-fn explain_link_without_proof_says_so_and_does_not_blame_the_cable() {
-    // No faster reading: the verdict must be unknown, and the text must not blame a cable.
+fn explain_link_with_a_usb3_capable_port_never_claims_a_usb_ceiling() {
+    // This is the overclaim case: a Thunderbolt/USB 3 port is rated well above 480 Mb/s,
+    // and that says nothing about whether this physical port or its USB 3 path limited it.
     let (p, text) = explain_quest(0);
     assert_eq!(p["verdict"], "unknown", "{p}");
-    assert!(text.contains("do not tell us whether the cable or the device"), "{text}");
-    assert!(text.contains("no faster link recorded here"), "{text}");
-    assert!(text.contains("supports up to"), "{text}");
+    assert!(!text.contains("not the limit"), "{text}");
+    assert!(!text.contains("40 Gb/s"), "no combined Thunderbolt number in the text: {text}");
+    assert!(text.contains("cannot isolate the cable, the device, or the port and path"), "{text}");
+}
+
+#[test]
+fn explain_link_calls_a_faster_past_link_faster_seen_not_a_verdict_on_what_changed() {
+    let (p, text) = explain_quest(5_000_000_000);
+    assert_eq!(p["verdict"], "faster_seen", "{p}");
+    assert!(text.contains("negotiated 5 Gb/s on this Mac before"), "{text}");
+    assert!(text.contains("does not say what differed"), "{text}");
+    // It must not attribute the difference to the cable, or to anything specific.
     assert!(!text.contains("points at the cable"), "{text}");
+    assert!(text.contains("do not name one"), "{text}");
 }
 
 #[test]
 fn explain_link_reports_an_empty_port_and_a_device_with_no_link() {
     let memory = Memory::default();
     let mut ports = port3_with_quest();
-    // An empty port says nothing is attached, rather than inventing a link.
     let empty = ports.iter().position(|p| p.kind == "USB-C" && p.number == 2).unwrap();
     ports[empty].devices.clear();
-    // A silent device has no link to explain.
     let p3 = ports.iter().position(|p| p.kind == "USB-C" && p.number == 3).unwrap();
     ports[p3].devices[0].guessed = true;
     ports[p3].devices[0].link_bps = 0;
@@ -1091,6 +1104,5 @@ fn explain_link_reports_an_empty_port_and_a_device_with_no_link() {
     assert_eq!(quiet["verdict"], "no_link", "{quiet}");
     let text = quiet["explanation"].as_str().unwrap();
     assert!(text.contains("no data link"), "{text}");
-    // A hint must not be treated as a device with a speed.
     assert_eq!(quiet["negotiated_bps"], 0, "{quiet}");
 }

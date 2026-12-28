@@ -85,11 +85,11 @@ the clock and battery percentages, and always returns within the timeout: `timed
 true means nothing changed. It never guesses an identity it has no evidence for.
 
 The explain-link tool takes `port` ("USB-C 3", a kind, or "all") and returns one row per
-device: what the port supports, what the device negotiated, the fastest this exact device
-has been seen at, and a verdict. The verdict is `cable_or_port` only when this device has
-negotiated a faster link here before - the one thing macOS proves - and `unknown`
-otherwise, with an explanation that says the readings do not tell which end limited it.
-It never names a cable.
+device: `port_capabilities` (one entry per protocol the port supports - a Thunderbolt
+rating is not a USB speed), what the device negotiated, the fastest this exact device has
+been seen at, and a verdict. `faster_seen` means a faster link happened here before; it
+does not say what differed. `unknown` means the readings cannot isolate the cable, the
+device, or the port and path. It never names a cable.
 
 The link-history tool takes `usb_id` and, when you know it, `serial`, so it is the same
 physical device being compared. It returns `observations` — each port and negotiated
