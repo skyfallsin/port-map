@@ -250,8 +250,17 @@ pub fn describe_changes(before: &Value, after: &Value) -> Vec<String> {
     let b = before["ports"].as_array().cloned().unwrap_or_default();
     let a = after["ports"].as_array().cloned().unwrap_or_default();
     let label = |p: &Value| format!("{} {}", p["kind"].as_str().unwrap_or("?"), p["number"]);
-    for (bp, ap) in b.iter().zip(a.iter()) {
-        let name = label(bp);
+    // Pair ports by kind and number so a baseline written in another order still lines up.
+    let by_id = |ports: &[Value]| -> Vec<(String, Value)> {
+        ports.iter().map(|p| (label(p), p.clone())).collect()
+    };
+    let bpairs = by_id(&b);
+    let apairs = by_id(&a);
+    for (name, bp) in &bpairs {
+        let Some((_, ap)) = apairs.iter().find(|(n, _)| n == name) else {
+            diffs.push(format!("port {name}: no longer present"));
+            continue;
+        };
         let bc = bp["connected"].as_bool().unwrap_or(false);
         let ac = ap["connected"].as_bool().unwrap_or(false);
         if bc != ac {
@@ -279,50 +288,107 @@ pub fn describe_changes(before: &Value, after: &Value) -> Vec<String> {
                 diffs.push(format!("port {name}: lost {n}"));
             }
         }
-        let bbps = bp["devices"]
-            .as_array()
-            .map(|v| v.iter().map(|d| d["link_bps"].as_i64().unwrap_or(0)).collect::<Vec<_>>())
-            .unwrap_or_default();
-        let abps = ap["devices"]
-            .as_array()
-            .map(|v| v.iter().map(|d| d["link_bps"].as_i64().unwrap_or(0)).collect::<Vec<_>>())
-            .unwrap_or_default();
-        for (i, (x, y)) in bbps.iter().zip(abps.iter()).enumerate() {
-            if x != y {
-                let dname = ap["devices"][i]["name"].as_str().unwrap_or("device");
-                let bl = bp["devices"][i]["link"].as_str().unwrap_or("unknown");
-                let al = ap["devices"][i]["link"].as_str().unwrap_or("unknown");
-                diffs.push(format!("port {name}: {dname} link speed {bl} -> {al}"));
+        // Compare link speeds only for devices present on both sides, paired by name.
+        let dev_pairs = |p: &Value| -> Vec<(String, i64, String)> {
+            p["devices"]
+                .as_array()
+                .map(|v| {
+                    v.iter()
+                        .map(|d| (
+                            d["name"].as_str().unwrap_or("device").to_string(),
+                            d["link_bps"].as_i64().unwrap_or(0),
+                            d["link"].as_str().unwrap_or("unknown").to_string(),
+                        ))
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        for (dname, x, bl) in dev_pairs(bp) {
+            if let Some((_, y, al)) = dev_pairs(ap).into_iter().find(|(n, _, _)| *n == dname) {
+                if x != y {
+                    diffs.push(format!("port {name}: {dname} link speed {bl} -> {al}"));
+                }
             }
         }
     }
     diffs
 }
 
+/// Normalize a caller-supplied baseline into a watch view. Accepts what a caller
+/// plausibly passes back: a watch view, the same view as a JSON string, or a whole
+/// earlier wait result (either its `baseline` or its `after`). Rejects anything that
+/// does not describe at least one port, so a bad baseline is an error rather than an
+/// empty comparison that looks like "nothing changed".
+pub fn normalize_baseline(v: &Value) -> Result<Value, String> {
+    let mut value = v.clone();
+    if let Some(s) = value.as_str() {
+        value = serde_json::from_str(s).map_err(|e| {
+            format!("baseline was a string that is not valid JSON: {e}. Pass the `baseline` or `after` object from an earlier call.")
+        })?;
+    }
+    // A whole earlier result carries the view under `baseline` or `after`.
+    if value.get("ports").and_then(|p| p.as_array()).map(|a| a.is_empty()).unwrap_or(true) {
+        for key in ["baseline", "after"] {
+            if let Some(inner) = value.get(key) {
+                if inner.get("ports").and_then(|p| p.as_array()).map(|a| !a.is_empty()).unwrap_or(false) {
+                    value = inner.clone();
+                    break;
+                }
+            }
+        }
+    }
+    // One single port object is also acceptable: wrap it.
+    if value.get("ports").is_none() && value.get("kind").is_some() && value.get("number").is_some() {
+        value = json!({ "selector": "", "ports": [value] });
+    }
+    let ports = value.get("ports").and_then(|p| p.as_array()).cloned().unwrap_or_default();
+    if ports.is_empty() {
+        return Err("baseline has no ports, so there is nothing to compare against. Pass the `after` or `baseline` object from an earlier portmap_wait_for_change call, or omit it to take a fresh baseline.".to_string());
+    }
+    Ok(json!({
+        "selector": value.get("selector").cloned().unwrap_or(Value::Null),
+        "ports": ports,
+    }))
+}
+
 /// Wait for a change on the selected ports, or time out. The scan runs on a worker
 /// thread so this returns on time even if a scan is slow to answer.
+///
+/// There is no extra validating scan before polling: a selector is checked against the
+/// first view that comes back, so a short wait is never eaten by setup.
 fn wait_for_change(selector: &str, caller_baseline: Option<Value>, secs: u64, demo: bool) -> Value {
     let bounded = secs.clamp(1, MAX_WAIT_SECS);
     let started = Instant::now();
 
-    // Take a baseline when the caller did not supply one.
-    let baseline_view = match caller_baseline {
-        Some(v) => v,
+    let id = |p: &Value| format!("{} {}", p["kind"].as_str().unwrap_or("?"), p["number"]);
+
+    // With no baseline we must take one up front; that also validates the selector.
+    let supplied = match caller_baseline {
+        Some(v) => match normalize_baseline(&v) {
+            Ok(v) => Some(v),
+            Err(e) => return json!({ "ok": false, "error": e }),
+        },
+        None => None,
+    };
+    let baseline_view = match &supplied {
+        Some(v) => v.clone(),
         None => match watch_view(&scan::snapshot(demo), selector) {
             Ok(v) => v,
             Err(e) => return json!({ "ok": false, "error": e }),
         },
     };
-    // Validate the selector against a live scan even when a baseline was supplied.
-    if let Err(e) = watch_view(&scan::snapshot(demo), selector) {
-        return json!({ "ok": false, "error": e });
-    }
+    // A supplied baseline is checked against the first live view inside the poll loop,
+    // so a short wait is never spent on a setup scan.
 
     let (tx, rx) = mpsc::channel::<Value>();
     let sel = selector.to_string();
     thread::spawn(move || {
+        let mut first = true;
         loop {
-            thread::sleep(POLL_EVERY);
+            if !first {
+                thread::sleep(POLL_EVERY);
+            }
+            first = false;
             match watch_view(&scan::snapshot(demo), &sel) {
                 Ok(v) => {
                     if tx.send(v).is_err() {
@@ -338,19 +404,24 @@ fn wait_for_change(selector: &str, caller_baseline: Option<Value>, secs: u64, de
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left == Duration::ZERO {
-            let after = watch_view(&scan::snapshot(demo), selector).unwrap_or(Value::Null);
             return json!({
                 "changed": false,
                 "timed_out": true,
                 "waited_secs": bounded,
                 "selector": selector,
                 "baseline": baseline_view,
-                "after": after,
+                "after": Value::Null,
                 "changes": [],
             });
         }
         match rx.recv_timeout(left) {
             Ok(view) => {
+                // A supplied baseline is checked against the first live view of the
+                // selected ports, so a mismatched baseline is an error, not a silent
+                // "nothing changed".
+                if let Some(problems) = mismatch_error(selector, &baseline_view, &view, &id) {
+                    return json!({ "ok": false, "error": problems });
+                }
                 if view == baseline_view {
                     continue;
                 }
@@ -371,6 +442,25 @@ fn wait_for_change(selector: &str, caller_baseline: Option<Value>, secs: u64, de
             Err(_) => continue,
         }
     }
+}
+
+/// When a baseline covers different ports than the selector does, say so in a way the
+/// caller can act on. Returns None when they line up.
+pub fn mismatch_error(
+    selector: &str,
+    baseline: &Value,
+    live: &Value,
+    id: &dyn Fn(&Value) -> String,
+) -> Option<String> {
+    let base_ids: Vec<String> = baseline["ports"].as_array().map(|a| a.iter().map(id).collect()).unwrap_or_default();
+    let live_ids: Vec<String> = live["ports"].as_array().map(|a| a.iter().map(id).collect()).unwrap_or_default();
+    if base_ids == live_ids {
+        return None;
+    }
+    Some(format!(
+        "baseline covers [{}] but selector {selector:?} matches [{}] on this Mac. Pass the baseline from a call with the same port selector, or omit it.",
+        base_ids.join(", "), live_ids.join(", ")
+    ))
 }
 
 /// The prompt a user copies and hands to their AI agent so it can wire itself up.
@@ -452,7 +542,7 @@ fn tools() -> Value {
                     },
                     "baseline": {
                         "type": "object",
-                        "description": "Optional. The \"after\" or \"baseline\" object from an earlier wait, or the result of portmap_wait_for_change, to compare against instead of scanning at call start. Omit to take a fresh baseline."
+                        "description": "Optional. The `after` or `baseline` view from an earlier call, or that view as a JSON string, to compare against instead of scanning at call start. Omit to take a fresh baseline. Must cover the same ports as `port`."
                     }
                 },
                 "additionalProperties": false
@@ -524,7 +614,9 @@ fn run_tool(name: &str, args: &Value) -> Result<Value, String> {
                 .get("timeout_secs")
                 .and_then(|v| v.as_u64())
                 .unwrap_or(20);
-            let baseline = args.get("baseline").cloned().filter(|b| b.is_object());
+            // Keep any supplied baseline; normalize_baseline rejects shapes it cannot use
+            // rather than dropping them and quietly comparing against a fresh scan.
+            let baseline = args.get("baseline").cloned().filter(|b| !b.is_null());
             let out = wait_for_change(port, baseline, secs, false);
             if out.get("ok") == Some(&Value::Bool(false)) {
                 return Err(out["error"].as_str().unwrap_or("bad selector").to_string());

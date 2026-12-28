@@ -525,6 +525,61 @@ fn wait_tool_declares_a_bounded_timeout_and_returns_within_it() {
     assert!(elapsed < 15.0, "wait should be bounded, took {elapsed}s");
 }
 
+// ---------- baseline input handling ----------
+
+#[test]
+fn a_baseline_in_any_reasonable_shape_is_understood_and_a_bad_one_is_an_error() {
+    let snap = snap_of(port3_with_quest());
+    let view = port_map::mcp::watch_view(&snap, "USB-C 3").unwrap();
+
+    // An object view is used as-is.
+    assert_eq!(port_map::mcp::normalize_baseline(&view).unwrap(), view);
+    // The same view as a JSON string.
+    let as_string = serde_json::Value::String(serde_json::to_string(&view).unwrap());
+    assert_eq!(port_map::mcp::normalize_baseline(&as_string).unwrap(), view);
+    // A whole earlier wait result, carrying the view under baseline or after.
+    let wrapped = serde_json::json!({ "changed": true, "timed_out": false, "baseline": view, "after": view });
+    assert_eq!(port_map::mcp::normalize_baseline(&wrapped).unwrap(), view);
+    let after_only = serde_json::json!({ "changed": true, "timed_out": false, "after": view });
+    assert_eq!(port_map::mcp::normalize_baseline(&after_only).unwrap(), view);
+    // One port object on its own.
+    let one = serde_json::Value::Object(view["ports"][0].as_object().unwrap().clone());
+    assert_eq!(port_map::mcp::normalize_baseline(&one).unwrap()["ports"][0], view["ports"][0]);
+
+    // A baseline naming no ports is an error, not a silent "nothing changed".
+    assert!(port_map::mcp::normalize_baseline(&serde_json::json!({"selector":"USB-C 3","ports":[]})).is_err());
+    assert!(port_map::mcp::normalize_baseline(&serde_json::json!({"selector":"USB-C 3"})).is_err());
+    assert!(port_map::mcp::normalize_baseline(&serde_json::Value::String("not json".into())).is_err());
+}
+
+#[test]
+fn a_baseline_for_other_ports_does_not_quietly_compare_against_the_wrong_ones() {
+    let snap = snap_of(port3_with_quest());
+    let port3 = port_map::mcp::watch_view(&snap, "USB-C 3").unwrap();
+    let port1 = port_map::mcp::watch_view(&snap, "USB-C 1").unwrap();
+    // A baseline taken on port 1 is never compared against port 3.
+    let id = |p: &serde_json::Value| format!("{} {}", p["kind"].as_str().unwrap_or("?"), p["number"]);
+    let msg = port_map::mcp::mismatch_error("USB-C 3", &port1, &port3, &id).expect("a mismatch is reported");
+    assert!(msg.contains("USB-C 1") && msg.contains("USB-C 3"), "{msg}");
+    assert!(port_map::mcp::mismatch_error("USB-C 3", &port3, &port3, &id).is_none());
+}
+
+#[test]
+fn changes_are_paired_by_port_identity_not_by_position() {
+    // Two ports listed in the opposite order still compare correctly.
+    let before = serde_json::json!({"ports":[
+        {"kind":"USB-C","number":3,"connected":true,"devices":[{"name":"Quest 3","link":"480 Mb/s","link_bps":480000000i64}]},
+        {"kind":"USB-C","number":1,"connected":true,"devices":[{"name":"Studio Display","link":null,"link_bps":0}]}
+    ]});
+    let after = serde_json::json!({"ports":[
+        {"kind":"USB-C","number":1,"connected":true,"devices":[{"name":"Studio Display","link":null,"link_bps":0}]},
+        {"kind":"USB-C","number":3,"connected":true,"devices":[{"name":"Quest 3","link":"5 Gb/s","link_bps":5000000000i64}]}
+    ]});
+    let diffs = port_map::mcp::describe_changes(&before, &after);
+    assert_eq!(diffs.len(), 1, "{diffs:?}");
+    assert!(diffs[0].contains("USB-C 3") && diffs[0].contains("link speed"), "{diffs:?}");
+}
+
 // ---------- skill stub (the Rex-style onboarding) ----------
 
 #[test]
