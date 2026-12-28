@@ -33,16 +33,14 @@ To register it with Pi:
 
 (where `~/.local/bin/port-map` is a symlink to the built binary).
 
-The MCP server is off by default. The top-right button shows whether agents can connect and
-turns it on or off; turning it on sets `enabled: true` on the `port-map` entry in Pi's
-`mcp.json` and turning it off sets it back, leaving every other server untouched. It reads
-**AI Agents can't connect** when off and turns green with **AI Agents can connect** when on.
-The first time an agent calls a tool the switch turns on by itself. From the command line:
-`--mcp-on`, `--mcp-off`, `--mcp-prompt`, `--mcp-status`.
-
-**Connect to agent** is one menu next to that button. **Copy prompt** copies instructions to
-paste to any agent so it can register the server itself in whatever runtime it runs in;
-**Install skill** writes the stub described below and, when already installed, removes it.
+The MCP server is off by default. One top-right **AI Agents** button carries the state and the
+actions. It reads **AI Agents can't connect** when off and turns green with **AI Agents can
+connect** when on. Its menu holds **Copy prompt**, **Install skill**, and **Connect agents** /
+**Disconnect agents**. Turning it on sets `enabled: true` on the `port-map` entry in Pi's
+`mcp.json` and turning it off sets it back, leaving every other server untouched. **Copy
+prompt** copies instructions to paste to any agent so it can register the server itself in
+whatever runtime it runs in. The first time an agent calls a tool the switch turns on by
+itself. From the command line: `--mcp-on`, `--mcp-off`, `--mcp-prompt`, `--mcp-status`.
 
 ## Agent onboarding, the way Rex does it
 
@@ -59,4 +57,4 @@ lives in the binary, so updating Port Map updates the instructions and the stub 
 stale. `--skill-install` writes to `~/.agents/skills/port-map/` (read by Codex, OpenCode and
 Pi) and `~/.claude/skills/port-map/` (Claude Code), silently skipping an agent that is not
 installed. It never overwrites a skill of the same name it did not write, and `--skill-remove`
-removes only its own stub. **Connect to agent → Install skill** in the window does the same.
+removes only its own stub. **AI Agents → Install skill** in the window does the same.

@@ -32,21 +32,21 @@ main { flex: 1; }
 .banner { background: var(--panel); border-left: 2px solid var(--holding); padding: var(--space-2) var(--space-3); }
 .banner.error { border-left-color: var(--draining); -webkit-user-select: text; user-select: text; }
 
-/* top-right: one Connect-to-agent menu + the agent connection status button */
+/* top-right: one AI-agents button whose menu holds the agent actions */
 .topbar { display: flex; justify-content: flex-end; padding-bottom: 6px; }
 .agent { display: flex; align-items: center; gap: 10px; position: relative; }
 .agent-menu-wrap { position: relative; }
-.agent-btn, .agent-status {
+.agent-btn {
   display: inline-flex; align-items: center; gap: 8px;
   border: 1px solid var(--rule); background: var(--panel); color: var(--muted);
   font: inherit; font-size: var(--font-size-small); padding: 5px 11px;
   border-radius: 999px; cursor: pointer; white-space: nowrap;
 }
-.agent-btn:hover, .agent-status:hover { border-color: var(--muted); color: var(--ink); }
-.agent-btn[aria-expanded="true"] { color: var(--ink); border-color: var(--muted); }
-.agent-btn .chev { width: 10px; height: 6px; }
+.agent-btn:hover { border-color: var(--muted); color: var(--ink); }
+.agent-btn[aria-expanded="true"] { border-color: var(--muted); }
+.agent-btn .chev { width: 10px; height: 6px; margin-left: 2px; }
 .agent-menu {
-  position: absolute; top: calc(100% + 6px); right: 0; z-index: 12; min-width: 168px;
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 12; min-width: 178px;
   display: grid; padding: 4px; gap: 2px;
   background: var(--panel); border: 1px solid var(--rule); border-radius: 9px;
   box-shadow: 0 10px 30px color-mix(in srgb, var(--ink) 14%, transparent);
@@ -60,10 +60,11 @@ main { flex: 1; }
 }
 .agent-item:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .agent-item[data-on="true"] { color: var(--muted); }
+.agent-sep { border: none; border-top: 1px solid var(--rule); margin: 4px 0; }
 .agent-hint { color: var(--muted); font-size: var(--font-size-small); white-space: nowrap; }
 .mcp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-.agent-status[aria-checked="true"] { color: var(--charging); border-color: var(--charging); }
-.agent-status[aria-checked="true"] .mcp-dot { background: var(--charging); }
+.agent-btn[aria-checked="true"] { color: var(--charging); border-color: var(--charging); }
+.agent-btn[aria-checked="true"] .mcp-dot { background: var(--charging); }
 
 /* State colour is set once on the element and read by the ring, the wire and the text. */
 .charging, .full { --state: var(--charging); }

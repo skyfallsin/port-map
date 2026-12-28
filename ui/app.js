@@ -489,7 +489,7 @@ setInterval(tick, 4000);
 document.getElementById("scrim").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
 
-// ----- Connect to agent: one menu, plus the green status button -----
+// ----- One AI-agents button: status + a menu of agent actions -----
 const mcpBtn = document.getElementById("mcp-toggle");
 const mcpCopy = document.getElementById("agent-copy");
 const agentBtn = document.getElementById("agent-btn");
@@ -521,8 +521,9 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") openMenu(f
 
 function paintMcp(state) {
   const on = !!state.enabled;
-  mcpBtn.setAttribute("aria-checked", String(on));
-  mcpBtn.querySelector(".mcp-label").textContent = on ? "AI Agents can connect" : "AI Agents can't connect";
+  agentBtn.setAttribute("aria-checked", String(on));
+  agentBtn.querySelector(".mcp-label").textContent = on ? "AI Agents can connect" : "AI Agents can't connect";
+  mcpBtn.textContent = on ? "Disconnect agents" : "Connect agents";
 }
 
 async function refreshMcp() {
@@ -531,9 +532,13 @@ async function refreshMcp() {
 }
 
 mcpBtn.addEventListener("click", async () => {
+  openMenu(false);
   if (!window.__TAURI__) return;
-  const next = mcpBtn.getAttribute("aria-checked") !== "true";
-  try { paintMcp(await window.__TAURI__.core.invoke("mcp_set", { on: next })); } catch {}
+  const next = agentBtn.getAttribute("aria-checked") !== "true";
+  try {
+    paintMcp(await window.__TAURI__.core.invoke("mcp_set", { on: next }));
+    hint(next ? "AI agents can connect now." : "AI agents can no longer connect.");
+  } catch {}
 });
 
 mcpCopy.addEventListener("click", async () => {
