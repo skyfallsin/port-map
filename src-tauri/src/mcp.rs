@@ -621,7 +621,7 @@ fn tools() -> Value {
         },
         {
             "name": "portmap_link_history",
-            "description": "What this exact device has negotiated before: which port, how fast, and when it was first and last seen there. Match by usb_id and serial when both are known, so the headset you have now is compared with the same headset, not a similar one. Returns `observations: []` and a plain sentence when there is no prior reading, rather than treating today's speed as the device's limit. Read-only.",
+            "description": "What this exact device has negotiated before: which port, how fast, and when it was first and last seen there. Match by usb_id and serial when both are known, so the headset you have now is compared with the same headset, not a similar one. Returns `devices_matched` and `devices_with_history` so a USB id shared by several devices is not read as one device with all the observations. Returns `observations: []` and a plain sentence when there is no prior reading, rather than treating today's speed as the device's limit. Read-only.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -728,6 +728,7 @@ pub fn link_history_in(memory: &scan::Memory, usb_id: &str, serial: Option<&str>
             "serial": serial,
             "observations": [],
             "devices_matched": 0,
+            "devices_with_history": 0,
             "exact": false,
             "has_prior_observation": false,
             "fastest_bps": 0,
@@ -739,8 +740,15 @@ pub fn link_history_in(memory: &scan::Memory, usb_id: &str, serial: Option<&str>
     let exact = want_serial.is_some() && devices_matched == 1;
     let mut observations: Vec<Value> = Vec::new();
     let mut fastest: i64 = 0;
+    // How many distinct identities actually contributed a speed reading. Matched devices
+    // may outnumber these: a device seen on this Mac with no recorded link still counts
+    // as matched, and must not be described as if it had history.
+    let mut identities_with_history = 0usize;
     for (key, known) in &entries {
         let serial_of = key.rsplit(':').next().unwrap_or("");
+        if !known.links.is_empty() {
+            identities_with_history += 1;
+        }
         for v in &known.links {
             observations.push(json!({
                 "port": v.port,
@@ -762,7 +770,7 @@ pub fn link_history_in(memory: &scan::Memory, usb_id: &str, serial: Option<&str>
         }
     } else if observations.len() == 1 {
         format!(
-            "Seen once, at {fast} on {}.",
+            "Only one port and speed recorded: {fast} on {}.",
             observations[0]["port"].as_str().unwrap_or("a port")
         )
     } else {
@@ -773,6 +781,10 @@ pub fn link_history_in(memory: &scan::Memory, usb_id: &str, serial: Option<&str>
     };
     let note = if exact {
         note
+    } else if devices_matched > identities_with_history {
+        format!(
+            "{note} {devices_matched} devices carry this USB id, but {identities_with_history} has a recorded link speed. Pass the device's serial to be sure which one this is."
+        )
     } else {
         format!(
             "{note} {devices_matched} different devices carry this USB id, so pass the device's serial to be sure which one this is."
@@ -782,6 +794,7 @@ pub fn link_history_in(memory: &scan::Memory, usb_id: &str, serial: Option<&str>
         "usb_id": usb_id,
         "serial": serial,
         "devices_matched": devices_matched,
+        "devices_with_history": identities_with_history,
         "exact": exact,
         "observations": observations,
         "has_prior_observation": !observations.is_empty(),

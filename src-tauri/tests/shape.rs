@@ -964,3 +964,47 @@ fn a_usb_id_without_a_serial_lists_every_match_and_says_it_is_not_one_device() {
     assert!(note.contains("2 different devices carry this USB id"), "{note}");
     assert!(note.contains("pass the device's serial"), "{note}");
 }
+
+#[test]
+fn matched_devices_and_devices_with_history_are_distinguished() {
+    let mut memory = Memory::default();
+    let mut ports = port3_with_quest();
+    memory.apply_at(&mut ports, &mut [], 1_000_000);
+
+    // A second device with the same USB id, known from a port name but never enumerated:
+    // no serial, no link, so no history.
+    let (id, serial) = quest_usb_id_and_serial();
+    let (vid, pid) = (id.split(':').next().unwrap().to_string(), id.split(':').nth(1).unwrap().to_string());
+    memory.devices.insert(
+        format!("usb:{}:{}:", vid, pid),
+        Known { name: "Something else".into(), vendor: "Sony".into(), kind: "device".into(), rank: 1, max_bps: 0, links: vec![] },
+    );
+
+    let exact = port_map::mcp::link_history_in(&memory, &id, Some(&serial));
+    assert_eq!(exact["devices_matched"], 1, "{exact}");
+    assert_eq!(exact["devices_with_history"], 1, "{exact}");
+
+    let loose = port_map::mcp::link_history_in(&memory, &id, None);
+    assert_eq!(loose["devices_matched"], 2, "{loose}");
+    assert_eq!(loose["devices_with_history"], 1, "only one has a recorded link: {loose}");
+    let note = loose["note"].as_str().unwrap();
+    assert!(note.contains("devices carry this USB id"), "{note}");
+    assert!(note.contains("has a recorded link speed"), "{note}");
+}
+
+#[test]
+fn a_single_observation_reads_as_one_port_and_speed_not_one_visit() {
+    let mut memory = Memory::default();
+    let mut ports = port3_with_quest();
+    memory.apply_at(&mut ports, &mut [], 1_000_000);
+    // Seen again later: one pair, two visits. The note must not say "seen once".
+    let mut again = port3_with_quest();
+    memory.apply_at(&mut again, &mut [], 2_000_000);
+
+    let (id, serial) = quest_usb_id_and_serial();
+    let h = port_map::mcp::link_history_in(&memory, &id, Some(&serial));
+    let note = h["note"].as_str().unwrap();
+    assert_eq!(h["observations"].as_array().unwrap().len(), 1);
+    assert!(note.contains("Only one port and speed recorded"), "{note}");
+    assert!(!note.contains("Seen once"), "{note}");
+}
