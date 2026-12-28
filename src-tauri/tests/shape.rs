@@ -813,3 +813,154 @@ fn the_captured_hint_gives_way_to_the_live_headset_as_one_event() {
     assert_eq!(d.len(), 1, "a hint becoming the real device is one event, not two: {d:?}");
     assert!(d[0].contains("enumerated Quest 3"), "{d:?}");
 }
+
+// ---------- link-speed history ----------
+
+/// The Quest as the fixture builds it: usb_id "03ee:07d7", serial 2G0YC1ZF9M0GJM,
+/// at 5 Gb/s on USB-C 3.
+fn quest_usb_id_and_serial() -> (String, String) {
+    let d = &port3_with_quest()[3].devices[0];
+    let det = d.detail.as_ref().expect("the fixture's Quest has a detail record");
+    (det.usb_id.clone(), det.serial.clone())
+}
+
+#[test]
+fn link_history_records_a_port_and_speed_with_the_time_it_was_seen() {
+    let mut memory = Memory::default();
+    let mut ports = port3_with_quest();
+    assert!(memory.apply_at(&mut ports, &mut [], 1_000_000));
+
+    let (id, serial) = quest_usb_id_and_serial();
+    let h = port_map::mcp::link_history_in(&memory, &id, Some(&serial));
+    let obs = h["observations"].as_array().unwrap();
+    assert_eq!(obs.len(), 1, "{h}");
+    assert_eq!(obs[0]["port"], "USB-C 3");
+    assert_eq!(obs[0]["link_bps"], 5_000_000_000i64);
+    assert_eq!(obs[0]["first_seen_ms"], 1_000_000);
+    assert_eq!(obs[0]["last_seen_ms"], 1_000_000);
+    assert_eq!(h["has_prior_observation"], true);
+    assert_eq!(h["fastest_bps"], 5_000_000_000i64);
+}
+
+#[test]
+fn seeing_the_same_port_and_speed_again_moves_only_the_last_seen_time() {
+    let mut memory = Memory::default();
+    let mut ports = port3_with_quest();
+    memory.apply_at(&mut ports, &mut [], 1_000_000);
+    // Same pair much later: one entry, first_seen stays, last_seen moves.
+    let mut again = port3_with_quest();
+    memory.apply_at(&mut again, &mut [], 2_000_000);
+
+    let (id, serial) = quest_usb_id_and_serial();
+    let h = port_map::mcp::link_history_in(&memory, &id, Some(&serial));
+    let obs = h["observations"].as_array().unwrap();
+    assert_eq!(obs.len(), 1, "the same port and speed is one observation: {h}");
+    assert_eq!(obs[0]["first_seen_ms"], 1_000_000);
+    assert_eq!(obs[0]["last_seen_ms"], 2_000_000);
+}
+
+#[test]
+fn a_different_port_or_speed_is_its_own_observation() {
+    let mut memory = Memory::default();
+    let mut on3 = port3_with_quest();
+    memory.apply_at(&mut on3, &mut [], 1_000_000);
+
+    // The same Quest, now on USB-C 1 at a slower link.
+    let mut moved = port3_with_quest();
+    let q = moved[3].devices[0].clone();
+    let p1 = moved.iter().position(|p| p.kind == "USB-C" && p.number == 1).unwrap();
+    let p3 = moved.iter().position(|p| p.kind == "USB-C" && p.number == 3).unwrap();
+    moved[p1].devices.insert(0, q);
+    moved[p1].devices[0].link_bps = 480_000_000;
+    moved[p3].devices.clear();
+    memory.apply_at(&mut moved, &mut [], 2_000_000);
+
+    let (id, serial) = quest_usb_id_and_serial();
+    let h = port_map::mcp::link_history_in(&memory, &id, Some(&serial));
+    let obs = h["observations"].as_array().unwrap();
+    assert_eq!(obs.len(), 2, "two port and speed pairs: {h}");
+    assert_eq!(obs[0]["port"], "USB-C 3");
+    assert_eq!(obs[0]["link_bps"], 5_000_000_000i64);
+    assert_eq!(obs[1]["port"], "USB-C 1");
+    assert_eq!(obs[1]["link_bps"], 480_000_000);
+    assert_eq!(h["fastest_bps"], 5_000_000_000i64);
+    // The earlier, slower reading is still there: this is history, not just a max.
+    assert_eq!(obs[0]["first_seen_ms"], 1_000_000);
+}
+
+#[test]
+fn a_device_never_seen_before_reports_no_prior_observation_not_a_limit() {
+    let memory = Memory::default();
+    let h = port_map::mcp::link_history_in(&memory, "2833:5013", Some("2G0YC1ZF9M0GJM"));
+    assert_eq!(h["observations"].as_array().unwrap().len(), 0);
+    assert_eq!(h["has_prior_observation"], false);
+    assert_eq!(h["fastest_bps"], 0);
+    let note = h["note"].as_str().unwrap();
+    assert!(note.contains("no prior observation"), "{note}");
+    assert!(note.contains("not evidence of this device's limit"), "{note}");
+}
+
+#[test]
+fn a_remembered_name_never_goes_into_the_history() {
+    // A silent port is named after what was last here. That name must not create a
+    // history entry: the silent device has no USB id, so nothing is recorded for it.
+    let mut memory = Memory::default();
+    let mut seen = port3_with_quest();
+    memory.apply_at(&mut seen, &mut [], 1_000_000);
+
+    let mut silent = parse_ports(&cc_only_plist(3));
+    place(&mut silent, vec![], &HashMap::new());
+    assert!(!memory.apply_at(&mut silent, &mut [], 1_500_000), "a silent port records nothing");
+
+    // The silent attachment added no record of its own: the Quest has exactly one, from the
+    // real enumeration, and no entry exists for a device with no USB id.
+    let (id, serial) = quest_usb_id_and_serial();
+    let h = port_map::mcp::link_history_in(&memory, &id, Some(&serial));
+    assert_eq!(h["observations"].as_array().unwrap().len(), 1);
+    assert_eq!(h["observations"][0]["link_bps"], 5_000_000_000i64);
+    assert_eq!(h["observations"][0]["port"], "USB-C 3");
+    // Nothing in memory claims a history for a device that never enumerated.
+    let hint_entries: Vec<&String> = memory
+        .devices
+        .iter()
+        .filter(|(k, _)| !k.starts_with("usb:"))
+        .map(|(k, _)| k)
+        .collect();
+    assert!(hint_entries.is_empty(), "no non-USB records exist: {hint_entries:?}");
+}
+
+#[test]
+fn a_usb_id_without_a_serial_lists_every_match_and_says_it_is_not_one_device() {
+    let mut memory = Memory::default();
+    // The real Quest, at 5 Gb/s on USB-C 3.
+    let mut ports = port3_with_quest();
+    memory.apply_at(&mut ports, &mut [], 1_000_000);
+
+    // A second physical device carrying the same USB id, on its own port, at a slower link.
+    let mut other = port3_with_quest();
+    let p1 = other.iter().position(|p| p.kind == "USB-C" && p.number == 1).unwrap();
+    let p3 = other.iter().position(|p| p.kind == "USB-C" && p.number == 3).unwrap();
+    let mut twin = other[p3].devices[0].clone();
+    twin.link_bps = 480_000_000;
+    twin.serial = "OTHERDEVICE".to_string();
+    other[p1].devices.insert(0, twin);
+    other[p3].devices.clear();
+    memory.apply_at(&mut other, &mut [], 2_000_000);
+
+    let (id, serial) = quest_usb_id_and_serial();
+    // With the serial: exactly the headset, not the twin.
+    let exact = port_map::mcp::link_history_in(&memory, &id, Some(&serial));
+    assert_eq!(exact["devices_matched"], 1, "{exact}");
+    assert_eq!(exact["exact"], true, "{exact}");
+    assert_eq!(exact["observations"].as_array().unwrap().len(), 1);
+    assert_eq!(exact["observations"][0]["link_bps"], 5_000_000_000i64);
+
+    // Without a serial: both devices are returned, and the answer says it is not one device.
+    let loose = port_map::mcp::link_history_in(&memory, &id, None);
+    assert_eq!(loose["devices_matched"], 2, "{loose}");
+    assert_eq!(loose["exact"], false, "{loose}");
+    assert_eq!(loose["observations"].as_array().unwrap().len(), 2, "{loose}");
+    let note = loose["note"].as_str().unwrap();
+    assert!(note.contains("2 different devices carry this USB id"), "{note}");
+    assert!(note.contains("pass the device's serial"), "{note}");
+}

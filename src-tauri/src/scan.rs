@@ -1181,6 +1181,25 @@ pub struct Known {
     /// If it has run faster before, today's slower link is a cable or port problem, not the device.
     #[serde(default)]
     pub max_bps: i64,
+    /// Every distinct port and link speed this device has been seen at, oldest first.
+    /// Keyed by USB id and serial, never by a name remembered from a port.
+    #[serde(default)]
+    pub links: Vec<LinkVisit>,
+}
+
+/// One observation of a device's negotiated link: the port it sat on and the speed it
+/// got there, with the first time that pair was seen and the last time it was confirmed.
+/// A pair is recorded once; seeing it again only moves `last_ms`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct LinkVisit {
+    /// Port as the app names it, e.g. "USB-C 3". Empty when the device was not on a port.
+    pub port: String,
+    /// Negotiated link speed in bits/sec.
+    pub bps: i64,
+    /// When this port and speed were first seen, milliseconds since the Unix epoch.
+    pub first_ms: i64,
+    /// When this port and speed were last confirmed.
+    pub last_ms: i64,
 }
 
 /// Best name learned for each device, and the last device identified on each port.
@@ -1195,9 +1214,16 @@ pub fn device_key(d: &Device) -> Option<String> {
     (d.vid > 0).then(|| format!("usb:{:04x}:{:04x}:{}", d.vid, d.pid, d.serial))
 }
 
-fn memory_path() -> std::path::PathBuf {
+pub fn memory_path() -> std::path::PathBuf {
     let home = std::env::var("HOME").unwrap_or_default();
     std::path::PathBuf::from(home).join("Library/Application Support/Port Map/devices.json")
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
 }
 
 impl Memory {
@@ -1220,7 +1246,7 @@ impl Memory {
         }
     }
 
-    fn learn(&mut self, devs: &mut [Device]) -> bool {
+    fn learn(&mut self, devs: &mut [Device], port: &str, now_ms: i64) -> bool {
         let mut changed = false;
         for d in devs.iter_mut() {
             if let Some(key) = device_key(d) {
@@ -1233,6 +1259,7 @@ impl Memory {
                         kind: d.kind.clone(),
                         rank: d.name_rank,
                         max_bps: 0,
+                        links: Vec::new(),
                     });
                     if d.link_bps > known.max_bps {
                         known.max_bps = d.link_bps;
@@ -1240,6 +1267,41 @@ impl Memory {
                     }
                 }
                 d.seen_max_bps = seen_max.max(if d.link_bps > seen_max { d.link_bps } else { 0 });
+                // Record where and how fast this device was seen. A port and speed pair is
+                // one entry: seeing it again only moves `last_ms`. Nothing is recorded for a
+                // hint, which has no USB id and so never reaches this branch.
+                if d.link_bps > 0 {
+                    let known = self.devices.entry(key.clone()).or_insert_with(|| Known {
+                        name: d.name.clone(),
+                        vendor: d.vendor.clone(),
+                        kind: d.kind.clone(),
+                        rank: d.name_rank,
+                        max_bps: d.link_bps,
+                        links: Vec::new(),
+                    });
+                    match known
+                        .links
+                        .iter_mut()
+                        .find(|v| v.port == port && v.bps == d.link_bps)
+                    {
+                        Some(v) => {
+                            // Only a real move in time is new information to save.
+                            if now_ms > v.last_ms + 60_000 {
+                                v.last_ms = now_ms;
+                                changed = true;
+                            }
+                        }
+                        None => {
+                            known.links.push(LinkVisit {
+                                port: port.to_string(),
+                                bps: d.link_bps,
+                                first_ms: now_ms,
+                                last_ms: now_ms,
+                            });
+                            changed = true;
+                        }
+                    }
+                }
                 match self.devices.get(&key) {
                     // A better name was learned earlier: keep showing it.
                     Some(k) if k.rank > d.name_rank => {
@@ -1249,31 +1311,39 @@ impl Memory {
                     }
                     Some(k) if k.name == d.name && k.kind == d.kind && k.rank == d.name_rank => {}
                     _ => {
+                        let prev = self.devices.get(&key).cloned().unwrap_or_default();
                         let known = Known {
                             name: d.name.clone(),
                             vendor: d.vendor.clone(),
                             kind: d.kind.clone(),
                             rank: d.name_rank,
-                            max_bps: d.link_bps,
+                            max_bps: prev.max_bps.max(d.link_bps),
+                            links: prev.links,
                         };
                         self.devices.insert(key, known);
                         changed = true;
                     }
                 }
             }
-            changed |= self.learn(&mut d.children);
+            changed |= self.learn(&mut d.children, port, now_ms);
         }
         changed
     }
 
+    /// Records link history and names with the current time.
+    pub fn apply(&mut self, ports: &mut [Port], unplaced: &mut [Device]) -> bool {
+        self.apply_at(ports, unplaced, now_ms())
+    }
+
     /// Records what is seen, swaps in better names learned earlier, and names a device that
     /// is attached without a data link after the last one identified on that port.
+    /// `now_ms` is when this reading was taken; it is stored with each link observation.
     /// Returns true when there is something new to save.
-    pub fn apply(&mut self, ports: &mut [Port], unplaced: &mut [Device]) -> bool {
-        let mut changed = self.learn(unplaced);
+    pub fn apply_at(&mut self, ports: &mut [Port], unplaced: &mut [Device], now_ms: i64) -> bool {
+        let mut changed = self.learn(unplaced, "", now_ms);
         for p in ports.iter_mut() {
-            changed |= self.learn(&mut p.devices);
             let port_key = format!("{} {}", p.kind, p.number);
+            changed |= self.learn(&mut p.devices, &port_key, now_ms);
             let Some(top) = p.devices.first_mut() else { continue };
             if let Some(key) = device_key(top) {
                 if self.ports.get(&port_key) != Some(&key) {

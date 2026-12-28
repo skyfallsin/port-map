@@ -5,6 +5,7 @@
 //!   portmap_ports            just the ports, each with what is plugged in
 //!   portmap_devices          a flat list of every device with its port and link speed
 //!   portmap_wait_for_change  bounded wait for a port or its devices to change
+//!   portmap_link_history     what a device has negotiated before: when, where, how fast
 //!
 //! Read-only, same as the rest of the app: it only runs ioreg, system_profiler and adb.
 
@@ -572,6 +573,7 @@ It offers four read-only tools:
 - portmap_ports            - the ports only
 - portmap_devices          - a flat list of every device with its port, link speed, fastest speed seen, power and battery, plus whether its name is only remembered from that port
 - portmap_wait_for_change  - a bounded wait for a port's devices to change, with before and after
+- portmap_link_history     - what this exact device has negotiated before: which port, how fast, when
 
 Use it to answer questions about ports, cables, link speeds and charging. Do not try to change any hardware or settings: it is read-only."#)
 }
@@ -614,6 +616,25 @@ fn tools() -> Value {
                         "description": "Optional. The `after` or `baseline` view from an earlier call, or that view as a JSON string, to compare against instead of scanning at call start. Omit to take a fresh baseline. Must cover the same ports as `port`."
                     }
                 },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "portmap_link_history",
+            "description": "What this exact device has negotiated before: which port, how fast, and when it was first and last seen there. Match by usb_id and serial when both are known, so the headset you have now is compared with the same headset, not a similar one. Returns `observations: []` and a plain sentence when there is no prior reading, rather than treating today's speed as the device's limit. Read-only.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "usb_id": {
+                        "type": "string",
+                        "description": "USB vendor:product as shown on the device, e.g. \"2833:5013\"."
+                    },
+                    "serial": {
+                        "type": "string",
+                        "description": "The device's serial number. With usb_id this identifies one exact device; without it, the usb_id alone matches."
+                    }
+                },
+                "required": ["usb_id"],
                 "additionalProperties": false
             }
         }
@@ -665,6 +686,110 @@ fn flat_devices(snap: &scan::Snapshot) -> Vec<Value> {
     out
 }
 
+/// What this exact device has negotiated before. Matching is by USB id and serial only:
+/// a name remembered from a port is never used to decide a device is the same one.
+pub fn link_history(usb_id: &str, serial: Option<&str>) -> Value {
+    let path = scan::memory_path();
+    link_history_in(&scan::Memory::load(&path), usb_id, serial)
+}
+
+/// What this exact device has negotiated before, against a memory that was loaded from
+/// disk. Matching is by USB id and serial only: a name remembered from a port is never
+/// used to decide a device is the same one.
+pub fn link_history_in(memory: &scan::Memory, usb_id: &str, serial: Option<&str>) -> Value {
+    let want_id = usb_id.trim().to_lowercase();
+    let want_serial = serial.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+
+    // Memory is keyed by usb:vid:pid:serial, so rebuild the same shape to look it up.
+    let (vid, pid) = want_id
+        .split_once(':')
+        .and_then(|(v, p)| {
+            let v = i64::from_str_radix(v.trim(), 16).ok()?;
+            let p = i64::from_str_radix(p.trim(), 16).ok()?;
+            Some((v, p))
+        })
+        .map(|(v, p)| (format!("{:04x}", v), format!("{:04x}", p)))
+        .unwrap_or((want_id.clone(), String::new()));
+    let id_prefix = format!("usb:{}:{}:", vid, pid);
+
+    // With a serial the match is one exact device. Without one, every device carrying that
+    // USB id is a candidate: it is not safe to pick one, so report them all and say so.
+    let entries: Vec<(&String, &scan::Known)> = match &want_serial {
+        Some(s) => {
+            let key = format!("{id_prefix}{s}");
+            memory.devices.iter().filter(|(k, _)| **k == key).collect()
+        }
+        None => memory.devices.iter().filter(|(k, _)| k.starts_with(&id_prefix)).collect(),
+    };
+
+    if entries.is_empty() {
+        return json!({
+            "usb_id": usb_id,
+            "serial": serial,
+            "observations": [],
+            "devices_matched": 0,
+            "exact": false,
+            "has_prior_observation": false,
+            "fastest_bps": 0,
+            "note": "This Mac has no prior observation of this device, so nothing is known about how fast it has negotiated before. Today's speed is not evidence of this device's limit.",
+        });
+    }
+
+    let devices_matched = entries.len();
+    let exact = want_serial.is_some() && devices_matched == 1;
+    let mut observations: Vec<Value> = Vec::new();
+    let mut fastest: i64 = 0;
+    for (key, known) in &entries {
+        let serial_of = key.rsplit(':').next().unwrap_or("");
+        for v in &known.links {
+            observations.push(json!({
+                "port": v.port,
+                "link_bps": v.bps,
+                "link": scan::link_label(v.bps),
+                "first_seen_ms": v.first_ms,
+                "last_seen_ms": v.last_ms,
+                "serial": serial_of,
+            }));
+        }
+        fastest = fastest.max(known.max_bps).max(known.links.iter().map(|v| v.bps).max().unwrap_or(0));
+    }
+    let fast = scan::link_label(fastest).unwrap_or_else(|| format!("{fastest} bps"));
+    let note = if observations.is_empty() {
+        if exact {
+            "This Mac knows this device, but has never recorded a link speed for it.".to_string()
+        } else {
+            "This Mac knows this USB id, but has never recorded a link speed for any device with it.".to_string()
+        }
+    } else if observations.len() == 1 {
+        format!(
+            "Seen once, at {fast} on {}.",
+            observations[0]["port"].as_str().unwrap_or("a port")
+        )
+    } else {
+        format!(
+            "Seen at {} port and speed combinations; fastest negotiated link was {fast}.",
+            observations.len()
+        )
+    };
+    let note = if exact {
+        note
+    } else {
+        format!(
+            "{note} {devices_matched} different devices carry this USB id, so pass the device's serial to be sure which one this is."
+        )
+    };
+    json!({
+        "usb_id": usb_id,
+        "serial": serial,
+        "devices_matched": devices_matched,
+        "exact": exact,
+        "observations": observations,
+        "has_prior_observation": !observations.is_empty(),
+        "fastest_bps": fastest,
+        "note": note,
+    })
+}
+
 fn run_tool(name: &str, args: &Value) -> Result<Value, String> {
     match name {
         "portmap_snapshot" => {
@@ -699,6 +824,14 @@ fn run_tool(name: &str, args: &Value) -> Result<Value, String> {
             }
             Ok(out)
         }
+        "portmap_link_history" => {
+            let usb_id = args.get("usb_id").and_then(|v| v.as_str()).unwrap_or("").trim();
+            if usb_id.is_empty() {
+                return Err("portmap_link_history needs the device's `usb_id`, e.g. \"2833:5013\". Pass the `usb_id` from portmap_devices.".to_string());
+            }
+            let serial = args.get("serial").and_then(|v| v.as_str());
+            Ok(link_history(usb_id, serial))
+        }
         other => Err(format!("unknown tool: {other}")),
     }
 }
@@ -728,7 +861,7 @@ pub fn handle(msg: &Value) -> Option<Value> {
             "protocolVersion": PROTOCOL,
             "capabilities": { "tools": { "listChanged": false } },
             "serverInfo": { "name": "port-map", "version": "0.1.0" },
-            "instructions": "Read-only view of this Mac's physical ports, the USB devices on each, their link speeds, and power. Call portmap_snapshot for the whole map, portmap_ports for ports only, portmap_devices for a flat device list, or portmap_wait_for_change to wait for a device to attach, detach, enumerate or change link speed."
+            "instructions": "Read-only view of this Mac's physical ports, the USB devices on each, their link speeds, and power. Call portmap_snapshot for the whole map, portmap_ports for ports only, portmap_devices for a flat device list, portmap_wait_for_change to wait for a device to attach, detach, enumerate or change link speed, or portmap_link_history to ask whether this exact device has ever negotiated a faster link on this Mac and when and on which port."
         })),
         "ping" => reply(&id, json!({})),
         "tools/list" => reply(&id, json!({ "tools": tools() })),

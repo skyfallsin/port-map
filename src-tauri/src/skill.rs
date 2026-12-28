@@ -70,10 +70,11 @@ Run it fresh each time: the scan reflects what is plugged in right now.
 
 ## As a tool over MCP
 
-Port Map can also run as an MCP server over stdio with four read-only tools:
+Port Map can also run as an MCP server over stdio with five read-only tools:
 `portmap_snapshot` (the whole map), `portmap_ports` (ports only), `portmap_devices`
-(a flat list, with port, link speed, fastest seen, power and battery) and
-`portmap_wait_for_change` (a bounded wait for something to change on a port).
+(a flat list, with port, link speed, fastest seen, power and battery),
+`portmap_wait_for_change` (a bounded wait for something to change on a port) and
+`portmap_link_history` (what this exact device has negotiated before).
 
 The wait tool takes `port` ("USB-C 3", a kind like "USB-C", or "all"), `timeout_secs`
 (1..120, default 20) and an optional `baseline` from an earlier call. It returns when a
@@ -81,6 +82,12 @@ device attaches or detaches, when one enumerates, or when its negotiated link sp
 changes, and returns the before and after plus a plain list of what changed. It ignores
 the clock and battery percentages, and always returns within the timeout: `timed_out`
 true means nothing changed. It never guesses an identity it has no evidence for.
+
+The link-history tool takes `usb_id` and, when you know it, `serial`, so it is the same
+physical device being compared. It returns `observations` — each port and negotiated
+speed this device has been seen at, with when that pair was first and last seen — plus
+`fastest_bps`. When there is no prior reading it says so, rather than treating today's
+speed as the device's limit. A remembered name never goes into the history.
 
 Register it as a stdio server named `port-map` with command `{exe}` and args `["--mcp"]`.
 In Pi:
