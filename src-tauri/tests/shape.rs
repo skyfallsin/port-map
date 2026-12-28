@@ -1135,3 +1135,85 @@ fn settle_omitted_keeps_the_first_change_behavior() {
     assert!(body.get("settled").is_none(), "{body}");
     assert!(started.elapsed().as_secs_f64() < 15.0);
 }
+
+// ---------- power watch ----------
+
+fn power_view_with(draw: Option<f64>, offers: Option<f64>) -> serde_json::Value {
+    serde_json::json!({
+        "selector": "USB-C 3",
+        "ports": [{
+            "kind": "USB-C", "number": 3, "connected": true,
+            "measured_draw_w": draw, "offers_w": offers,
+        }]
+    })
+}
+
+#[test]
+fn a_power_watch_reports_a_measured_change_of_a_watt_or_more() {
+    let before = power_view_with(Some(0.2), Some(15.0));
+    let after = power_view_with(Some(3.6), Some(15.0));
+    let d = port_map::mcp::describe_power_changes(&before, &after);
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert!(d[0].contains("0.2 W -> 3.6 W"), "{d:?}");
+
+    // Below a watt is noise, not a change.
+    let tiny = power_view_with(Some(0.9), Some(15.0));
+    assert!(port_map::mcp::describe_power_changes(&before, &tiny).is_empty());
+}
+
+#[test]
+fn a_power_watch_keeps_measured_zero_and_no_reading_apart() {
+    let zero = power_view_with(Some(0.0), Some(15.0));
+    let none = power_view_with(None, Some(15.0));
+
+    // A reading appearing says "now reported", never "0 -> X".
+    let up = port_map::mcp::describe_power_changes(&none, &zero);
+    assert_eq!(up.len(), 1, "{up:?}");
+    assert!(up[0].contains("now reported as 0.0 W"), "{up:?}");
+    assert!(up[0].contains("was not reported"), "{up:?}");
+    assert!(!up[0].contains("0.0 W ->"), "must not imply a reading existed: {up:?}");
+
+    // A reading disappearing says so, rather than dropping to zero.
+    let down = port_map::mcp::describe_power_changes(&zero, &none);
+    assert_eq!(down.len(), 1, "{down:?}");
+    assert!(down[0].contains("no longer reported"), "{down:?}");
+    assert!(down[0].contains("was 0.0 W"), "{down:?}");
+}
+
+#[test]
+fn a_power_watch_never_treats_offered_wattage_as_draw() {
+    // Offered changes from 15 W to 5 W while the measured draw stays put: no power change.
+    let before = power_view_with(Some(2.5), Some(15.0));
+    let after = power_view_with(Some(2.5), Some(5.0));
+    assert!(
+        port_map::mcp::describe_power_changes(&before, &after).is_empty(),
+        "offered wattage is a different number and must not be reported as draw"
+    );
+}
+
+#[test]
+fn a_power_watch_does_not_call_anything_charging() {
+    let before = power_view_with(Some(0.2), Some(15.0));
+    let after = power_view_with(Some(3.6), Some(15.0));
+    for line in port_map::mcp::describe_power_changes(&before, &after) {
+        assert!(!line.to_lowercase().contains("charging"), "{line}");
+    }
+}
+
+#[test]
+fn the_wait_tool_offers_a_power_watch() {
+    let list = rpc(r#"{"jsonrpc":"2.0","id":30,"method":"tools/list"}"#).unwrap();
+    let tools = list["result"]["tools"].as_array().unwrap();
+    let w = tools.iter().find(|t| t["name"] == "portmap_wait_for_change").unwrap();
+    let watch = &w["inputSchema"]["properties"]["watch"];
+    assert_eq!(watch["enum"][0], "device");
+    assert_eq!(watch["enum"][1], "power");
+    assert!(w["inputSchema"]["required"].is_null(), "watch stays optional");
+}
+
+#[test]
+fn a_bad_watch_mode_is_an_error_not_a_silent_default() {
+    let out = rpc(r#"{"jsonrpc":"2.0","id":31,"method":"tools/call","params":{"name":"portmap_wait_for_change","arguments":{"port":"USB-C 3","timeout_secs":1,"watch":"wattage"}}}"#).unwrap();
+    let text = out["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("watch must be"), "{text}");
+}

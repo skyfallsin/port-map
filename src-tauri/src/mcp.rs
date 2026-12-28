@@ -423,6 +423,63 @@ pub fn normalize_baseline(v: &Value) -> Result<Value, String> {
     }))
 }
 
+/// The power a port is measured to be delivering right now, or absent when macOS gave no
+/// reading. Keeping these two apart is the point: 0.0 W is a reading, and null is not.
+pub fn port_power_state(p: &scan::Port) -> Value {
+    json!({
+        "kind": p.kind,
+        "number": p.number,
+        "connected": p.connected,
+        "measured_draw_w": p.draw_w,
+        "offers_w": p.offers_w,
+    })
+}
+
+/// A view of only what a power watch compares. Nothing else is included, so an unrelated
+/// device event cannot wake a power watcher.
+pub fn power_view(snap: &scan::Snapshot, selector: &str) -> Result<Value, String> {
+    let ports = select_ports(snap, selector)?;
+    Ok(json!({
+        "selector": selector,
+        "ports": ports.iter().map(|p| port_power_state(p)).collect::<Vec<_>>(),
+    }))
+}
+
+/// Changes in measured power, ignoring the rest. A change counts when a port's draw
+/// differs by at least one watt, or when a reading appears or disappears - and the two
+/// are described differently. Offered wattage is never treated as draw.
+pub fn describe_power_changes(before: &Value, after: &Value) -> Vec<String> {
+    const MIN_DELTA_W: f64 = 1.0;
+    let mut diffs = Vec::new();
+    let label = |p: &Value| format!("{} {}", p["kind"].as_str().unwrap_or("?"), p["number"]);
+    let bports = before["ports"].as_array().cloned().unwrap_or_default();
+    let aports = after["ports"].as_array().cloned().unwrap_or_default();
+    for bp in &bports {
+        let name = label(bp);
+        let Some(ap) = aports.iter().find(|p| label(p) == name) else {
+            continue;
+        };
+        let b = bp["measured_draw_w"].as_f64();
+        let a = ap["measured_draw_w"].as_f64();
+        match (b, a) {
+            (None, None) => {}
+            // A reading appearing where there was none is not "0 -> X W": the old value
+            // was unknown, and saying 0 would invent a measurement.
+            (None, Some(x)) => diffs.push(format!(
+                "port {name}: measured draw now reported as {x:.1} W (was not reported)"
+            )),
+            (Some(x), None) => diffs.push(format!(
+                "port {name}: measured draw no longer reported (was {x:.1} W)"
+            )),
+            (Some(x), Some(y)) if (y - x).abs() >= MIN_DELTA_W => {
+                diffs.push(format!("port {name}: measured draw {x:.1} W -> {y:.1} W"));
+            }
+            _ => {}
+        }
+    }
+    diffs
+}
+
 /// Wait for a change on the selected ports, or time out. The scan runs on a worker
 /// thread so this returns on time even if a scan is slow to answer.
 ///
@@ -442,8 +499,29 @@ pub fn wait_for_change_settling(
     settle_secs: u64,
     demo: bool,
 ) -> Value {
+    wait_for_change_watching(selector, caller_baseline, secs, settle_secs, demo, "device")
+}
+
+/// `watch` selects what counts as a change: "device" (the default: attach, detach,
+/// enumeration, link speed) or "power" (the measured draw on the port). A power watch
+/// compares only measured draw and its absence, so a device attaching does not wake it.
+pub fn wait_for_change_watching(
+    selector: &str,
+    caller_baseline: Option<Value>,
+    secs: u64,
+    settle_secs: u64,
+    demo: bool,
+    watch: &str,
+) -> Value {
     let bounded = secs.clamp(1, MAX_WAIT_SECS);
     let settle = settle_secs.min(MAX_SETTLE_SECS);
+    let power_only = watch.eq_ignore_ascii_case("power");
+    if !power_only && !watch.is_empty() && !watch.eq_ignore_ascii_case("device") {
+        return json!({
+            "ok": false,
+            "error": format!("watch must be \"device\" or \"power\", not {watch:?}. Omit it to watch devices."),
+        });
+    }
     let started = Instant::now();
 
     let id = |p: &Value| format!("{} {}", p["kind"].as_str().unwrap_or("?"), p["number"]);
@@ -458,10 +536,18 @@ pub fn wait_for_change_settling(
     };
     let baseline_view = match &supplied {
         Some(v) => v.clone(),
-        None => match watch_view(&scan::snapshot(demo), selector) {
-            Ok(v) => v,
-            Err(e) => return json!({ "ok": false, "error": e }),
-        },
+        None => {
+            let snap = scan::snapshot(demo);
+            let got = if power_only {
+                power_view(&snap, selector)
+            } else {
+                watch_view(&snap, selector)
+            };
+            match got {
+                Ok(v) => v,
+                Err(e) => return json!({ "ok": false, "error": e }),
+            }
+        }
     };
     // A supplied baseline is checked against the first live view inside the poll loop,
     // so a short wait is never spent on a setup scan.
@@ -475,7 +561,13 @@ pub fn wait_for_change_settling(
                 thread::sleep(POLL_EVERY);
             }
             first = false;
-            match watch_view(&scan::snapshot(demo), &sel) {
+            let snap = scan::snapshot(demo);
+            let got = if power_only {
+                power_view(&snap, &sel)
+            } else {
+                watch_view(&snap, &sel)
+            };
+            match got {
                 Ok(v) => {
                     if tx.send(v).is_err() {
                         break;
@@ -537,7 +629,11 @@ pub fn wait_for_change_settling(
                 if view == last_view {
                     continue;
                 }
-                let new_changes = describe_changes(&last_view, &view);
+                let new_changes = if power_only {
+                    describe_power_changes(&last_view, &view)
+                } else {
+                    describe_changes(&last_view, &view)
+                };
                 last_view = view;
                 if new_changes.is_empty() {
                     continue;
@@ -653,6 +749,11 @@ fn tools() -> Value {
                     "port": {
                         "type": "string",
                         "description": "Which port to watch: \"USB-C 3\", a kind like \"USB-C\" (every port of that kind), or \"all\" (the default)."
+                    },
+                    "watch": {
+                        "type": "string",
+                        "enum": ["device", "power"],
+                        "description": "What counts as a change. \"device\" (the default) watches attach, detach, enumeration and link speed. \"power\" watches only the measured draw on the port: it reports a change when the draw moves by at least 1 W, or when a reading appears or disappears. A port measured at 0 W is a reading; a port macOS did not report is null, and the two are described differently. Offered wattage is kept separate and is not a reading of draw. It does not call a device charging."
                     },
                     "timeout_secs": {
                         "type": "integer",
@@ -1049,10 +1150,11 @@ fn run_tool(name: &str, args: &Value) -> Result<Value, String> {
                 .and_then(|v| v.as_u64())
                 .unwrap_or(20);
             let settle = args.get("settle_secs").and_then(|v| v.as_u64()).unwrap_or(0);
+            let watch = args.get("watch").and_then(|v| v.as_str()).unwrap_or("device");
             // Keep any supplied baseline; normalize_baseline rejects shapes it cannot use
             // rather than dropping them and quietly comparing against a fresh scan.
             let baseline = args.get("baseline").cloned().filter(|b| !b.is_null());
-            let out = wait_for_change_settling(port, baseline, secs, settle, false);
+            let out = wait_for_change_watching(port, baseline, secs, settle, false, watch);
             if out.get("ok") == Some(&Value::Bool(false)) {
                 return Err(out["error"].as_str().unwrap_or("bad selector").to_string());
             }

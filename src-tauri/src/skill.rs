@@ -89,6 +89,13 @@ still for that long. Every change is collected in order, so a device that goes q
 comes back reads as both events with the settled state at the end. Omit it to return on
 the first change.
 
+Set `watch` to "power" to watch only the measured draw on the port instead of the
+devices. It reports a change when the draw moves by at least 1 W, or when a reading
+appears or disappears, with the before and after in watts. A port measured at 0 W is a
+reading; a port macOS did not report is null, and the wording keeps the two apart. Wattage
+the port offers is a separate number and is never treated as draw, and a draw is not a
+claim that a device is charging.
+
 The explain-link tool takes `port` ("USB-C 3", a kind, or "all") and returns one row per
 device: `port_capabilities` (one entry per protocol the port supports - a Thunderbolt
 rating is not a USB speed), what the device negotiated, the fastest this exact device has
