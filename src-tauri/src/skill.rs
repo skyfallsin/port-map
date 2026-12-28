@@ -63,6 +63,10 @@ Run it fresh each time: the scan reflects what is plugged in right now.
 - `state` on a device - `charging`, `holding`, `draining`, `full`, or `supplying` when the
   device is powering the Mac (a display can supply 94 W to the Mac over one cable).
 - `battery.weak` - the device itself says the charger is too weak for it.
+- `guessed` on a device - true when the name came from memory of this port, not from
+  the device. Then `last_known_on_port` names what was identified here before, and
+  `usb_id`, `serial` and `link_bps` stay unknown until the device identifies itself.
+  Say "last seen here", never "currently connected".
 
 ## As a tool over MCP
 

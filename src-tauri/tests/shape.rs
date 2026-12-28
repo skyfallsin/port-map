@@ -615,3 +615,142 @@ fn a_placeholder_giving_way_to_a_device_is_one_event() {
         &serde_json::json!({"ports":[ph.clone()]}),
         &serde_json::json!({"ports":[ph.clone()]})).is_empty());
 }
+
+// ---------- identity hints on a device that has not enumerated ----------
+
+/// The four states the sibling asked about: an empty port, an unknown attachment with no
+/// memory of the port, the same with memory, and a real enumeration superseding the hint.
+fn cc_only_plist(port: i64) -> Value {
+    plist(&format!(
+        "<array><dict><key>PortTypeDescription</key><string>USB-C</string><key>PortNumber</key><integer>{port}</integer>\
+         <key>ConnectionActive</key><true/><key>TransportsActive</key><array><string>CC</string></array></dict></array>"
+    ))
+}
+
+/// A Port as the whole app would see it: cheap to build without a USB tree.
+fn cc_port(connected: bool, devices: Vec<Device>) -> Port {
+    Port {
+        kind: "USB-C".into(),
+        number: 3,
+        connected,
+        transports: if connected { vec!["CC".into()] } else { vec![] },
+        devices,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn an_empty_port_carries_no_identity_hint() {
+    let ports = vec![cc_port(false, vec![])];
+    let devs: Vec<serde_json::Value> = ports
+        .iter()
+        .flat_map(|p| port_map::mcp::port_core(p)["devices"].as_array().cloned().unwrap_or_default())
+        .collect();
+    assert!(devs.is_empty(), "an empty port has nothing to describe: {devs:?}");
+}
+
+#[test]
+fn an_unknown_attachment_with_no_memory_is_unidentified_and_claims_nothing() {
+    let mut memory = Memory::default();
+    let mut ports = parse_ports(&cc_only_plist(3));
+    place(&mut ports, vec![], &HashMap::new());
+    assert!(!memory.apply(&mut ports, &mut []), "nothing was learned from a silent port");
+
+    let d = &ports[0].devices[0];
+    assert_eq!(d.name, "Unidentified device");
+    assert!(!d.guessed, "no memory of this port, so nothing is guessed");
+    assert!(d.last_known_on_port.is_none(), "nothing was ever identified here");
+    assert!(d.note.as_deref().unwrap().contains("has not started a data link"));
+
+    let v = port_map::mcp::port_core(&ports[0]);
+    let dev = &v["devices"][0];
+    assert_eq!(dev["guessed"], false);
+    assert!(dev["last_known_on_port"].is_null());
+    assert!(dev["usb_id"].is_null(), "no enumeration yet, so the USB id is unknown");
+    assert_eq!(dev["link_bps"], 0, "no enumeration yet, so the link speed is unknown");
+    assert!(dev["note"].as_str().unwrap().contains("data link"));
+}
+
+#[test]
+fn a_remembered_device_reads_as_last_seen_here_not_currently_connected() {
+    // Identify the Quest on this port once, so memory learns it.
+    let mut memory = Memory::default();
+    let mut seen = port3_with_quest();
+    memory.apply(&mut seen, &mut []);
+
+    // Now the same port shows a powered cable with no data link.
+    let mut now = parse_ports(&cc_only_plist(3));
+    place(&mut now, vec![], &HashMap::new());
+    assert!(!memory.apply(&mut now, &mut []), "a silent port teaches nothing new");
+
+    let d = &now[0].devices[0];
+    assert!(d.guessed, "the name comes from memory of this port");
+    let hint = d.last_known_on_port.as_ref().expect("the hint is carried separately");
+    assert_eq!(hint.name, "Quest 3");
+    assert_eq!(hint.kind, "headset");
+
+    // The wording must never present the memory as the thing that is here now.
+    let note = d.note.as_deref().unwrap();
+    assert!(note.contains("has not started a data link"), "{note}");
+    assert!(note.contains("hint, not a reading"), "{note}");
+    assert!(!note.contains("Quest 3 is connected"), "{note}");
+    assert!(!note.contains("currently"), "{note}");
+
+    let v = port_map::mcp::port_core(&now[0]);
+    let dev = &v["devices"][0];
+    assert_eq!(dev["guessed"], true);
+    assert_eq!(dev["last_known_on_port"]["name"], "Quest 3");
+    assert_eq!(dev["last_known_on_port"]["kind"], "headset");
+    // Identity, link speed and USB id stay unknown without enumeration.
+    assert!(dev["usb_id"].is_null(), "the USB id is not known: {dev}");
+    assert_eq!(dev["link_bps"], 0, "the link speed is not known: {dev}");
+    assert!(dev["serial"].is_null(), "the serial is not known: {dev}");
+}
+
+#[test]
+fn a_fresh_enumeration_supersedes_the_hint_as_one_event() {
+    let mut memory = Memory::default();
+    let mut seen = port3_with_quest();
+    memory.apply(&mut seen, &mut []);
+
+    let mut silent = parse_ports(&cc_only_plist(3));
+    place(&mut silent, vec![], &HashMap::new());
+    memory.apply(&mut silent, &mut []);
+
+    let before = port_map::mcp::watch_view(&snap_of(silent), "USB-C 3").unwrap();
+    let after = port_map::mcp::watch_view(&snap_of(port3_with_quest()), "USB-C 3").unwrap();
+    // The hint is gone from the new reading, replaced by the real device.
+    assert!(after["ports"][0]["devices"][0]["last_known_on_port"].is_null());
+    assert!(!after["ports"][0]["devices"][0]["guessed"].as_bool().unwrap());
+    // The fixture builds ids from string lengths, so this is the Quest's id here.
+    assert_eq!(after["ports"][0]["devices"][0]["usb_id"], "03ee:07d7");
+
+    let d = port_map::mcp::describe_changes(&before, &after);
+    assert_eq!(d.len(), 1, "the hint giving way to the device is one event: {d:?}");
+    assert!(d[0].contains("enumerated Quest 3"), "{d:?}");
+    assert!(!d[0].contains("lost"), "the remembered name is not a device that was lost: {d:?}");
+}
+
+#[test]
+fn an_attach_on_an_empty_remembered_port_names_the_hint_in_plain_words() {
+    // Port 3 has a memory of the Quest, then something is plugged in with no data link.
+    let mut memory = Memory::default();
+    let mut seen = port3_with_quest();
+    memory.apply(&mut seen, &mut []);
+
+    let mut ghost = parse_ports(&cc_only_plist(3));
+    place(&mut ghost, vec![], &HashMap::new());
+    memory.apply(&mut ghost, &mut []);
+
+    let mut empty = snap_of(vec![]);
+    empty.ports.push(cc_port(false, vec![]));
+    let before = port_map::mcp::watch_view(&empty, "USB-C").unwrap();
+    let after = port_map::mcp::watch_view(&snap_of(ghost), "USB-C").unwrap();
+    let d = port_map::mcp::describe_changes(&before, &after);
+    assert!(d.iter().any(|l| l.contains("not identified yet")), "{d:?}");
+    assert!(d.iter().any(|l| l.contains("last seen here: Quest 3")), "{d:?}");
+    assert!(
+        !d.iter().any(|l| l.contains("enumerated Quest")),
+        "a hint is not an enumeration: {d:?}"
+    );
+}

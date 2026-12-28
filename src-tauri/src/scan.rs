@@ -118,6 +118,11 @@ pub struct Device {
     pub note: Option<String>,
     /// The name comes from memory of this port, not from the device itself.
     pub guessed: bool,
+    /// The last device this Mac identified on this port. A hint, not a claim: when
+    /// something is drawing power without a data link the name in `name` is only what
+    /// was here before, and the current USB id and link speed stay unknown.
+    #[serde(default)]
+    pub last_known_on_port: Option<LastKnown>,
     /// charging | holding | draining | full | powered | supplying | none
     pub state: String,
     pub children: Vec<Device>,
@@ -147,6 +152,13 @@ pub struct Device {
     /// 0 when never seen before. Higher than today's link_bps => cable/port is the limit.
     #[serde(default)]
     pub seen_max_bps: i64,
+}
+
+#[derive(Serialize, Clone, Default, Debug, PartialEq)]
+pub struct LastKnown {
+    pub name: String,
+    pub vendor: String,
+    pub kind: String,
 }
 
 #[derive(Serialize, Clone, Default, Debug)]
@@ -1275,9 +1287,15 @@ impl Memory {
                     top.vendor = k.vendor.clone();
                     top.kind = k.kind.clone();
                     top.guessed = true;
+                    top.last_known_on_port = Some(LastKnown {
+                        name: k.name.clone(),
+                        vendor: k.vendor.clone(),
+                        kind: k.kind.clone(),
+                    });
                     top.note = Some(
-                        "This was the last device identified on this port. Something is attached now \
-                         without a data link, so the name is a guess."
+                        "Something is attached to this port but has not started a data link, so its \
+                         identity, USB id and link speed are unknown. The name shown is the last \
+                         device seen on this port, which is a hint, not a reading."
                             .into(),
                     );
                 }

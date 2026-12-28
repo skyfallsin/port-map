@@ -25,7 +25,7 @@ over stdio and offers four read-only tools:
 
 - `portmap_snapshot` — the machine and its battery, every port with its devices, plus Bluetooth
 - `portmap_ports` — the ports only
-- `portmap_devices` — a flat list of every device, with its port, link speed, fastest speed seen, power and battery
+- `portmap_devices` — a flat list of every device, with its port, link speed, fastest speed seen, power and battery. Each device also carries `guessed`, `note`, and `last_known_on_port`: when something is attached but has not enumerated, the name is only what was identified on that port before, so it reads as last seen there and the USB id and link speed stay unknown
 - `portmap_wait_for_change` — a bounded wait for a port's devices to attach, detach, enumerate or
   change link speed, returning the before and after plus a plain list of what changed
 

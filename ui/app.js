@@ -113,7 +113,7 @@ function deviceRow(d, port, where, role, maxBps) {
     icon: ICONS[d.kind] ? d.kind : "device",
     role: role || "twig",
     state: d.state,
-    name: (d.guessed ? "Probably " : "") + formalName(d.vendor, d.name || "Unnamed device"),
+    name: (d.guessed ? "Last seen here: " : "") + formalName(d.vendor, d.name || "Unnamed device"),
     chip: chipOf(d),
     detail: where || (d.note ? d.note : ""),
     link: d.note ? "No data link" : d.link || "",
@@ -380,10 +380,14 @@ function deviceDetailBlocks(d, where, speed) {
       kv("Named", det.friendly),
       kv("Made by", d.vendor),
       kv("Serial", det.serial, { copy: true }),
-      kv("USB ID", det.usb_id, { copy: true }),
+      d.guessed
+        ? kv("Last seen here", d.last_known_on_port ? d.last_known_on_port.name : null)
+        : kv("USB ID", det.usb_id, { copy: true }),
       kv("Address", det.address, { copy: true }),
       kv("Firmware", det.firmware),
-      kv("Link speed", det.speed || d.link),
+      d.guessed
+        ? kv("Link speed", "Unknown until it identifies itself")
+        : kv("Link speed", det.speed || d.link),
       kv("Fastest seen", d.seen_max_bps ? bpsLabel(d.seen_max_bps) : null),
     ]),
     section("Power", [

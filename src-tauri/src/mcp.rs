@@ -185,6 +185,12 @@ pub fn port_core(p: &scan::Port) -> Value {
             "link_bps": d.link_bps,
             "state": d.state,
             "guessed": d.guessed,
+            "note": d.note,
+            "last_known_on_port": d.last_known_on_port.as_ref().map(|k| json!({
+                "name": k.name,
+                "vendor": k.vendor,
+                "kind": k.kind,
+            })),
             "usb_id": d.detail.as_ref().map(|x| x.usb_id.clone()),
             "serial": d.detail.as_ref().map(|x| x.serial.clone()),
             "children": d.children.iter().map(dev).collect::<Vec<_>>(),
@@ -263,18 +269,26 @@ pub fn describe_changes(before: &Value, after: &Value) -> Vec<String> {
         };
         let bc = bp["connected"].as_bool().unwrap_or(false);
         let ac = ap["connected"].as_bool().unwrap_or(false);
-        if bc != ac {
-            diffs.push(if ac {
+        let connection_flip = if bc != ac {
+            Some(if ac {
                 format!("port {name}: device attached")
             } else {
                 format!("port {name}: device detached")
-            });
-        }
-        // A placeholder is what the Mac shows when something is drawing power on the
-        // port but has not started a data link yet. Swapping a placeholder for a real
-        // device is one enumeration, not an enumeration plus a loss.
+            })
+        } else {
+            None
+        };
+        let first_diff = diffs.len();
+        // A placeholder is what a port shows when something is drawing power but has not
+        // started a data link yet. Swapping a placeholder for a real device is one
+        // enumeration, not an enumeration plus a loss. A device that has not enumerated has
+        // no USB id; that includes one whose name was carried over from memory of this
+        // port, because the name is a hint and not a reading. A charger or display that
+        // macOS names without a USB id is a real reading, so it is not a placeholder.
         let is_placeholder = |d: &Value| {
-            d["name"].as_str() == Some("Unidentified device") && d["usb_id"].is_null()
+            d["usb_id"].is_null()
+                && (d["guessed"].as_bool().unwrap_or(false)
+                    || d["name"].as_str() == Some("Unidentified device"))
         };
         let dev_objs = |p: &Value| -> Vec<Value> {
             p["devices"].as_array().cloned().unwrap_or_default()
@@ -282,11 +296,22 @@ pub fn describe_changes(before: &Value, after: &Value) -> Vec<String> {
         let bdevs = dev_objs(bp);
         let adevs = dev_objs(ap);
         let name_of = |d: &Value| d["name"].as_str().unwrap_or("device").to_string();
-        let bnames: Vec<String> = bdevs.iter().map(name_of).collect();
-        let anames: Vec<String> = adevs.iter().map(name_of).collect();
-        if bnames != anames {
-            let added: Vec<&Value> = adevs.iter().filter(|d| !bnames.contains(&name_of(d))).collect();
-            let gone: Vec<&Value> = bdevs.iter().filter(|d| !anames.contains(&name_of(d))).collect();
+        // Pair devices by what identifies them: a USB id when there is one, otherwise the
+        // name. A remembered name giving way to the real device is two different devices
+        // as far as this comparison goes, which is what makes an enumeration one event.
+        let key_of = |d: &Value| {
+            let usb = d["usb_id"].as_str().unwrap_or("");
+            if usb.is_empty() {
+                format!("name:{}", name_of(d))
+            } else {
+                format!("usb:{usb}")
+            }
+        };
+        let bkeys: Vec<String> = bdevs.iter().map(key_of).collect();
+        let akeys: Vec<String> = adevs.iter().map(key_of).collect();
+        if bkeys != akeys {
+            let added: Vec<&Value> = adevs.iter().filter(|d| !bkeys.contains(&key_of(d))).collect();
+            let gone: Vec<&Value> = bdevs.iter().filter(|d| !akeys.contains(&key_of(d))).collect();
             let added_real: Vec<&&Value> = added.iter().filter(|d| !is_placeholder(d)).collect();
             let gone_real: Vec<&&Value> = gone.iter().filter(|d| !is_placeholder(d)).collect();
 
@@ -294,7 +319,12 @@ pub fn describe_changes(before: &Value, after: &Value) -> Vec<String> {
                 // Only the placeholder moved: something is drawing power but has not
                 // started a data link, or stopped drawing it.
                 if added.len() > gone.len() {
-                    diffs.push(format!("port {name}: device attached, not identified yet"));
+                    let hint = added
+                        .iter()
+                        .find_map(|d| d["last_known_on_port"]["name"].as_str())
+                        .map(|n| format!("; last seen here: {n}"))
+                        .unwrap_or_default();
+                    diffs.push(format!("port {name}: device attached, not identified yet{hint}"));
                 } else {
                     diffs.push(format!("port {name}: device detached"));
                 }
@@ -314,14 +344,15 @@ pub fn describe_changes(before: &Value, after: &Value) -> Vec<String> {
                 }
             }
         }
-        // Compare link speeds only for devices present on both sides, paired by name.
+        // Compare link speeds only for devices present on both sides, paired by what
+        // identifies them. A hint and the device that supersedes it are never paired.
         let dev_pairs = |p: &Value| -> Vec<(String, i64, String)> {
             p["devices"]
                 .as_array()
                 .map(|v| {
                     v.iter()
                         .map(|d| (
-                            d["name"].as_str().unwrap_or("device").to_string(),
+                            key_of(d),
                             d["link_bps"].as_i64().unwrap_or(0),
                             d["link"].as_str().unwrap_or("unknown").to_string(),
                         ))
@@ -329,11 +360,23 @@ pub fn describe_changes(before: &Value, after: &Value) -> Vec<String> {
                 })
                 .unwrap_or_default()
         };
-        for (dname, x, bl) in dev_pairs(bp) {
-            if let Some((_, y, al)) = dev_pairs(ap).into_iter().find(|(n, _, _)| *n == dname) {
+        for (dkey, x, bl) in dev_pairs(bp) {
+            if let Some((_, y, al)) = dev_pairs(ap).into_iter().find(|(n, _, _)| *n == dkey) {
                 if x != y {
+                    let dname = bdevs
+                        .iter()
+                        .find(|d| key_of(d) == dkey)
+                        .map(name_of)
+                        .unwrap_or_else(|| "device".to_string());
                     diffs.push(format!("port {name}: {dname} link speed {bl} -> {al}"));
                 }
+            }
+        }
+        // A port going from empty to attached is already described by the device that
+        // appeared. Say it once, at the device level, when there is a device to name.
+        if let Some(line) = connection_flip {
+            if diffs.len() == first_diff {
+                diffs.push(line);
             }
         }
     }
@@ -527,7 +570,7 @@ It offers four read-only tools:
 
 - portmap_snapshot         - the whole map: the Mac's battery, every port and its devices, plus Bluetooth
 - portmap_ports            - the ports only
-- portmap_devices          - a flat list of every device with its port, link speed, fastest speed seen, power and battery
+- portmap_devices          - a flat list of every device with its port, link speed, fastest speed seen, power and battery, plus whether its name is only remembered from that port
 - portmap_wait_for_change  - a bounded wait for a port's devices to change, with before and after
 
 Use it to answer questions about ports, cables, link speeds and charging. Do not try to change any hardware or settings: it is read-only."#)
@@ -547,7 +590,7 @@ fn tools() -> Value {
         },
         {
             "name": "portmap_devices",
-            "description": "A flat list of every USB device with the port it sits on, its negotiated link speed, how fast it has been seen before, power offered, and battery where known.",
+            "description": "A flat list of every USB device with the port it sits on, its negotiated link speed, how fast it has been seen before, power offered, and battery where known. Each device also carries `guessed` (true when the name came from memory of that port rather than from the device), `note` (a plain sentence when there is something to explain), and `last_known_on_port` (the last device identified on that port when the current name is only a remembered identity). When `guessed` is true the device has not enumerated: `usb_id`, `serial` and `link_bps` are unknown, so call it the last device seen on the port, never one that is connected now.",
             "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
         },
         {
@@ -594,6 +637,13 @@ fn flat_devices(snap: &scan::Snapshot) -> Vec<Value> {
             "offered_w": dev.offered_w,
             "supplies_w": dev.supplies_w,
             "state": dev.state,
+            "guessed": dev.guessed,
+            "note": dev.note,
+            "last_known_on_port": dev.last_known_on_port.as_ref().map(|k| json!({
+                "name": k.name,
+                "vendor": k.vendor,
+                "kind": k.kind,
+            })),
             "battery_percent": dev.battery.as_ref().map(|b| b.percent),
             "serial": detail.map(|d| d.serial.clone()),
             "usb_id": detail.map(|d| d.usb_id.clone()),
