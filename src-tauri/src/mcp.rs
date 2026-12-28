@@ -588,12 +588,16 @@ pub fn wait_for_change_watching(
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left == Duration::ZERO {
+            // `last` is the most recent sample, so a timeout that saw no change still
+            // says where the port ended up rather than leaving the caller at the
+            // starting reading. `after` stays null unless something actually changed.
             let mut out = json!({
                 "changed": !changes.is_empty(),
                 "timed_out": true,
                 "waited_secs": bounded,
                 "selector": selector,
                 "baseline": baseline_view,
+                "last": last_view.clone(),
                 "after": Value::Null,
                 "changes": changes,
             });

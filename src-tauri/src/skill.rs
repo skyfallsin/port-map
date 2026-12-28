@@ -91,7 +91,8 @@ the first change.
 
 Set `watch` to "power" to watch only the measured draw on the port instead of the
 devices. It reports a change when the draw moves by at least 1 W, or when a reading
-appears or disappears, with the before and after in watts. A port measured at 0 W is a
+appears or disappears, with the before and after in watts. On a timeout the result still
+carries `last`, the most recent sample, so you can see where the port ended up. A port measured at 0 W is a
 reading; a port macOS did not report is null, and the wording keeps the two apart. Wattage
 the port offers is a separate number and is never treated as draw, and a draw is not a
 claim that a device is charging.

@@ -1217,3 +1217,20 @@ fn a_bad_watch_mode_is_an_error_not_a_silent_default() {
     let text = out["result"]["content"][0]["text"].as_str().unwrap();
     assert!(text.contains("watch must be"), "{text}");
 }
+
+#[test]
+fn a_power_watch_timeout_still_returns_the_last_reading() {
+    let out = rpc(r#"{"jsonrpc":"2.0","id":32,"method":"tools/call","params":{"name":"portmap_wait_for_change","arguments":{"port":"USB-C 3","watch":"power","timeout_secs":1}}}"#).unwrap();
+    let body: serde_json::Value =
+        serde_json::from_str(out["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    if body["timed_out"] == true && body["changed"] == false {
+        // Where the port ended up is still readable, even with no change to report.
+        let last = body["last"].as_object().expect("last view present");
+        let ports = last["ports"].as_array().expect("last carries ports");
+        let p3 = ports.iter().find(|p| p["number"] == 3).expect("USB-C 3 in last");
+        assert!(p3.get("measured_draw_w").is_some(), "measured draw is reported or null, not missing");
+        assert!(p3.get("offers_w").is_some(), "offered wattage stays a separate field");
+        assert!(body["after"].is_null(), "after stays null when nothing changed");
+    }
+    assert!(body["timed_out"].is_boolean(), "{body}");
+}
