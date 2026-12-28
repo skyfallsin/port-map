@@ -800,13 +800,21 @@ fn tools() -> Value {
         },
         {
             "name": "portmap_explain_link",
-            "description": "Why a device is running at the link speed it is, for one port or all of them. Reports each protocol the port supports separately, what the device negotiated, and the fastest this exact device has been seen at here. A verdict of faster_seen means a faster link happened on this Mac before, not what differed. A verdict of unknown means the readings cannot isolate the cable, the device, or the port and path. Never names a cable. Read-only.",
+            "description": "Why a device is running at the link speed it is, for one port or all of them, and for a device behind a hub when you pass its usb_id. Reports each protocol the port supports separately, what the device negotiated, the path through any hub it sits on, and the fastest this exact device has been seen at here. A verdict of faster_seen means a faster link happened on this Mac before, not what differed. A verdict of unknown means the readings cannot isolate the cable, the device, or the port and path. Never names a cable. Read-only.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "port": {
                         "type": "string",
                         "description": "Which port to explain: \"USB-C 3\", a kind like \"USB-C\", or \"all\" (the default)."
+                    },
+                    "usb_id": {
+                        "type": "string",
+                        "description": "Optional. Explain only the device with this USB id. Devices behind a hub are included and each row carries `path`, the chain of devices it sits on, so a hub's link is never read as the device's own. When several devices share the id, every one of them is returned rather than picking one silently; pass `serial` to choose."
+                    },
+                    "serial": {
+                        "type": "string",
+                        "description": "Optional. Narrow to the device with this exact serial, when a USB id matches more than one device."
                     }
                 },
                 "additionalProperties": false
@@ -1022,7 +1030,31 @@ pub fn usb_generation(bps: i64) -> &'static str {
 /// Why an attached device is running at the link speed it is: what the port's protocols say,
 /// what the device negotiated, and what the readings can and cannot prove. A faster reading
 /// in history shows a faster link happened here before; it does not show what differed.
+/// Explain one port's negotiated links, or one device on it. With `usb_id` set, only
+/// devices matching that id are explained - including devices behind a hub, which are
+/// reported with the path they sit on so the hub's link is never mistaken for theirs.
 pub fn explain_link_in(snap: &scan::Snapshot, memory: &scan::Memory, selector: &str) -> Result<Value, String> {
+    explain_link_for(snap, memory, selector, None)
+}
+
+pub fn explain_link_for(
+    snap: &scan::Snapshot,
+    memory: &scan::Memory,
+    selector: &str,
+    usb_id: Option<&str>,
+) -> Result<Value, String> {
+    explain_link_where(snap, memory, selector, usb_id, None)
+}
+
+/// As `explain_link_for`, with `serial` narrowing to one exact device when several share
+/// a USB id. A serial is matched only against the device's own serial, never a name.
+pub fn explain_link_where(
+    snap: &scan::Snapshot,
+    memory: &scan::Memory,
+    selector: &str,
+    usb_id: Option<&str>,
+    serial: Option<&str>,
+) -> Result<Value, String> {
     let ports = select_ports(snap, selector)?;
     let mut explained: Vec<Value> = Vec::new();
 
@@ -1031,6 +1063,9 @@ pub fn explain_link_in(snap: &scan::Snapshot, memory: &scan::Memory, selector: &
         port_cap: Option<i64>,
         port_label: &str,
         memory: &scan::Memory,
+        usb_id: Option<&str>,
+        path: &[String],
+        serial: Option<&str>,
         out: &mut Vec<Value>,
     ) {
         let bps = d.link_bps;
@@ -1079,10 +1114,23 @@ pub fn explain_link_in(snap: &scan::Snapshot, memory: &scan::Memory, selector: &
             )
         };
 
+        let dev_usb_id = d.detail.as_ref().map(|x| x.usb_id.clone());
+        let dev_serial = d.detail.as_ref().map(|x| x.serial.clone());
+        let matches_id = match usb_id {
+            None => true,
+            Some(want) => dev_usb_id.as_deref() == Some(want),
+        };
+        let matches_serial = match serial {
+            None => true,
+            Some(want) => dev_serial.as_deref() == Some(want),
+        };
+        let matches = matches_id && matches_serial;
+        if matches {
         out.push(json!({
             "device": d.name,
             "vendor": d.vendor,
             "port": port_label,
+            "path": path,
             "usb_id": d.detail.as_ref().map(|x| x.usb_id.clone()),
             "serial": d.detail.as_ref().map(|x| x.serial.clone()),
             "negotiated_bps": bps,
@@ -1091,9 +1139,14 @@ pub fn explain_link_in(snap: &scan::Snapshot, memory: &scan::Memory, selector: &
             "verdict": verdict,
             "explanation": why,
         }));
+        }
 
+        // A device behind a hub is reported with the path it sits on, so the hub's
+        // link is never read as the device's own.
+        let mut child_path = path.to_vec();
+        child_path.push(d.name.clone());
         for c in &d.children {
-            walk(c, port_cap, port_label, memory, out);
+            walk(c, port_cap, port_label, memory, usb_id, &child_path, serial, out);
         }
     }
 
@@ -1102,12 +1155,12 @@ pub fn explain_link_in(snap: &scan::Snapshot, memory: &scan::Memory, selector: &
         let caps = port_capabilities(p);
         let definite = port_definite_usb_cap_bps(p);
         for d in &p.devices {
-            walk(d, definite, &label, memory, &mut explained);
+            walk(d, definite, &label, memory, usb_id, &[], serial, &mut explained);
             if let Some(last) = explained.last_mut() {
                 last["port_capabilities"] = json!(caps);
             }
         }
-        if p.devices.is_empty() {
+        if p.devices.is_empty() && usb_id.is_none() && serial.is_none() {
             explained.push(json!({
                 "device": Value::Null,
                 "port": label,
@@ -1121,10 +1174,35 @@ pub fn explain_link_in(snap: &scan::Snapshot, memory: &scan::Memory, selector: &
         }
     }
 
+    let mut note = String::from(
+        "port_capabilities lists each protocol the port supports separately, because a Thunderbolt rating says nothing about a USB device's link. A verdict of faster_seen means this exact device has negotiated a faster link on this Mac before; it does not say what differed. A verdict of unknown means no reading isolates the cable, the device, or the port and path.",
+    );
+    if usb_id.is_none() && serial.is_some() {
+        if explained.is_empty() {
+            note = format!(
+                "No device with serial {} is attached to the selected ports.",
+                serial.unwrap_or("")
+            );
+        }
+    }
+    if let Some(want) = usb_id {
+        if explained.is_empty() {
+            note = format!(
+                "No device with usb_id {want} is attached to the selected ports. port_capabilities lists each protocol a port supports separately, because a Thunderbolt rating says nothing about a USB device's link."
+            );
+        } else if explained.len() > 1 {
+            note = format!(
+                "{} devices carry usb_id {want}. Each is listed with the path it sits on; pass `serial` to pick one, or use the port and path to tell them apart. port_capabilities lists each protocol the port supports separately, because a Thunderbolt rating says nothing about a USB device's link.",
+                explained.len()
+            );
+        }
+    }
+
     Ok(json!({
         "selector": selector,
+        "usb_id": usb_id,
         "ports": explained,
-        "note": "port_capabilities lists each protocol the port supports separately, because a Thunderbolt rating says nothing about a USB device's link. A verdict of faster_seen means this exact device has negotiated a faster link on this Mac before; it does not say what differed. A verdict of unknown means no reading isolates the cable, the device, or the port and path.",
+        "note": note,
     }))
 }
 
@@ -1174,10 +1252,12 @@ fn run_tool(name: &str, args: &Value) -> Result<Value, String> {
         }
         "portmap_explain_link" => {
             let selector = args.get("port").and_then(|v| v.as_str()).unwrap_or("all");
+            let usb_id = args.get("usb_id").and_then(|v| v.as_str()).filter(|s| !s.is_empty());
+            let serial = args.get("serial").and_then(|v| v.as_str()).filter(|s| !s.is_empty());
             let snap = scan::snapshot(false);
             let path = scan::memory_path();
             let memory = scan::Memory::load(&path);
-            explain_link_in(&snap, &memory, selector)
+            explain_link_where(&snap, &memory, selector, usb_id, serial)
         }
         other => Err(format!("unknown tool: {other}")),
     }

@@ -1234,3 +1234,135 @@ fn a_power_watch_timeout_still_returns_the_last_reading() {
     }
     assert!(body["timed_out"].is_boolean(), "{body}");
 }
+
+// ---------- explain link through a hub ----------
+
+/// A port with a display, and behind it a hub that carries two devices.
+fn hub_on_usbc1() -> Vec<Port> {
+    use port_map::scan::{Device, DeviceDetail};
+    let mut ports = port3_with_quest();
+    let p1 = ports.iter().position(|p| p.kind == "USB-C" && p.number == 1).unwrap();
+    ports[p1].transports_supported = vec!["CC".into(), "CIO".into(), "USB2".into(), "USB3".into()];
+    let detail = |usb_id: &str, serial: &str| DeviceDetail {
+        serial: serial.into(),
+        usb_id: usb_id.into(),
+        firmware: String::new(),
+        speed: String::new(),
+        storage: None,
+    };
+    let mk = |name: &str, vendor: &str, kind: &str, bps: i64,
+              usb_id: &str, serial: &str, children: Vec<Device>| Device {
+        name: name.into(),
+        vendor: vendor.into(),
+        kind: kind.into(),
+        link: None,
+        offered_w: None,
+        supplies_w: None,
+        battery: None,
+        note: None,
+        guessed: false,
+        last_known_on_port: None,
+        state: "powered".into(),
+        children,
+        detail: Some(detail(usb_id, serial)),
+        vid: 0,
+        pid: 0,
+        name_rank: 1,
+        serial: serial.into(),
+        location: 0,
+        is_hub: kind == "hub",
+        raw_vendor: vendor.into(),
+        child_limit_ma: None,
+        link_bps: bps,
+        seen_max_bps: bps,
+    };
+    let hub = mk(
+        "Anker USB-C Hub Device", "Anker", "hub", 5_000_000_000,
+        "2109:0817", "", vec![
+            mk("USB3.0 Card Reader", "Generic", "card", 5_000_000_000,
+               "05e3:0749", "000000001539", vec![]),
+            mk("Kindle", "Amazon", "reader", 480_000_000,
+               "1949:0324", "G001", vec![]),
+        ],
+    );
+    let display = mk("Studio Display", "Apple Inc.", "display", 0,
+                     "0000:0000", "", vec![hub]);
+    ports[p1].devices = vec![display];
+    ports
+}
+
+#[test]
+fn explain_link_reaches_a_device_behind_a_hub_and_reports_its_path() {
+    let memory = Memory::default();
+    let snap = snap_of(hub_on_usbc1());
+
+    let out = port_map::mcp::explain_link_for(&snap, &memory, "USB-C 1", Some("05e3:0749")).unwrap();
+    let rows = out["ports"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "only the filtered device: {out}");
+    let r = &rows[0];
+    assert_eq!(r["device"], "USB3.0 Card Reader");
+    // Its own speed, not the display's (which has none) or the hub's.
+    assert_eq!(r["negotiated_bps"], 5_000_000_000i64, "{r}");
+    assert_eq!(r["negotiated"], "5 Gb/s");
+    // The path names the display and the hub it sits behind.
+    let path: Vec<&str> = r["path"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    assert_eq!(path, vec!["Studio Display", "Anker USB-C Hub Device"], "{r}");
+    assert_eq!(r["usb_id"], "05e3:0749");
+    assert_eq!(r["serial"], "000000001539");
+}
+
+#[test]
+fn explain_link_does_not_lend_the_hubs_link_to_a_slower_device_behind_it() {
+    let memory = Memory::default();
+    let snap = snap_of(hub_on_usbc1());
+
+    let out = port_map::mcp::explain_link_for(&snap, &memory, "USB-C 1", Some("1949:0324")).unwrap();
+    let r = &out["ports"][0];
+    assert_eq!(r["device"], "Kindle");
+    // The hub runs at 5 Gb/s and the Kindle at 480 Mb/s: the Kindle's row must be its own.
+    assert_eq!(r["negotiated_bps"], 480_000_000i64, "{r}");
+    assert_eq!(r["negotiated"], "480 Mb/s");
+}
+
+#[test]
+fn explain_link_returns_every_candidate_when_a_usb_id_matches_more_than_one() {
+    let memory = Memory::default();
+    let mut ports = hub_on_usbc1();
+    // A second device with the same USB id, on a different port.
+    let p3 = ports.iter().position(|p| p.kind == "USB-C" && p.number == 3).unwrap();
+    ports[p3].devices[0].detail.as_mut().unwrap().usb_id = "05e3:0749".into();
+    ports[p3].devices[0].detail.as_mut().unwrap().serial = "OTHER".into();
+    let snap = snap_of(ports);
+
+    let out = port_map::mcp::explain_link_for(&snap, &memory, "all", Some("05e3:0749")).unwrap();
+    let rows = out["ports"].as_array().unwrap();
+    assert_eq!(rows.len(), 2, "both candidates, not one picked silently: {out}");
+    assert!(out["note"].as_str().unwrap().contains("2 devices carry usb_id 05e3:0749"));
+    assert!(out["note"].as_str().unwrap().contains("pass `serial`"));
+
+    // A serial narrows it to one.
+    let one = port_map::mcp::explain_link_where(&snap, &memory, "all", Some("05e3:0749"), Some("OTHER")).unwrap();
+    assert_eq!(one["ports"].as_array().unwrap().len(), 1, "{one}");
+}
+
+#[test]
+fn explain_link_says_when_a_usb_id_is_not_attached() {
+    let memory = Memory::default();
+    let snap = snap_of(hub_on_usbc1());
+    let out = port_map::mcp::explain_link_for(&snap, &memory, "all", Some("ffff:ffff")).unwrap();
+    assert!(out["ports"].as_array().unwrap().is_empty(), "{out}");
+    assert!(out["note"].as_str().unwrap().contains("No device with usb_id ffff:ffff is attached"));
+}
+
+#[test]
+fn the_explain_tool_accepts_a_usb_id_filter() {
+    let list = rpc(r#"{"jsonrpc":"2.0","id":40,"method":"tools/list"}"#).unwrap();
+    let tools = list["result"]["tools"].as_array().unwrap();
+    let e = tools.iter().find(|t| t["name"] == "portmap_explain_link").unwrap();
+    let props = &e["inputSchema"]["properties"];
+    assert!(props.get("usb_id").is_some(), "{e}");
+    assert!(props.get("serial").is_some(), "{e}");
+    assert!(e["inputSchema"]["required"].is_null(), "filters stay optional");
+    let desc = e["inputSchema"]["properties"]["usb_id"]["description"].as_str().unwrap();
+    assert!(desc.contains("path"), "{desc}");
+}

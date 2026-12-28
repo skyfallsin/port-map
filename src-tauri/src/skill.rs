@@ -100,7 +100,10 @@ claim that a device is charging.
 The explain-link tool takes `port` ("USB-C 3", a kind, or "all") and returns one row per
 device: `port_capabilities` (one entry per protocol the port supports - a Thunderbolt
 rating is not a USB speed), what the device negotiated, the fastest this exact device has
-been seen at, and a verdict. `faster_seen` means a faster link happened here before; it
+been seen at, and a verdict. Pass `usb_id` to explain one device, including one behind a
+hub: its row carries `path`, the chain of devices it sits behind, and its own negotiated
+speed rather than the hub's. When several devices share the id, every candidate comes
+back; pass `serial` to pick one. `faster_seen` means a faster link happened here before; it
 does not say what differed. `unknown` means the readings cannot isolate the cable, the
 device, or the port and path. It never names a cable.
 
