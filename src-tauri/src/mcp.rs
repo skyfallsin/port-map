@@ -170,6 +170,8 @@ pub fn switch_state() -> Value {
 
 /// Longest a caller may ask to wait. Bounded so a tool call always returns.
 const MAX_WAIT_SECS: u64 = 120;
+/// Longest a caller may ask the watcher to keep listening for a quiet spell after a change.
+const MAX_SETTLE_SECS: u64 = 30;
 /// How often the poller rescans while waiting.
 const POLL_EVERY: Duration = Duration::from_millis(250);
 
@@ -426,8 +428,22 @@ pub fn normalize_baseline(v: &Value) -> Result<Value, String> {
 ///
 /// There is no extra validating scan before polling: a selector is checked against the
 /// first view that comes back, so a short wait is never eaten by setup.
-fn wait_for_change(selector: &str, caller_baseline: Option<Value>, secs: u64, demo: bool) -> Value {
+pub fn wait_for_change(selector: &str, caller_baseline: Option<Value>, secs: u64, demo: bool) -> Value {
+    wait_for_change_settling(selector, caller_baseline, secs, 0, demo)
+}
+
+/// Wait for a change, and when `settle_secs` is set, keep listening until the selected ports
+/// have been unchanged for that long, collecting each change on the way. Omitting it (0)
+/// keeps the first-change behavior exactly.
+pub fn wait_for_change_settling(
+    selector: &str,
+    caller_baseline: Option<Value>,
+    secs: u64,
+    settle_secs: u64,
+    demo: bool,
+) -> Value {
     let bounded = secs.clamp(1, MAX_WAIT_SECS);
+    let settle = settle_secs.min(MAX_SETTLE_SECS);
     let started = Instant::now();
 
     let id = |p: &Value| format!("{} {}", p["kind"].as_str().unwrap_or("?"), p["number"]);
@@ -471,18 +487,44 @@ fn wait_for_change(selector: &str, caller_baseline: Option<Value>, secs: u64, de
     });
 
     let deadline = started + Duration::from_secs(bounded);
+    // With settling on, after the first change we keep listening until the view has held
+    // still for `settle` seconds, appending every change we see. `last_view` is the most
+    // recent one, and `last_change_at` is when it last differed.
+    let mut last_view = baseline_view.clone();
+    let mut changes: Vec<String> = Vec::new();
+    let mut last_change_at: Option<Instant> = None;
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left == Duration::ZERO {
-            return json!({
-                "changed": false,
+            let mut out = json!({
+                "changed": !changes.is_empty(),
                 "timed_out": true,
                 "waited_secs": bounded,
                 "selector": selector,
                 "baseline": baseline_view,
                 "after": Value::Null,
-                "changes": [],
+                "changes": changes,
             });
+            if !changes.is_empty() {
+                out["after"] = last_view.clone();
+            }
+            return out;
+        }
+        // While settling, stop once the view has held still long enough.
+        if let Some(at) = last_change_at {
+            let quiet = at.elapsed();
+            if quiet >= Duration::from_secs(settle) {
+                return json!({
+                    "changed": true,
+                    "timed_out": false,
+                    "settled": true,
+                    "waited_secs": started.elapsed().as_secs_f64(),
+                    "selector": selector,
+                    "changes": changes,
+                    "baseline": baseline_view,
+                    "after": last_view,
+                });
+            }
         }
         match rx.recv_timeout(left) {
             Ok(view) => {
@@ -492,22 +534,28 @@ fn wait_for_change(selector: &str, caller_baseline: Option<Value>, secs: u64, de
                 if let Some(problems) = mismatch_error(selector, &baseline_view, &view, &id) {
                     return json!({ "ok": false, "error": problems });
                 }
-                if view == baseline_view {
+                if view == last_view {
                     continue;
                 }
-                let changes = describe_changes(&baseline_view, &view);
-                if changes.is_empty() {
+                let new_changes = describe_changes(&last_view, &view);
+                last_view = view;
+                if new_changes.is_empty() {
                     continue;
                 }
-                return json!({
-                    "changed": true,
-                    "timed_out": false,
-                    "waited_secs": started.elapsed().as_secs_f64(),
-                    "selector": selector,
-                    "changes": changes,
-                    "baseline": baseline_view,
-                    "after": view,
-                });
+                changes.extend(new_changes);
+                last_change_at = Some(Instant::now());
+                if settle == 0 {
+                    // Today's behavior: the first change returns immediately.
+                    return json!({
+                        "changed": true,
+                        "timed_out": false,
+                        "waited_secs": started.elapsed().as_secs_f64(),
+                        "selector": selector,
+                        "changes": changes,
+                        "baseline": baseline_view,
+                        "after": last_view,
+                    });
+                }
             }
             Err(_) => continue,
         }
@@ -567,14 +615,14 @@ Do these three things:
 3. Call portmap_snapshot once to confirm it works. That first call also switches Port Map's
    agent connection on, so the app shows "AI agent connected" from then on.
 
-It offers four read-only tools:
+It offers six read-only tools:
 
 - portmap_snapshot         - the whole map: the Mac's battery, every port and its devices, plus Bluetooth
 - portmap_ports            - the ports only
 - portmap_devices          - a flat list of every device with its port, link speed, fastest speed seen, power and battery, plus whether its name is only remembered from that port
 - portmap_wait_for_change  - a bounded wait for a port's devices to change, with before and after
 - portmap_link_history     - what this exact device has negotiated before: which port, how fast, when
-- portmap_explain_link     - why a device is at the link speed it is: port rating, negotiated speed, and what is provable
+- portmap_explain_link     - why a device is at the link speed it is: each protocol the port supports, negotiated speed, and what is provable
 
 Use it to answer questions about ports, cables, link speeds and charging. Do not try to change any hardware or settings: it is read-only."#)
 }
@@ -598,7 +646,7 @@ fn tools() -> Value {
         },
         {
             "name": "portmap_wait_for_change",
-            "description": "Wait for something to change on one port (or all of them), then return the before and after plus a plain-words list of what changed. Returns on device attach or detach, USB enumeration of a device, or a device's negotiated link speed changing. Ignores the clock and battery percentages. Always returns within the timeout; timed_out true means nothing changed. Read-only.",
+            "description": "Wait for something to change on one port (or all of them), then return the before and after plus a plain-words list of what changed. Returns on device attach or detach, USB enumeration of a device, or a device's negotiated link speed changing. Ignores the clock and battery percentages. Always returns within the timeout; timed_out true means nothing changed. With settle_secs set, keep listening after the first change until the ports hold still for that long, collecting every change in order so a device that goes quiet and comes back is reported as both events. Read-only.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -615,6 +663,12 @@ fn tools() -> Value {
                     "baseline": {
                         "type": "object",
                         "description": "Optional. The `after` or `baseline` view from an earlier call, or that view as a JSON string, to compare against instead of scanning at call start. Omit to take a fresh baseline. Must cover the same ports as `port`."
+                    },
+                    "settle_secs": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": MAX_SETTLE_SECS,
+                        "description": "Optional. After the first change, keep listening until the selected ports have held still for this many seconds, collecting every change in order and returning the settled state. Clamped to 1..30. Omit (or 0) to return on the first change, as before."
                     }
                 },
                 "additionalProperties": false
@@ -994,10 +1048,11 @@ fn run_tool(name: &str, args: &Value) -> Result<Value, String> {
                 .get("timeout_secs")
                 .and_then(|v| v.as_u64())
                 .unwrap_or(20);
+            let settle = args.get("settle_secs").and_then(|v| v.as_u64()).unwrap_or(0);
             // Keep any supplied baseline; normalize_baseline rejects shapes it cannot use
             // rather than dropping them and quietly comparing against a fresh scan.
             let baseline = args.get("baseline").cloned().filter(|b| !b.is_null());
-            let out = wait_for_change(port, baseline, secs, false);
+            let out = wait_for_change_settling(port, baseline, secs, settle, false);
             if out.get("ok") == Some(&Value::Bool(false)) {
                 return Err(out["error"].as_str().unwrap_or("bad selector").to_string());
             }

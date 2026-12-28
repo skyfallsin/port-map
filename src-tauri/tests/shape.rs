@@ -1106,3 +1106,32 @@ fn explain_link_reports_an_empty_port_and_a_device_with_no_link() {
     assert!(text.contains("no data link"), "{text}");
     assert_eq!(quiet["negotiated_bps"], 0, "{quiet}");
 }
+
+// ---------- settle_secs ----------
+
+#[test]
+fn wait_tool_offers_an_optional_bounded_settle_secs() {
+    let list = rpc(r#"{"jsonrpc":"2.0","id":20,"method":"tools/list"}"#).unwrap();
+    let tools = list["result"]["tools"].as_array().unwrap();
+    let w = tools.iter().find(|t| t["name"] == "portmap_wait_for_change").unwrap();
+    let p = &w["inputSchema"]["properties"]["settle_secs"];
+    assert!(p.is_object(), "settle_secs is offered: {p}");
+    assert_eq!(p["maximum"], 30);
+    assert_eq!(p["minimum"], 1);
+    assert!(w["inputSchema"]["required"].is_null(), "settle_secs stays optional");
+}
+
+#[test]
+fn settle_omitted_keeps_the_first_change_behavior() {
+    // No settle: the same call shape as before must behave the same, and time out
+    // cleanly when nothing changes rather than waiting for a quiet spell.
+    let started = std::time::Instant::now();
+    let out = rpc(r#"{"jsonrpc":"2.0","id":21,"method":"tools/call","params":{"name":"portmap_wait_for_change","arguments":{"port":"USB-C 3","timeout_secs":1}}}"#).unwrap();
+    let body: serde_json::Value =
+        serde_json::from_str(out["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(body["changed"], false, "{body}");
+    assert_eq!(body["timed_out"], true, "{body}");
+    // No "settled" marker in the pre-existing shape.
+    assert!(body.get("settled").is_none(), "{body}");
+    assert!(started.elapsed().as_secs_f64() < 15.0);
+}

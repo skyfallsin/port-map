@@ -84,6 +84,11 @@ changes, and returns the before and after plus a plain list of what changed. It 
 the clock and battery percentages, and always returns within the timeout: `timed_out`
 true means nothing changed. It never guesses an identity it has no evidence for.
 
+Pass `settle_secs` (1..30) to keep watching after the first change until the ports hold
+still for that long. Every change is collected in order, so a device that goes quiet and
+comes back reads as both events with the settled state at the end. Omit it to return on
+the first change.
+
 The explain-link tool takes `port` ("USB-C 3", a kind, or "all") and returns one row per
 device: `port_capabilities` (one entry per protocol the port supports - a Thunderbolt
 rating is not a USB speed), what the device negotiated, the fastest this exact device has
