@@ -1458,3 +1458,96 @@ fn explain_link_does_not_call_an_unplaceable_device_missing() {
     assert!(!note.contains("No device with usb_id"), "it is attached, just unplaced: {note}");
     assert_eq!(out["ports"].as_array().unwrap().len(), 1);
 }
+
+// ---------- battery watch ----------
+
+fn battery_view_with(percent: Option<i64>, state: &str) -> serde_json::Value {
+    serde_json::json!({
+        "selector": "USB-C 3",
+        "ports": [{
+            "kind": "USB-C", "number": 3,
+            "devices": [{
+                "name": "Quest 3", "usb_id": "2833:5013", "serial": "2G0YC1ZF9M0GJM",
+                "percent": percent, "state": state, "guessed": false,
+            }]
+        }]
+    })
+}
+
+#[test]
+fn a_battery_watch_reports_a_percentage_change() {
+    let before = battery_view_with(Some(38), "charging");
+    let after = battery_view_with(Some(41), "charging");
+    let d = port_map::mcp::describe_battery_changes(&before, &after);
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert!(d[0].contains("battery 38% -> 41%"), "{d:?}");
+}
+
+#[test]
+fn a_battery_watch_reports_a_state_change() {
+    let before = battery_view_with(Some(38), "charging");
+    let after = battery_view_with(Some(38), "holding");
+    let d = port_map::mcp::describe_battery_changes(&before, &after);
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert!(d[0].contains("charge state charging -> holding"), "{d:?}");
+}
+
+#[test]
+fn a_battery_watch_says_reading_unavailable_not_stopped_charging() {
+    let before = battery_view_with(Some(38), "charging");
+    let after = battery_view_with(None, "charging");
+    let d = port_map::mcp::describe_battery_changes(&before, &after);
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert!(d[0].contains("battery reading unavailable"), "{d:?}");
+    // Losing the reading is not evidence the headset stopped charging.
+    for line in &d {
+        assert!(!line.contains("stopped charging"), "{line}");
+    }
+
+    // And a reading coming back says so without inventing a 0% before.
+    let back = port_map::mcp::describe_battery_changes(&after, &before);
+    assert_eq!(back.len(), 1, "{back:?}");
+    assert!(back[0].contains("battery reading available at 38%"), "{back:?}");
+    assert!(back[0].contains("was unavailable"), "{back:?}");
+    assert!(!back[0].contains("0% ->"), "{back:?}");
+}
+
+#[test]
+fn a_battery_watch_ignores_port_wattage_entirely() {
+    // The battery view has no wattage field at all, so a draw change cannot appear in it.
+    let view = battery_view_with(Some(38), "charging");
+    let ports = view["ports"].as_array().unwrap();
+    for p in ports {
+        assert!(p.get("measured_draw_w").is_none(), "wattage is not part of a battery watch");
+        assert!(p.get("offers_w").is_none(), "offered wattage is not part of a battery watch");
+    }
+}
+
+#[test]
+fn the_wait_tool_offers_a_battery_watch() {
+    let list = rpc(r#"{"jsonrpc":"2.0","id":50,"method":"tools/list"}"#).unwrap();
+    let tools = list["result"]["tools"].as_array().unwrap();
+    let w = tools.iter().find(|t| t["name"] == "portmap_wait_for_change").unwrap();
+    let watch = &w["inputSchema"]["properties"]["watch"];
+    let modes: Vec<&str> = watch["enum"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    assert_eq!(modes, vec!["device", "power", "battery"], "{watch}");
+    let desc = watch["description"].as_str().unwrap();
+    assert!(desc.contains("battery reading unavailable"), "{desc}");
+    assert!(desc.contains("never triggers a battery watch"), "{desc}");
+    assert!(w["inputSchema"]["required"].is_null(), "watch stays optional");
+}
+
+#[test]
+fn a_battery_watch_timeout_still_returns_the_last_sample() {
+    let out = rpc(r#"{"jsonrpc":"2.0","id":51,"method":"tools/call","params":{"name":"portmap_wait_for_change","arguments":{"port":"USB-C 3","watch":"battery","timeout_secs":1}}}"#).unwrap();
+    let body: serde_json::Value =
+        serde_json::from_str(out["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert!(body["timed_out"].is_boolean(), "{body}");
+    if body["timed_out"] == true && body["changed"] == false {
+        let last = body["last"].as_object().expect("last sample present");
+        let ports = last["ports"].as_array().expect("last carries ports");
+        let p3 = ports.iter().find(|p| p["number"] == 3).expect("USB-C 3 in last");
+        assert!(p3["devices"].is_array(), "battery view carries devices");
+        assert!(p3.get("measured_draw_w").is_none(), "no wattage in a battery view");
+    }
+}

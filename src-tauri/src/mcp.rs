@@ -480,6 +480,101 @@ pub fn describe_power_changes(before: &Value, after: &Value) -> Vec<String> {
     diffs
 }
 
+
+/// What a battery watch compares: each device's reported battery percentage and charge
+/// state, and nothing else. Port wattage is deliberately absent, so a draw change cannot
+/// wake a battery watch.
+pub fn port_battery_state(p: &scan::Port) -> Value {
+    fn dev(d: &scan::Device) -> Value {
+        let detail = d.detail.as_ref();
+        json!({
+            "name": d.name,
+            "usb_id": detail.map(|x| x.usb_id.clone()),
+            "serial": detail.map(|x| x.serial.clone()),
+            "percent": d.battery.as_ref().map(|b| b.percent),
+            "state": d.state,
+            "guessed": d.guessed,
+        })
+    }
+    fn walk(d: &scan::Device, out: &mut Vec<Value>) {
+        out.push(dev(d));
+        for c in &d.children {
+            walk(c, out);
+        }
+    }
+    let mut devices = Vec::new();
+    for d in &p.devices {
+        walk(d, &mut devices);
+    }
+    json!({
+        "kind": p.kind,
+        "number": p.number,
+        "devices": devices,
+    })
+}
+
+pub fn battery_view(snap: &scan::Snapshot, selector: &str) -> Result<Value, String> {
+    let ports = select_ports(snap, selector)?;
+    Ok(json!({
+        "selector": selector,
+        "ports": ports.iter().map(|p| port_battery_state(p)).collect::<Vec<_>>(),
+    }))
+}
+
+/// Changes in reported battery percentage or charge state. A device that stops
+/// reporting battery data reads as "battery reading unavailable", never "stopped
+/// charging": losing a reading is not evidence of losing charge.
+pub fn describe_battery_changes(before: &Value, after: &Value) -> Vec<String> {
+    let mut diffs = Vec::new();
+    let label = |p: &Value| format!("{} {}", p["kind"].as_str().unwrap_or("?"), p["number"]);
+    let bports = before["ports"].as_array().cloned().unwrap_or_default();
+    let aports = after["ports"].as_array().cloned().unwrap_or_default();
+    for bp in &bports {
+        let port = label(bp);
+        let Some(ap) = aports.iter().find(|p| label(p) == port) else { continue };
+        let bdevs = bp["devices"].as_array().cloned().unwrap_or_default();
+        let adevs = ap["devices"].as_array().cloned().unwrap_or_default();
+        let id_of = |d: &Value| -> String {
+            if let Some(s) = d["serial"].as_str() {
+                if !s.is_empty() {
+                    return format!("serial:{s}");
+                }
+            }
+            if let Some(u) = d["usb_id"].as_str() {
+                if !u.is_empty() {
+                    return format!("usb:{u}:{}", d["name"].as_str().unwrap_or(""));
+                }
+            }
+            format!("name:{}", d["name"].as_str().unwrap_or("?"))
+        };
+        for bd in &bdevs {
+            let id = id_of(bd);
+            let Some(ad) = adevs.iter().find(|d| id_of(d) == id) else { continue };
+            let name = ad["name"].as_str().unwrap_or("?").to_string();
+            let b = bd["percent"].as_i64();
+            let a = ad["percent"].as_i64();
+            let bs = bd["state"].as_str().unwrap_or("");
+            let as_ = ad["state"].as_str().unwrap_or("");
+            match (b, a) {
+                (Some(x), Some(y)) if x != y => {
+                    diffs.push(format!("port {port}: {name} battery {x}% -> {y}%"));
+                }
+                (None, Some(y)) => {
+                    diffs.push(format!("port {port}: {name} battery reading available at {y}% (was unavailable)"));
+                }
+                (Some(_), None) => {
+                    diffs.push(format!("port {port}: {name} battery reading unavailable"));
+                }
+                _ => {}
+            }
+            if bs != as_ && b.is_some() && a.is_some() {
+                diffs.push(format!("port {port}: {name} charge state {bs} -> {as_}"));
+            }
+        }
+    }
+    diffs
+}
+
 /// Wait for a change on the selected ports, or time out. The scan runs on a worker
 /// thread so this returns on time even if a scan is slow to answer.
 ///
@@ -503,8 +598,9 @@ pub fn wait_for_change_settling(
 }
 
 /// `watch` selects what counts as a change: "device" (the default: attach, detach,
-/// enumeration, link speed) or "power" (the measured draw on the port). A power watch
-/// compares only measured draw and its absence, so a device attaching does not wake it.
+/// enumeration, link speed), "power" (the measured draw on the port), or "battery"
+/// (each device's reported charge percentage and state). Each watch compares only its
+/// own fields, so an unrelated change cannot wake it.
 pub fn wait_for_change_watching(
     selector: &str,
     caller_baseline: Option<Value>,
@@ -516,10 +612,12 @@ pub fn wait_for_change_watching(
     let bounded = secs.clamp(1, MAX_WAIT_SECS);
     let settle = settle_secs.min(MAX_SETTLE_SECS);
     let power_only = watch.eq_ignore_ascii_case("power");
-    if !power_only && !watch.is_empty() && !watch.eq_ignore_ascii_case("device") {
+    let battery_only = watch.eq_ignore_ascii_case("battery");
+    let device_only = watch.is_empty() || watch.eq_ignore_ascii_case("device");
+    if !(power_only || battery_only || device_only) {
         return json!({
             "ok": false,
-            "error": format!("watch must be \"device\" or \"power\", not {watch:?}. Omit it to watch devices."),
+            "error": format!("watch must be \"device\", \"power\" or \"battery\", not {watch:?}. Omit it to watch devices."),
         });
     }
     let started = Instant::now();
@@ -540,6 +638,8 @@ pub fn wait_for_change_watching(
             let snap = scan::snapshot(demo);
             let got = if power_only {
                 power_view(&snap, selector)
+            } else if battery_only {
+                battery_view(&snap, selector)
             } else {
                 watch_view(&snap, selector)
             };
@@ -564,6 +664,8 @@ pub fn wait_for_change_watching(
             let snap = scan::snapshot(demo);
             let got = if power_only {
                 power_view(&snap, &sel)
+            } else if battery_only {
+                battery_view(&snap, &sel)
             } else {
                 watch_view(&snap, &sel)
             };
@@ -635,6 +737,8 @@ pub fn wait_for_change_watching(
                 }
                 let new_changes = if power_only {
                     describe_power_changes(&last_view, &view)
+                } else if battery_only {
+                    describe_battery_changes(&last_view, &view)
                 } else {
                     describe_changes(&last_view, &view)
                 };
@@ -756,8 +860,8 @@ fn tools() -> Value {
                     },
                     "watch": {
                         "type": "string",
-                        "enum": ["device", "power"],
-                        "description": "What counts as a change. \"device\" (the default) watches attach, detach, enumeration and link speed. \"power\" watches only the measured draw on the port: it reports a change when the draw moves by at least 1 W, or when a reading appears or disappears. A port measured at 0 W is a reading; a port macOS did not report is null, and the two are described differently. Offered wattage is kept separate and is not a reading of draw. It does not call a device charging."
+                        "enum": ["device", "power", "battery"],
+                        "description": "What counts as a change. \"device\" (the default) watches attach, detach, enumeration and link speed. \"power\" watches only the measured draw on the port: it reports a change when the draw moves by at least 1 W, or when a reading appears or disappears. A port measured at 0 W is a reading; a port macOS did not report is null, and the two are described differently. Offered wattage is kept separate and is not a reading of draw. \"battery\" watches each device's reported charge percentage and charge state; losing the reading reads as \"battery reading unavailable\", never \"stopped charging\". Port wattage alone never triggers a battery watch."
                     },
                     "timeout_secs": {
                         "type": "integer",

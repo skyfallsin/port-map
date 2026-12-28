@@ -89,6 +89,11 @@ still for that long. Every change is collected in order, so a device that goes q
 comes back reads as both events with the settled state at the end. Omit it to return on
 the first change.
 
+Set `watch` to "battery" to watch each device's reported charge percentage and charge
+state instead of the devices. Losing a battery reading says "battery reading
+unavailable", never "stopped charging" - a lost reading is not evidence of lost charge -
+and port wattage alone never triggers a battery watch.
+
 Set `watch` to "power" to watch only the measured draw on the port instead of the
 devices. It reports a change when the draw moves by at least 1 W, or when a reading
 appears or disappears, with the before and after in watts. On a timeout the result still
