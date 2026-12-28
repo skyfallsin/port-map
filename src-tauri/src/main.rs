@@ -114,6 +114,7 @@ fn main() {
     }
     // `port-map --mcp-status` prints the switch as the window shows it.
     if args.iter().any(|a| a == "--mcp-status") {
+        port_map::mcp::sync_pi_timeout();
         println!("{}", port_map::mcp::switch_state());
         return;
     }

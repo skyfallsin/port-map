@@ -1730,3 +1730,40 @@ fn no_gaps_list_without_the_interval() {
     assert!(body.get("sampling_gaps").is_none(), "no sampling, no gaps list: {body}");
     assert!(body.get("samples").is_none());
 }
+
+// ---------- Pi entry timeout ----------
+
+#[test]
+fn the_pi_entry_sets_its_own_timeout_so_a_long_wait_can_return() {
+    // A wait may run up to MAX_WAIT_SECS, but Pi's default per-request timeout is 60s.
+    // The entry carries its own timeout so the tool returns its result instead of being
+    // cut off first. Only the port-map entry's field is written.
+    let dir = std::env::temp_dir().join(format!("pm-pi-timeout-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join(".pi/agent")).unwrap();
+    let cfg = dir.join(".pi/agent/mcp.json");
+    std::fs::write(
+        &cfg,
+        r#"{"mcpServers":{"port-map":{"command":"/x/port-map","args":["--mcp"],"enabled":true},"other":{"command":"/y"}}}"#,
+    )
+    .unwrap();
+
+    // The timeout is written by the binary that runs with this HOME.
+    let exe = env!("CARGO_BIN_EXE_port-map");
+    let out = std::process::Command::new(exe)
+        .arg("--mcp-status")
+        .env("HOME", &dir)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{:?}", String::from_utf8_lossy(&out.stderr));
+
+    let text = std::fs::read_to_string(&cfg).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let pm = &v["mcpServers"]["port-map"];
+    assert_eq!(pm["timeout"].as_u64(), Some(180), "port-map carries its own timeout: {pm}");
+    assert_eq!(pm["enabled"], true, "enabled stays as it was: {pm}");
+    // Another server is untouched.
+    assert_eq!(v["mcpServers"]["other"]["command"], "/y", "{v}");
+    assert!(v["mcpServers"]["other"].get("timeout").is_none(), "{v}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
