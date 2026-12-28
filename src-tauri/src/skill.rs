@@ -147,9 +147,11 @@ progress notification, so a wait long enough that a 60-second timeout could fire
 reports progress while it is still blocked, and the answer comes back before the client
 gives up. Short waits send no progress and keep the plain reply.
 
-Into the port-map entry in Pi's mcp.json the app also writes one field of its own:
-"timeout": 180, so a client that does not use progress still waits long enough. No other
-key in the file is written.
+Into the port-map entry in Pi's mcp.json the app also writes its own timeout in both
+spellings a client might read: "timeout": 180 (seconds) and "requestTimeoutMs": 180000
+(milliseconds). A gateway that passes its own timeout to the MCP SDK names the field the
+second way and otherwise falls back to its 60-second default, and it only resets on
+progress when a caller asks for that. No other key in the file is written.
 
 The server is off until an agent calls one of its tools; that first call turns it on by
 itself. Until then, `{exe} --json` works directly.

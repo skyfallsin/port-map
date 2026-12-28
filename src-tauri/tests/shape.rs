@@ -1825,9 +1825,18 @@ fn the_pi_entry_sets_its_own_timeout_so_a_long_wait_can_return() {
     let v: serde_json::Value = serde_json::from_str(&text).unwrap();
     let pm = &v["mcpServers"]["port-map"];
     assert_eq!(pm["timeout"].as_u64(), Some(180), "port-map carries its own timeout: {pm}");
+    // A gateway that forwards its own timeout to the MCP SDK names the field
+    // requestTimeoutMs and reads milliseconds. Both are written; each reader ignores
+    // the other.
+    assert_eq!(
+        pm["requestTimeoutMs"].as_u64(),
+        Some(180_000),
+        "port-map also carries the millisecond form: {pm}"
+    );
     assert_eq!(pm["enabled"], true, "enabled stays as it was: {pm}");
     // Another server is untouched.
     assert_eq!(v["mcpServers"]["other"]["command"], "/y", "{v}");
     assert!(v["mcpServers"]["other"].get("timeout").is_none(), "{v}");
+    assert!(v["mcpServers"]["other"].get("requestTimeoutMs").is_none(), "{v}");
     let _ = std::fs::remove_dir_all(&dir);
 }

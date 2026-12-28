@@ -78,6 +78,7 @@ fn sync_pi_entry(on: bool) {
     // must be able to return its own result instead of being cut off first. Only this
     // entry's own field is set; no other key in the file is touched.
     obj.insert("timeout".into(), json!(PI_ENTRY_TIMEOUT_SECS));
+    obj.insert("requestTimeoutMs".into(), json!(PI_ENTRY_TIMEOUT_MS));
     if let Ok(out) = serde_json::to_string_pretty(&v) {
         let _ = std::fs::write(&p, out + "\n");
     }
@@ -97,10 +98,13 @@ pub fn sync_pi_timeout() {
     else {
         return;
     };
-    if obj.get("timeout").and_then(|t| t.as_u64()) == Some(PI_ENTRY_TIMEOUT_SECS) {
+    if obj.get("timeout").and_then(|t| t.as_u64()) == Some(PI_ENTRY_TIMEOUT_SECS)
+        && obj.get("requestTimeoutMs").and_then(|t| t.as_u64()) == Some(PI_ENTRY_TIMEOUT_MS)
+    {
         return;
     }
     obj.insert("timeout".into(), json!(PI_ENTRY_TIMEOUT_SECS));
+    obj.insert("requestTimeoutMs".into(), json!(PI_ENTRY_TIMEOUT_MS));
     if let Ok(out) = serde_json::to_string_pretty(&v) {
         let _ = std::fs::write(&p, out + "\n");
     }
@@ -202,6 +206,14 @@ const MAX_SETTLE_SECS: u64 = 30;
 /// The per-request timeout given to this server's entry in Pi's config, so a wait longer
 /// than Pi's 60s default can still return its result rather than being timed out.
 const PI_ENTRY_TIMEOUT_SECS: u64 = 180;
+
+/// The same limit for clients that name the field `requestTimeoutMs` in milliseconds.
+/// A gateway that passes its own timeout to the MCP SDK, such as Pi's mcp extension,
+/// reads that field and otherwise falls back to the SDK default of 60 seconds. Its own
+/// progress resets are off unless a caller asks for them, so a progress notification
+/// does not extend the wait there. Both fields are written on the same entry, and each
+/// reader ignores the other.
+const PI_ENTRY_TIMEOUT_MS: u64 = PI_ENTRY_TIMEOUT_SECS * 1000;
 /// Longest gap between power samples in the opt-in series. Bounded so a caller cannot ask
 /// for a sample rate that would make the series useless.
 const MAX_SAMPLE_INTERVAL_SECS: u64 = 60;
