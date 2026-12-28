@@ -2,7 +2,7 @@
 // when/if/else, slots, state) lives in resolve.mjs; this file only turns a
 // resolved tree into real DOM. Other stacks (React, Vue, Lit) have their own
 // equally-thin renderer over the same resolved tree.
-import { resolveTree, stackStyle, coerce } from "./resolve.mjs";
+import { resolveTree, stackStyle, applyChildSizing, coerce } from "./resolve.mjs";
 
 function el(tag, props = {}, children = []) {
   const node = document.createElement(tag);
@@ -38,7 +38,10 @@ function stack(type, props, childEls) {
     ensureStackAtRule(n);
     classes.push(`dk-stackat-${n}`);
   }
-  return el("div", { class: classes.join(" "), style: stackStyle(type, props) }, childEls);
+  const node = el("div", { class: classes.join(" "), style: stackStyle(type, props) }, childEls);
+  const dir = type === "hstack" ? "row" : "column";
+  for (const c of childEls) applyChildSizing(c, dir);
+  return node;
 }
 
 // Walk a resolved node (or array) into DOM.
@@ -63,6 +66,9 @@ function walk(r, adapter, ctx) {
   }
 
   if (element && element.dataset) {
+    if (r.id != null) element.dataset.dkid = r.id;
+    if (r.props && r.props.width != null) element.dataset.dkW = String(r.props.width);
+    if (r.props && r.props.height != null) element.dataset.dkH = String(r.props.height);
     if (r.action) element.dataset.action = r.action;
     if (r.set) element.dataset.set = r.set;
   }

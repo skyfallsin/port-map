@@ -12,7 +12,7 @@
 export function resolveTree(node, ctx = {}, scope = null) {
   if (!node) return null;
   if (node.type === "__root__") {
-    return { type: "__root__", props: {}, children: resolveChildren(node.children, ctx, scope), slots: {}, action: null, set: null };
+    return { type: "__root__", id: node.id != null ? node.id : null, props: {}, children: resolveChildren(node.children, ctx, scope), slots: {}, action: null, set: null };
   }
   const props = node.props || {};
 
@@ -37,6 +37,7 @@ export function resolveTree(node, ctx = {}, scope = null) {
   const { out, slots } = groupChildren(node.children || [], ctx, scope);
   return {
     type: node.type,
+    id: node.id != null ? node.id : null,
     props: rprops,
     children: out,
     slots,
@@ -136,5 +137,42 @@ export function stackStyle(type, props) {
     justifyContent: props.justify || "flex-start",
   };
   if (props.wrap) style.flexWrap = "wrap";
+  const pad = padStyle(props);
+  if (pad) style.padding = pad;
   return style;
+}
+
+// Figma-style padding: `padding` (all sides) or padTop/padRight/padBottom/padLeft.
+export function padStyle(props) {
+  const n = (v) => (v == null ? null : (/^-?\d+(\.\d+)?$/.test(String(v)) ? `${v}px` : String(v)));
+  if (props.padding != null) return n(props.padding);
+  const t = props.padTop, r = props.padRight, b = props.padBottom, l = props.padLeft;
+  if (t == null && r == null && b == null && l == null) return null;
+  return [t, r, b, l].map((v) => n(v) || "0").join(" ");
+}
+
+// Figma-style sizing modes. A child's width/height is "fill", "hug", or px.
+// `dir` is the parent stack's direction ("row"|"column"); fill/hug differ per axis.
+export function applyChildSizing(node, dir) {
+  if (!node || !node.style) return;
+  const mainIsWidth = dir === "row";
+  const w = node.dataset ? node.dataset.dkW : null;
+  const h = node.dataset ? node.dataset.dkH : null;
+  if (w != null && w !== "") sizeAxis(node, w, "width", mainIsWidth);
+  if (h != null && h !== "") sizeAxis(node, h, "height", !mainIsWidth);
+}
+function sizeAxis(node, mode, axis, isMain) {
+  if (mode === "fill") {
+    if (isMain) node.style.flex = "1 1 0";
+    else { node.style.alignSelf = "stretch"; node.style[axis] = "auto"; }
+  } else if (mode === "hug") {
+    if (isMain) node.style.flex = "0 0 auto";
+    else node.style.alignSelf = "flex-start";
+    node.style[axis] = axis === "width" ? "fit-content" : "auto";
+  } else {
+    const px = `${Number(mode)}px`;
+    node.style[axis] = px;
+    if (isMain) node.style.flex = `0 0 ${px}`;
+    else node.style.flexShrink = "0";
+  }
 }
