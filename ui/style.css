@@ -65,6 +65,7 @@ main { flex: 1; }
 .mcp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .agent-btn[aria-checked="true"] { color: var(--charging); border-color: var(--charging); }
 .agent-btn[aria-checked="true"] .mcp-dot { background: var(--charging); }
+.agent-btn[aria-checked="false"] .mcp-dot { display: none; }
 
 /* State colour is set once on the element and read by the ring, the wire and the text. */
 .charging, .full { --state: var(--charging); }

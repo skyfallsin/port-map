@@ -522,7 +522,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") openMenu(f
 function paintMcp(state) {
   const on = !!state.enabled;
   agentBtn.setAttribute("aria-checked", String(on));
-  agentBtn.querySelector(".mcp-label").textContent = on ? "AI Agents can connect" : "AI Agents can't connect";
+  agentBtn.querySelector(".mcp-label").textContent = on ? "AI agent connected" : "Connect your AI agent";
   mcpBtn.textContent = on ? "Disconnect agents" : "Connect agents";
 }
 

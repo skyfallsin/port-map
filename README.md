@@ -33,11 +33,11 @@ To register it with Pi:
 
 (where `~/.local/bin/port-map` is a symlink to the built binary).
 
-The MCP server is off by default. One top-right **AI Agents** button carries the state and the
-actions. It reads **AI Agents can't connect** when off and turns green with **AI Agents can
-connect** when on. Its menu holds **Copy prompt**, **Install skill**, and **Connect agents** /
-**Disconnect agents**. Turning it on sets `enabled: true` on the `port-map` entry in Pi's
-`mcp.json` and turning it off sets it back, leaving every other server untouched. **Copy
+The MCP server is off by default. One top-right button carries the state and the actions. It
+reads **Connect your AI agent**, with no dot, and turns green with **AI agent connected** when
+a switch or agent turns it on. Its menu holds **Copy prompt**, **Install skill**, and **Connect
+agents** / **Disconnect agents**. Turning it on sets `enabled: true` on the `port-map` entry in
+Pi's `mcp.json` and turning it off sets it back, leaving every other server untouched. **Copy
 prompt** copies instructions to paste to any agent so it can register the server itself in
 whatever runtime it runs in. The first time an agent calls a tool the switch turns on by
 itself. From the command line: `--mcp-on`, `--mcp-off`, `--mcp-prompt`, `--mcp-status`.
