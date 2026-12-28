@@ -1530,7 +1530,7 @@ fn the_wait_tool_offers_a_battery_watch() {
     let w = tools.iter().find(|t| t["name"] == "portmap_wait_for_change").unwrap();
     let watch = &w["inputSchema"]["properties"]["watch"];
     let modes: Vec<&str> = watch["enum"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
-    assert_eq!(modes, vec!["device", "power", "battery"], "{watch}");
+    assert_eq!(modes, vec!["device", "power", "battery", "all"], "{watch}");
     let desc = watch["description"].as_str().unwrap();
     assert!(desc.contains("battery reading unavailable"), "{desc}");
     assert!(desc.contains("never triggers a battery watch"), "{desc}");
@@ -1550,4 +1550,87 @@ fn a_battery_watch_timeout_still_returns_the_last_sample() {
         assert!(p3["devices"].is_array(), "battery view carries devices");
         assert!(p3.get("measured_draw_w").is_none(), "no wattage in a battery view");
     }
+}
+
+// ---------- combined watch ----------
+
+#[test]
+fn the_all_watch_labels_each_event_with_its_type() {
+    let before = serde_json::json!({
+        "selector": "USB-C 3",
+        "ports": [{
+            "kind": "USB-C", "number": 3, "port": "USB-C 3",
+            "device": {
+                "kind": "USB-C", "number": 3, "connected": true, "offers_w": 15.0, "draw_w": 0.2,
+                "devices": [{"name": "Quest 3", "usb_id": "2833:5013", "serial": "S1",
+                             "kind": "headset", "link_bps": 480_000_000, "guessed": false,
+                             "children": []}]
+            },
+            "power": {"kind": "USB-C", "number": 3, "connected": true,
+                      "measured_draw_w": 0.2, "offers_w": 15.0},
+            "battery": {"kind": "USB-C", "number": 3, "devices": [
+                {"name": "Quest 3", "usb_id": "2833:5013", "serial": "S1",
+                 "percent": 38, "state": "charging", "guessed": false}]},
+        }]
+    });
+    let after = serde_json::json!({
+        "selector": "USB-C 3",
+        "ports": [{
+            "kind": "USB-C", "number": 3, "port": "USB-C 3",
+            "device": {
+                "kind": "USB-C", "number": 3, "connected": false, "offers_w": 15.0, "draw_w": 3.6,
+                "devices": []
+            },
+            "power": {"kind": "USB-C", "number": 3, "connected": false,
+                      "measured_draw_w": 3.6, "offers_w": 15.0},
+            "battery": {"kind": "USB-C", "number": 3, "devices": [
+                {"name": "Quest 3", "usb_id": "2833:5013", "serial": "S1",
+                 "percent": 41, "state": "charging", "guessed": false}]},
+        }]
+    });
+
+    let evs = port_map::mcp::describe_all_changes(&before, &after);
+    let types: Vec<&str> = evs.iter().map(|e| e["type"].as_str().unwrap()).collect();
+    assert!(types.contains(&"device"), "{evs:?}");
+    assert!(types.contains(&"power"), "{evs:?}");
+    assert!(types.contains(&"battery"), "{evs:?}");
+    for e in &evs {
+        assert_eq!(e["port"], "USB-C 3", "{e}");
+        assert!(!e["text"].as_str().unwrap().is_empty(), "{e}");
+    }
+    let bat = evs.iter().find(|e| e["type"] == "battery").unwrap();
+    assert!(bat["text"].as_str().unwrap().contains("battery 38% -> 41%"), "{bat}");
+    let pwr = evs.iter().find(|e| e["type"] == "power").unwrap();
+    assert!(pwr["text"].as_str().unwrap().contains("0.2 W -> 3.6 W"), "{pwr}");
+}
+
+#[test]
+fn the_all_watch_returns_a_timeline_with_shared_timestamps() {
+    let out = rpc(r#"{"jsonrpc":"2.0","id":60,"method":"tools/call","params":{"name":"portmap_wait_for_change","arguments":{"port":"USB-C 3","watch":"all","timeout_secs":1}}}"#).unwrap();
+    let body: serde_json::Value =
+        serde_json::from_str(out["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert!(body["timeline"].is_array(), "all watch carries a timeline: {body}");
+    // Every event in a timeline is stamped, so same-scan events can share a stamp.
+    for e in body["timeline"].as_array().unwrap() {
+        assert!(e["at_ms"].is_number(), "{e}");
+        assert!(e["type"].is_string(), "{e}");
+    }
+    // The single-mode shapes must not gain a timeline field.
+    let other = rpc(r#"{"jsonrpc":"2.0","id":61,"method":"tools/call","params":{"name":"portmap_wait_for_change","arguments":{"port":"USB-C 3","watch":"power","timeout_secs":1}}}"#).unwrap();
+    let ob: serde_json::Value =
+        serde_json::from_str(other["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert!(ob.get("timeline").is_none(), "single-mode watch unchanged: {ob}");
+}
+
+#[test]
+fn the_all_watch_keeps_the_single_mode_shapes_unchanged() {
+    let list = rpc(r#"{"jsonrpc":"2.0","id":62,"method":"tools/list"}"#).unwrap();
+    let tools = list["result"]["tools"].as_array().unwrap();
+    let w = tools.iter().find(|t| t["name"] == "portmap_wait_for_change").unwrap();
+    let modes: Vec<&str> = w["inputSchema"]["properties"]["watch"]["enum"]
+        .as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+    assert_eq!(modes, vec!["device", "power", "battery", "all"]);
+    let desc = w["inputSchema"]["properties"]["watch"]["description"].as_str().unwrap();
+    assert!(desc.contains("at_ms"), "{desc}");
+    assert!(desc.contains("share one stamp"), "{desc}");
 }

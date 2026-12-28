@@ -89,6 +89,10 @@ still for that long. Every change is collected in order, so a device that goes q
 comes back reads as both events with the settled state at the end. Omit it to return on
 the first change.
 
+Set `watch` to "all" to get one timeline of all three kinds in a single call. Each event
+is labelled with its type and stamped `at_ms`, milliseconds since the watch started;
+events seen in the same scan share one stamp, so no order is implied within a scan.
+
 Set `watch` to "battery" to watch each device's reported charge percentage and charge
 state instead of the devices. Losing a battery reading says "battery reading
 unavailable", never "stopped charging" - a lost reading is not evidence of lost charge -

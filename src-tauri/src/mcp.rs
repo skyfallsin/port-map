@@ -575,6 +575,51 @@ pub fn describe_battery_changes(before: &Value, after: &Value) -> Vec<String> {
     diffs
 }
 
+
+/// One view holding all three: the devices, the measured draw, and the batteries, per
+/// port. Used by watch:"all" so a single scan yields one combined reading.
+pub fn all_view(snap: &scan::Snapshot, selector: &str) -> Result<Value, String> {
+    let ports = select_ports(snap, selector)?;
+    let mut rows = Vec::new();
+    for p in ports {
+        let label = format!("{} {}", p.kind, p.number);
+        rows.push(json!({
+            "kind": p.kind,
+            "number": p.number,
+            "port": label,
+            "device": port_core(p),
+            "power": port_power_state(p),
+            "battery": port_battery_state(p),
+        }));
+    }
+    Ok(json!({ "selector": selector, "ports": rows }))
+}
+
+/// Changes across all three kinds, each labelled with its type so the caller can see
+/// which the Mac observed together. Events from the same scan share one timestamp, so
+/// nothing implies an order within a scan.
+pub fn describe_all_changes(before: &Value, after: &Value) -> Vec<Value> {
+    let mut out = Vec::new();
+    let bports = before["ports"].as_array().cloned().unwrap_or_default();
+    let aports = after["ports"].as_array().cloned().unwrap_or_default();
+    let bsel = before["selector"].clone();
+    let asel = after["selector"].clone();
+    let wrap = |sel: &Value, one: &Value| json!({ "selector": sel, "ports": [one.clone()] });
+    for bp in &bports {
+        let Some(ap) = aports.iter().find(|p| p["port"] == bp["port"]) else { continue };
+        let port = bp["port"].clone();
+        let mut push = |kind: &str, lines: Vec<String>| {
+            for text in lines {
+                out.push(json!({ "type": kind, "port": port, "text": text }));
+            }
+        };
+        push("device", describe_changes(&wrap(&bsel, &bp["device"]), &wrap(&asel, &ap["device"])));
+        push("power", describe_power_changes(&wrap(&bsel, &bp["power"]), &wrap(&asel, &ap["power"])));
+        push("battery", describe_battery_changes(&wrap(&bsel, &bp["battery"]), &wrap(&asel, &ap["battery"])));
+    }
+    out
+}
+
 /// Wait for a change on the selected ports, or time out. The scan runs on a worker
 /// thread so this returns on time even if a scan is slow to answer.
 ///
@@ -613,11 +658,12 @@ pub fn wait_for_change_watching(
     let settle = settle_secs.min(MAX_SETTLE_SECS);
     let power_only = watch.eq_ignore_ascii_case("power");
     let battery_only = watch.eq_ignore_ascii_case("battery");
+    let all_only = watch.eq_ignore_ascii_case("all");
     let device_only = watch.is_empty() || watch.eq_ignore_ascii_case("device");
-    if !(power_only || battery_only || device_only) {
+    if !(power_only || battery_only || all_only || device_only) {
         return json!({
             "ok": false,
-            "error": format!("watch must be \"device\", \"power\" or \"battery\", not {watch:?}. Omit it to watch devices."),
+            "error": format!("watch must be \"device\", \"power\", \"battery\" or \"all\", not {watch:?}. Omit it to watch devices."),
         });
     }
     let started = Instant::now();
@@ -640,6 +686,8 @@ pub fn wait_for_change_watching(
                 power_view(&snap, selector)
             } else if battery_only {
                 battery_view(&snap, selector)
+            } else if all_only {
+                all_view(&snap, selector)
             } else {
                 watch_view(&snap, selector)
             };
@@ -666,6 +714,8 @@ pub fn wait_for_change_watching(
                 power_view(&snap, &sel)
             } else if battery_only {
                 battery_view(&snap, &sel)
+            } else if all_only {
+                all_view(&snap, &sel)
             } else {
                 watch_view(&snap, &sel)
             };
@@ -686,6 +736,9 @@ pub fn wait_for_change_watching(
     // recent one, and `last_change_at` is when it last differed.
     let mut last_view = baseline_view.clone();
     let mut changes: Vec<String> = Vec::new();
+    // Only watch:"all" fills this: each event labelled with its kind and stamped with
+    // milliseconds since the watch started. Events from one scan share one stamp.
+    let mut timeline: Vec<Value> = Vec::new();
     let mut last_change_at: Option<Instant> = None;
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
@@ -706,13 +759,16 @@ pub fn wait_for_change_watching(
             if !changes.is_empty() {
                 out["after"] = last_view.clone();
             }
+            if all_only {
+                out["timeline"] = json!(timeline);
+            }
             return out;
         }
         // While settling, stop once the view has held still long enough.
         if let Some(at) = last_change_at {
             let quiet = at.elapsed();
             if quiet >= Duration::from_secs(settle) {
-                return json!({
+                let mut out = json!({
                     "changed": true,
                     "timed_out": false,
                     "settled": true,
@@ -722,6 +778,10 @@ pub fn wait_for_change_watching(
                     "baseline": baseline_view,
                     "after": last_view,
                 });
+                if all_only {
+                    out["timeline"] = json!(timeline);
+                }
+                return out;
             }
         }
         match rx.recv_timeout(left) {
@@ -735,10 +795,22 @@ pub fn wait_for_change_watching(
                 if view == last_view {
                     continue;
                 }
-                let new_changes = if power_only {
+                let at_ms = started.elapsed().as_millis() as i64;
+                let new_changes: Vec<String> = if power_only {
                     describe_power_changes(&last_view, &view)
                 } else if battery_only {
                     describe_battery_changes(&last_view, &view)
+                } else if all_only {
+                    let evs = describe_all_changes(&last_view, &view);
+                    for e in &evs {
+                        timeline.push(json!({
+                            "type": e["type"],
+                            "port": e["port"],
+                            "text": e["text"],
+                            "at_ms": at_ms,
+                        }));
+                    }
+                    evs.iter().map(|e| e["text"].as_str().unwrap_or("").to_string()).collect()
                 } else {
                     describe_changes(&last_view, &view)
                 };
@@ -750,7 +822,7 @@ pub fn wait_for_change_watching(
                 last_change_at = Some(Instant::now());
                 if settle == 0 {
                     // Today's behavior: the first change returns immediately.
-                    return json!({
+                    let mut out = json!({
                         "changed": true,
                         "timed_out": false,
                         "waited_secs": started.elapsed().as_secs_f64(),
@@ -759,6 +831,10 @@ pub fn wait_for_change_watching(
                         "baseline": baseline_view,
                         "after": last_view,
                     });
+                    if all_only {
+                        out["timeline"] = json!(timeline);
+                    }
+                    return out;
                 }
             }
             Err(_) => continue,
@@ -860,8 +936,8 @@ fn tools() -> Value {
                     },
                     "watch": {
                         "type": "string",
-                        "enum": ["device", "power", "battery"],
-                        "description": "What counts as a change. \"device\" (the default) watches attach, detach, enumeration and link speed. \"power\" watches only the measured draw on the port: it reports a change when the draw moves by at least 1 W, or when a reading appears or disappears. A port measured at 0 W is a reading; a port macOS did not report is null, and the two are described differently. Offered wattage is kept separate and is not a reading of draw. \"battery\" watches each device's reported charge percentage and charge state; losing the reading reads as \"battery reading unavailable\", never \"stopped charging\". Port wattage alone never triggers a battery watch."
+                        "enum": ["device", "power", "battery", "all"],
+                        "description": "What counts as a change. \"device\" (the default) watches attach, detach, enumeration and link speed. \"power\" watches only the measured draw on the port: it reports a change when the draw moves by at least 1 W, or when a reading appears or disappears. A port measured at 0 W is a reading; a port macOS did not report is null, and the two are described differently. Offered wattage is kept separate and is not a reading of draw. \"battery\" watches each device's reported charge percentage and charge state; losing the reading reads as \"battery reading unavailable\", never \"stopped charging\". Port wattage alone never triggers a battery watch. \"all\" reports a timeline of all three kinds in one call, each event labelled with its type and stamped at_ms (milliseconds since the watch started); events seen in the same scan share one stamp, so no order is implied within a scan."
                     },
                     "timeout_secs": {
                         "type": "integer",
