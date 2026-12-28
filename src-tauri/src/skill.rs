@@ -66,9 +66,17 @@ Run it fresh each time: the scan reflects what is plugged in right now.
 
 ## As a tool over MCP
 
-Port Map can also run as an MCP server over stdio with three read-only tools:
-`portmap_snapshot` (the whole map), `portmap_ports` (ports only) and `portmap_devices`
-(a flat list, with port, link speed, fastest seen, power and battery).
+Port Map can also run as an MCP server over stdio with four read-only tools:
+`portmap_snapshot` (the whole map), `portmap_ports` (ports only), `portmap_devices`
+(a flat list, with port, link speed, fastest seen, power and battery) and
+`portmap_wait_for_change` (a bounded wait for something to change on a port).
+
+The wait tool takes `port` ("USB-C 3", a kind like "USB-C", or "all"), `timeout_secs`
+(1..120, default 20) and an optional `baseline` from an earlier call. It returns when a
+device attaches or detaches, when one enumerates, or when its negotiated link speed
+changes, and returns the before and after plus a plain list of what changed. It ignores
+the clock and battery percentages, and always returns within the timeout: `timed_out`
+true means nothing changed. It never guesses an identity it has no evidence for.
 
 Register it as a stdio server named `port-map` with command `{exe}` and args `["--mcp"]`.
 In Pi:
@@ -84,6 +92,7 @@ itself. Until then, `{exe} --json` works directly.
 - Why is this device on a slow link, and is the cable or the port the limit?
 - How much power is each device getting, and is anything draining?
 - What does this empty port support?
+- What changed on this port while I waited, and did a device appear?
 "#
     )
 }

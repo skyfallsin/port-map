@@ -1,9 +1,10 @@
 //! A minimal MCP server over stdio so an agent can read this Mac's ports and devices.
 //!
 //! Speaks newline-delimited JSON-RPC 2.0 (the MCP stdio transport). Tools:
-//!   portmap_snapshot  the whole map: mouse, ports, devices, Bluetooth
-//!   portmap_ports     just the ports, each with what is plugged in
-//!   portmap_devices   a flat list of every device with its port and link speed
+//!   portmap_snapshot         the whole map: mouse, ports, devices, Bluetooth
+//!   portmap_ports            just the ports, each with what is plugged in
+//!   portmap_devices          a flat list of every device with its port and link speed
+//!   portmap_wait_for_change  bounded wait for a port or its devices to change
 //!
 //! Read-only, same as the rest of the app: it only runs ioreg, system_profiler and adb.
 
@@ -11,6 +12,9 @@ use crate::scan;
 use serde_json::{json, Value};
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
 
 const PROTOCOL: &str = "2025-06-18";
 
@@ -161,6 +165,214 @@ pub fn switch_state() -> Value {
     })
 }
 
+// ---------- portmap_wait_for_change ----------
+
+/// Longest a caller may ask to wait. Bounded so a tool call always returns.
+const MAX_WAIT_SECS: u64 = 120;
+/// How often the poller rescans while waiting.
+const POLL_EVERY: Duration = Duration::from_millis(250);
+
+/// One port's observable state, stripped of everything that is allowed to drift:
+/// timestamps, battery percentages and trend readings. Two of these compare equal
+/// when nothing a watcher cares about has changed.
+pub fn port_core(p: &scan::Port) -> Value {
+    fn dev(d: &scan::Device) -> Value {
+        json!({
+            "name": d.name,
+            "vendor": d.vendor,
+            "kind": d.kind,
+            "link": d.link,
+            "link_bps": d.link_bps,
+            "state": d.state,
+            "guessed": d.guessed,
+            "usb_id": d.detail.as_ref().map(|x| x.usb_id.clone()),
+            "serial": d.detail.as_ref().map(|x| x.serial.clone()),
+            "children": d.children.iter().map(dev).collect::<Vec<_>>(),
+        })
+    }
+    json!({
+        "kind": p.kind,
+        "number": p.number,
+        "connected": p.connected,
+        "transports": p.transports,
+        "offers_w": p.offers_w,
+        "devices": p.devices.iter().map(dev).collect::<Vec<_>>(),
+    })
+}
+
+/// The ports a selector names: "all", a kind ("USB-C"), "USB-C 3", or just "3".
+/// Returns an error naming the choices when nothing matches.
+pub fn select_ports<'a>(snap: &'a scan::Snapshot, selector: &str) -> Result<Vec<&'a scan::Port>, String> {
+    let sel = selector.trim();
+    if sel.is_empty() || sel.eq_ignore_ascii_case("all") || sel == "*" {
+        return Ok(snap.ports.iter().collect());
+    }
+    let want_kind_plus_num = sel.replace("  ", " ").to_lowercase();
+    let picked: Vec<&scan::Port> = snap
+        .ports
+        .iter()
+        .filter(|p| {
+            let kind = p.kind.to_lowercase();
+            let both = format!("{kind} {}", p.number);
+            both == want_kind_plus_num || kind == want_kind_plus_num
+        })
+        .collect();
+    if !picked.is_empty() {
+        return Ok(picked);
+    }
+    // "3" alone: a port number, if exactly one port carries it.
+    if let Ok(n) = sel.parse::<i64>() {
+        let by_num: Vec<&scan::Port> = snap.ports.iter().filter(|p| p.number == n).collect();
+        if by_num.len() == 1 {
+            return Ok(by_num);
+        }
+    }
+    let names: Vec<String> = snap.ports.iter().map(|p| format!("{} {}", p.kind, p.number)).collect();
+    Err(format!(
+        "no port matches {selector:?}. This Mac's ports are: {}. Use one of those, a kind like \"USB-C\", or \"all\".",
+        names.join(", ")
+    ))
+}
+
+/// A watchable view of the selected ports, used both as the caller's baseline and
+/// as each comparison point.
+pub fn watch_view(snap: &scan::Snapshot, selector: &str) -> Result<Value, String> {
+    let ports = select_ports(snap, selector)?;
+    Ok(json!({
+        "selector": selector,
+        "ports": ports.iter().map(|p| port_core(p)).collect::<Vec<_>>(),
+    }))
+}
+
+/// What changed between two watch views, in plain words. Empty when nothing did.
+pub fn describe_changes(before: &Value, after: &Value) -> Vec<String> {
+    let mut diffs = Vec::new();
+    let b = before["ports"].as_array().cloned().unwrap_or_default();
+    let a = after["ports"].as_array().cloned().unwrap_or_default();
+    let label = |p: &Value| format!("{} {}", p["kind"].as_str().unwrap_or("?"), p["number"]);
+    for (bp, ap) in b.iter().zip(a.iter()) {
+        let name = label(bp);
+        let bc = bp["connected"].as_bool().unwrap_or(false);
+        let ac = ap["connected"].as_bool().unwrap_or(false);
+        if bc != ac {
+            diffs.push(if ac {
+                format!("port {name}: device attached")
+            } else {
+                format!("port {name}: device detached")
+            });
+        }
+        let bd: Vec<&str> = bp["devices"]
+            .as_array()
+            .map(|v| v.iter().filter_map(|d| d["name"].as_str()).collect())
+            .unwrap_or_default();
+        let ad: Vec<&str> = ap["devices"]
+            .as_array()
+            .map(|v| v.iter().filter_map(|d| d["name"].as_str()).collect())
+            .unwrap_or_default();
+        if bd != ad {
+            let added: Vec<&str> = ad.iter().filter(|n| !bd.contains(n)).cloned().collect();
+            let gone: Vec<&str> = bd.iter().filter(|n| !ad.contains(n)).cloned().collect();
+            for n in added {
+                diffs.push(format!("port {name}: enumerated {n}"));
+            }
+            for n in gone {
+                diffs.push(format!("port {name}: lost {n}"));
+            }
+        }
+        let bbps = bp["devices"]
+            .as_array()
+            .map(|v| v.iter().map(|d| d["link_bps"].as_i64().unwrap_or(0)).collect::<Vec<_>>())
+            .unwrap_or_default();
+        let abps = ap["devices"]
+            .as_array()
+            .map(|v| v.iter().map(|d| d["link_bps"].as_i64().unwrap_or(0)).collect::<Vec<_>>())
+            .unwrap_or_default();
+        for (i, (x, y)) in bbps.iter().zip(abps.iter()).enumerate() {
+            if x != y {
+                let dname = ap["devices"][i]["name"].as_str().unwrap_or("device");
+                let bl = bp["devices"][i]["link"].as_str().unwrap_or("unknown");
+                let al = ap["devices"][i]["link"].as_str().unwrap_or("unknown");
+                diffs.push(format!("port {name}: {dname} link speed {bl} -> {al}"));
+            }
+        }
+    }
+    diffs
+}
+
+/// Wait for a change on the selected ports, or time out. The scan runs on a worker
+/// thread so this returns on time even if a scan is slow to answer.
+fn wait_for_change(selector: &str, caller_baseline: Option<Value>, secs: u64, demo: bool) -> Value {
+    let bounded = secs.clamp(1, MAX_WAIT_SECS);
+    let started = Instant::now();
+
+    // Take a baseline when the caller did not supply one.
+    let baseline_view = match caller_baseline {
+        Some(v) => v,
+        None => match watch_view(&scan::snapshot(demo), selector) {
+            Ok(v) => v,
+            Err(e) => return json!({ "ok": false, "error": e }),
+        },
+    };
+    // Validate the selector against a live scan even when a baseline was supplied.
+    if let Err(e) = watch_view(&scan::snapshot(demo), selector) {
+        return json!({ "ok": false, "error": e });
+    }
+
+    let (tx, rx) = mpsc::channel::<Value>();
+    let sel = selector.to_string();
+    thread::spawn(move || {
+        loop {
+            thread::sleep(POLL_EVERY);
+            match watch_view(&scan::snapshot(demo), &sel) {
+                Ok(v) => {
+                    if tx.send(v).is_err() {
+                        break;
+                    }
+                }
+                Err(_) => { /* scan hiccup: keep the last good view and retry */ }
+            }
+        }
+    });
+
+    let deadline = started + Duration::from_secs(bounded);
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left == Duration::ZERO {
+            let after = watch_view(&scan::snapshot(demo), selector).unwrap_or(Value::Null);
+            return json!({
+                "changed": false,
+                "timed_out": true,
+                "waited_secs": bounded,
+                "selector": selector,
+                "baseline": baseline_view,
+                "after": after,
+                "changes": [],
+            });
+        }
+        match rx.recv_timeout(left) {
+            Ok(view) => {
+                if view == baseline_view {
+                    continue;
+                }
+                let changes = describe_changes(&baseline_view, &view);
+                if changes.is_empty() {
+                    continue;
+                }
+                return json!({
+                    "changed": true,
+                    "timed_out": false,
+                    "waited_secs": started.elapsed().as_secs_f64(),
+                    "selector": selector,
+                    "changes": changes,
+                    "baseline": baseline_view,
+                    "after": view,
+                });
+            }
+            Err(_) => continue,
+        }
+    }
+}
+
 /// The prompt a user copies and hands to their AI agent so it can wire itself up.
 pub fn prompt() -> String {
     let exe = std::env::current_exe()
@@ -195,11 +407,12 @@ Do these three things:
 3. Call portmap_snapshot once to confirm it works. That first call also switches Port Map's
    agent connection on, so the app shows "AI agent connected" from then on.
 
-It offers three read-only tools:
+It offers four read-only tools:
 
-- portmap_snapshot - the whole map: the Mac's battery, every port and its devices, plus Bluetooth
-- portmap_ports    - the ports only
-- portmap_devices  - a flat list of every device with its port, link speed, fastest speed seen, power and battery
+- portmap_snapshot         - the whole map: the Mac's battery, every port and its devices, plus Bluetooth
+- portmap_ports            - the ports only
+- portmap_devices          - a flat list of every device with its port, link speed, fastest speed seen, power and battery
+- portmap_wait_for_change  - a bounded wait for a port's devices to change, with before and after
 
 Use it to answer questions about ports, cables, link speeds and charging. Do not try to change any hardware or settings: it is read-only."#)
 }
@@ -220,6 +433,30 @@ fn tools() -> Value {
             "name": "portmap_devices",
             "description": "A flat list of every USB device with the port it sits on, its negotiated link speed, how fast it has been seen before, power offered, and battery where known.",
             "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+        },
+        {
+            "name": "portmap_wait_for_change",
+            "description": "Wait for something to change on one port (or all of them), then return the before and after plus a plain-words list of what changed. Returns on device attach or detach, USB enumeration of a device, or a device's negotiated link speed changing. Ignores the clock and battery percentages. Always returns within the timeout; timed_out true means nothing changed. Read-only.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "port": {
+                        "type": "string",
+                        "description": "Which port to watch: \"USB-C 3\", a kind like \"USB-C\" (every port of that kind), or \"all\" (the default)."
+                    },
+                    "timeout_secs": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": MAX_WAIT_SECS,
+                        "description": "How long to wait before giving up. Clamped to 1..120. Default 20."
+                    },
+                    "baseline": {
+                        "type": "object",
+                        "description": "Optional. The \"after\" or \"baseline\" object from an earlier wait, or the result of portmap_wait_for_change, to compare against instead of scanning at call start. Omit to take a fresh baseline."
+                    }
+                },
+                "additionalProperties": false
+            }
         }
     ])
 }
@@ -262,7 +499,7 @@ fn flat_devices(snap: &scan::Snapshot) -> Vec<Value> {
     out
 }
 
-fn run_tool(name: &str) -> Result<Value, String> {
+fn run_tool(name: &str, args: &Value) -> Result<Value, String> {
     match name {
         "portmap_snapshot" => {
             let snap = scan::snapshot(false);
@@ -280,6 +517,19 @@ fn run_tool(name: &str) -> Result<Value, String> {
             let snap = scan::snapshot(false);
             let devices = flat_devices(&snap);
             Ok(json!({ "devices": devices, "taken_at_ms": snap.taken_at_ms }))
+        }
+        "portmap_wait_for_change" => {
+            let port = args.get("port").and_then(|v| v.as_str()).unwrap_or("all");
+            let secs = args
+                .get("timeout_secs")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(20);
+            let baseline = args.get("baseline").cloned().filter(|b| b.is_object());
+            let out = wait_for_change(port, baseline, secs, false);
+            if out.get("ok") == Some(&Value::Bool(false)) {
+                return Err(out["error"].as_str().unwrap_or("bad selector").to_string());
+            }
+            Ok(out)
         }
         other => Err(format!("unknown tool: {other}")),
     }
@@ -310,13 +560,14 @@ pub fn handle(msg: &Value) -> Option<Value> {
             "protocolVersion": PROTOCOL,
             "capabilities": { "tools": { "listChanged": false } },
             "serverInfo": { "name": "port-map", "version": "0.1.0" },
-            "instructions": "Read-only view of this Mac's physical ports, the USB devices on each, their link speeds, and power. Call portmap_snapshot for the whole map, portmap_ports for ports only, or portmap_devices for a flat device list."
+            "instructions": "Read-only view of this Mac's physical ports, the USB devices on each, their link speeds, and power. Call portmap_snapshot for the whole map, portmap_ports for ports only, portmap_devices for a flat device list, or portmap_wait_for_change to wait for a device to attach, detach, enumerate or change link speed."
         })),
         "ping" => reply(&id, json!({})),
         "tools/list" => reply(&id, json!({ "tools": tools() })),
         "tools/call" => {
             let name = params.get("name").and_then(|n| n.as_str()).unwrap_or("");
-            match run_tool(name) {
+            let args = params.get("arguments").cloned().unwrap_or(Value::Null);
+            match run_tool(name, &args) {
                 Ok(value) => reply(&id, json!({
                     "content": [{ "type": "text", "text": serde_json::to_string_pretty(&value).unwrap_or_default() }],
                     "isError": false

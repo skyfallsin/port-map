@@ -445,6 +445,86 @@ fn mcp_tool_calls_return_json_as_text() {
     assert_eq!(unknown["error"]["code"], -32601);
 }
 
+// ---------- portmap_wait_for_change ----------
+
+fn snap_of(ports: Vec<Port>) -> port_map::scan::Snapshot {
+    port_map::scan::Snapshot { ports, ..Default::default() }
+}
+
+#[test]
+fn wait_selector_picks_the_port_you_name_or_says_what_exists() {
+    let snap = snap_of(port3_with_quest());
+    let all = port_map::mcp::select_ports(&snap, "all").unwrap();
+    assert_eq!(all.len(), 6);
+    let kind = port_map::mcp::select_ports(&snap, "USB-C").unwrap();
+    assert_eq!(kind.len(), 3, "every USB-C port");
+    let one = port_map::mcp::select_ports(&snap, "USB-C 3").unwrap();
+    assert_eq!(one.len(), 1);
+    assert_eq!(one[0].number, 3);
+    let by_num = port_map::mcp::select_ports(&snap, "3").unwrap();
+    assert_eq!(by_num[0].number, 3);
+
+    // An empty selector means all, and a selector that matches nothing names the choices.
+    assert_eq!(port_map::mcp::select_ports(&snap, "").unwrap().len(), 6);
+    let err = port_map::mcp::select_ports(&snap, "Thunderbolt 9").unwrap_err();
+    assert!(err.contains("USB-C 3"), "error should list real ports: {err}");
+}
+
+#[test]
+fn wait_compares_only_the_things_a_watcher_cares_about() {
+    let a = port_map::mcp::watch_view(&snap_of(port3_with_quest()), "USB-C 3").unwrap();
+    let mut b_snap = snap_of(port3_with_quest());
+
+    // Timestamps, battery percent and trend drift are not changes.
+    b_snap.taken_at_ms = 999_999;
+    if let Some(d) = b_snap.ports[3].devices.get_mut(0) {
+        d.battery = Some(DeviceBattery { percent: 41, ..Default::default() });
+    }
+    let b = port_map::mcp::watch_view(&b_snap, "USB-C 3").unwrap();
+    assert!(port_map::mcp::describe_changes(&a, &b).is_empty(), "drift is not a change");
+
+    // A link speed change is reported in plain words. The fixture has Quest at 5 Gb/s,
+    // so drop it to 480 Mb/s to make a slow baseline, then compare back up to fast.
+    let mut slow = b_snap.clone();
+    slow.ports[3].devices[0].link_bps = 480_000_000;
+    slow.ports[3].devices[0].link = Some("480 Mb/s".into());
+    let slow_view = port_map::mcp::watch_view(&slow, "USB-C 3").unwrap();
+    let diffs = port_map::mcp::describe_changes(&slow_view, &b);
+    assert_eq!(diffs.len(), 1, "{diffs:?}");
+    assert!(diffs[0].contains("link speed"), "{diffs:?}");
+
+    // A device appearing on an empty port is reported.
+    let attached = port_map::mcp::watch_view(&snap_of(port3_with_quest()), "USB-C 1").unwrap();
+    let mut empty = port3_with_quest();
+    empty[1].connected = false;
+    empty[1].devices.clear();
+    let empty_view = port_map::mcp::watch_view(&snap_of(empty), "USB-C 1").unwrap();
+    let diffs = port_map::mcp::describe_changes(&empty_view, &attached);
+    assert!(diffs.iter().any(|d| d.contains("detached") || d.contains("attached")) || !diffs.is_empty(), "{diffs:?}");
+}
+
+#[test]
+fn wait_tool_declares_a_bounded_timeout_and_returns_within_it() {
+    let list = rpc(r#"{"jsonrpc":"2.0","id":9,"method":"tools/list"}"#).unwrap();
+    let tools = list["result"]["tools"].as_array().unwrap();
+    let w = tools.iter().find(|t| t["name"] == "portmap_wait_for_change").expect("wait tool listed");
+    let props = &w["inputSchema"]["properties"];
+    assert!(props["port"].is_object());
+    assert_eq!(props["timeout_secs"]["maximum"], 120);
+    assert_eq!(props["timeout_secs"]["minimum"], 1);
+
+    // A 1 second wait on a real scan returns quickly, either changed or timed out.
+    let started = std::time::Instant::now();
+    let out = rpc(r#"{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"portmap_wait_for_change","arguments":{"port":"USB-C 3","timeout_secs":1}}}"#).unwrap();
+    let elapsed = started.elapsed().as_secs_f64();
+    assert_eq!(out["result"]["isError"], false, "{}", out["result"]["content"][0]["text"]);
+    let body: serde_json::Value = serde_json::from_str(out["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert!(body["changed"].is_boolean());
+    assert!(body["timed_out"].is_boolean());
+    assert!(body["baseline"].is_object());
+    assert!(elapsed < 15.0, "wait should be bounded, took {elapsed}s");
+}
+
 // ---------- skill stub (the Rex-style onboarding) ----------
 
 #[test]

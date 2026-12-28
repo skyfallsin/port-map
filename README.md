@@ -21,11 +21,17 @@ How USB devices are tied to a physical port is a rule of thumb for Apple silicon
 ## Agent access
 
 An agent can read the map over MCP. Point it at the binary with `--mcp`; it speaks JSON-RPC
-over stdio and offers three read-only tools:
+over stdio and offers four read-only tools:
 
 - `portmap_snapshot` — the machine and its battery, every port with its devices, plus Bluetooth
 - `portmap_ports` — the ports only
 - `portmap_devices` — a flat list of every device, with its port, link speed, fastest speed seen, power and battery
+- `portmap_wait_for_change` — a bounded wait for a port's devices to attach, detach, enumerate or
+  change link speed, returning the before and after plus a plain list of what changed
+
+The wait tool takes `port`, `timeout_secs` (1 to 120, default 20) and an optional `baseline`
+from an earlier call. It ignores timestamps and battery percentages and always returns within
+the timeout; `timed_out` true means nothing changed.
 
 To register it with Pi:
 
