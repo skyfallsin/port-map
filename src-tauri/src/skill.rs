@@ -93,7 +93,7 @@ Set `watch` to "all" to get one timeline of all three kinds in a single call. Ea
 is labelled with its type and stamped `at_ms`, milliseconds since the watch started;
 events seen in the same scan share one stamp, so no order is implied within a scan.
 Add `sample_interval_secs` (1..60) with watch "all" to also get a separate `samples`
-series of measured draw every that many seconds: `{port, measured_draw_w, at_ms}`,
+series of measured draw every that many seconds: `{{port, measured_draw_w, at_ms}}`,
 including readings below the change threshold and null where macOS reported none. Samples
 are not events and never reset the settle timer.
 
