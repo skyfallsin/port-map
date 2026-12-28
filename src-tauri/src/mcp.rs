@@ -574,6 +574,7 @@ It offers four read-only tools:
 - portmap_devices          - a flat list of every device with its port, link speed, fastest speed seen, power and battery, plus whether its name is only remembered from that port
 - portmap_wait_for_change  - a bounded wait for a port's devices to change, with before and after
 - portmap_link_history     - what this exact device has negotiated before: which port, how fast, when
+- portmap_explain_link     - why a device is at the link speed it is: port rating, negotiated speed, and what is provable
 
 Use it to answer questions about ports, cables, link speeds and charging. Do not try to change any hardware or settings: it is read-only."#)
 }
@@ -635,6 +636,20 @@ fn tools() -> Value {
                     }
                 },
                 "required": ["usb_id"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "portmap_explain_link",
+            "description": "Why a device is running at the link speed it is, for one port or all of them. Reports what the port supports, what the device negotiated, and what this Mac can prove about the limit. Only says the cable or port is the limit when this exact device has negotiated a faster link here before; otherwise the verdict is unknown and the explanation says the readings do not prove either end. Never names a cable. Read-only.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "port": {
+                        "type": "string",
+                        "description": "Which port to explain: \"USB-C 3\", a kind like \"USB-C\", or \"all\" (the default)."
+                    }
+                },
                 "additionalProperties": false
             }
         }
@@ -803,6 +818,156 @@ pub fn link_history_in(memory: &scan::Memory, usb_id: &str, serial: Option<&str>
     })
 }
 
+/// The most a port can carry, from what it supports when empty. A USB-C port that offers
+/// Thunderbolt caps far above USB 3; an HDMI or SD port carries no USB data rate at all.
+pub fn port_capacity_bps(p: &scan::Port) -> i64 {
+    let t = &p.transports_supported;
+    if t.iter().any(|x| x == "CIO" || x == "USB4") {
+        return 40_000_000_000;
+    }
+    if t.iter().any(|x| x == "USB3") {
+        return 10_000_000_000;
+    }
+    if t.iter().any(|x| x == "USB2") {
+        return 480_000_000;
+    }
+    0
+}
+
+/// The USB generation a negotiated link speed belongs to, for plain wording.
+pub fn usb_generation(bps: i64) -> &'static str {
+    match bps {
+        0 => "no link",
+        b if b >= 20_000_000_000 => "USB4 or Thunderbolt",
+        b if b >= 5_000_000_000 => "USB 3",
+        _ => "USB 2",
+    }
+}
+
+/// Why an attached device is running at the link speed it is: what the port supports, what
+/// the device negotiated, and what this Mac can actually prove about the limit. Never blames
+/// a cable it cannot identify.
+pub fn explain_link_in(snap: &scan::Snapshot, memory: &scan::Memory, selector: &str) -> Result<Value, String> {
+    let ports = select_ports(snap, selector)?;
+    let mut explained: Vec<Value> = Vec::new();
+
+    fn walk(
+        d: &scan::Device,
+        ceiling: i64,
+        port_supports: i64,
+        port_label: &str,
+        memory: &scan::Memory,
+        out: &mut Vec<Value>,
+    ) {
+        let bps = d.link_bps;
+        // A device that has negotiated a faster link before is the only proof there is that
+        // today's link is the cable or port. Nothing else is provable: a USB 3 device on a
+        // USB 2 cable reports itself as USB 2, so the spec version cannot tell them apart.
+        let fastest_before = d
+            .seen_max_bps
+            .max(
+                scan::device_key(d)
+                    .and_then(|k| memory.devices.get(&k).map(|v| v.max_bps))
+                    .unwrap_or(0),
+            );
+        let (verdict, why) = if d.guessed || bps <= 0 {
+            (
+                "no_link",
+                format!(
+                    "{} has no data link on {}, so there is no negotiated speed to explain.",
+                    d.name, port_label
+                ),
+            )
+        } else if ceiling > 0 && bps >= ceiling {
+            (
+                "at_port_max",
+                format!(
+                    "{} is using {} at {}. That is as fast as this port goes, so nothing here is limiting it.",
+                    d.name,
+                    usb_generation(bps),
+                    scan::link_label(bps).unwrap_or_else(|| format!("{bps} bps"))
+                ),
+            )
+        } else if fastest_before > bps {
+            (
+                "cable_or_port",
+                format!(
+                    "{} is using {} at {}. This exact device has negotiated {} before, so today's slower link points at the cable or the path it runs through, not the device.",
+                    d.name,
+                    usb_generation(bps),
+                    scan::link_label(bps).unwrap_or_else(|| format!("{bps} bps")),
+                    scan::link_label(fastest_before).unwrap_or_else(|| format!("{fastest_before} bps"))
+                ),
+            )
+        } else {
+            let port_says = if port_supports > bps {
+                format!(
+                    "This Mac port supports up to {}, so the port itself is not the limit at this speed.",
+                    scan::link_label(port_supports).unwrap_or_else(|| format!("{port_supports} bps"))
+                )
+            } else {
+                "The port's own rating is not above this link.".to_string()
+            };
+            (
+                "unknown",
+                format!(
+                    "{} is using {} at {}. {} This device has no faster link recorded here. The available readings do not tell us whether the cable or the device limited the link.",
+                    d.name,
+                    usb_generation(bps),
+                    scan::link_label(bps).unwrap_or_else(|| format!("{bps} bps")),
+                    port_says
+                ),
+            )
+        };
+
+        out.push(json!({
+            "device": d.name,
+            "vendor": d.vendor,
+            "port": port_label,
+            "usb_id": d.detail.as_ref().map(|x| x.usb_id.clone()),
+            "serial": d.detail.as_ref().map(|x| x.serial.clone()),
+            "negotiated_bps": bps,
+            "negotiated": scan::link_label(bps),
+            "port_supports_bps": port_supports,
+            "port_supports": scan::link_label(port_supports),
+            "device_fastest_seen_bps": fastest_before,
+            "verdict": verdict,
+            "explanation": why,
+        }));
+
+        for c in &d.children {
+            walk(c, bps.max(ceiling), port_supports, port_label, memory, out);
+        }
+    }
+
+    for p in ports {
+        let label = format!("{} {}", p.kind, p.number);
+        let supports = port_capacity_bps(p);
+        for d in &p.devices {
+            walk(d, supports, supports, &label, memory, &mut explained);
+        }
+        if p.devices.is_empty() {
+            explained.push(json!({
+                "device": Value::Null,
+                "port": label,
+                "negotiated_bps": 0,
+                "negotiated": Value::Null,
+                "port_supports_bps": supports,
+                "port_supports": scan::link_label(supports),
+                "device_fastest_seen_bps": 0,
+                "verdict": "empty",
+                "explanation": format!("{label} has nothing attached, so there is no negotiated link to explain."),
+            }));
+        }
+    }
+
+    Ok(json!({
+        "selector": selector,
+        "ports": explained,
+        "note": "A verdict of cable_or_port means this exact device has negotiated a faster link on this Mac before. A verdict of unknown means no reading proves which end limited the link, so do not name a cable.",
+    }))
+}
+
 fn run_tool(name: &str, args: &Value) -> Result<Value, String> {
     match name {
         "portmap_snapshot" => {
@@ -845,6 +1010,13 @@ fn run_tool(name: &str, args: &Value) -> Result<Value, String> {
             let serial = args.get("serial").and_then(|v| v.as_str());
             Ok(link_history(usb_id, serial))
         }
+        "portmap_explain_link" => {
+            let selector = args.get("port").and_then(|v| v.as_str()).unwrap_or("all");
+            let snap = scan::snapshot(false);
+            let path = scan::memory_path();
+            let memory = scan::Memory::load(&path);
+            explain_link_in(&snap, &memory, selector)
+        }
         other => Err(format!("unknown tool: {other}")),
     }
 }
@@ -874,7 +1046,7 @@ pub fn handle(msg: &Value) -> Option<Value> {
             "protocolVersion": PROTOCOL,
             "capabilities": { "tools": { "listChanged": false } },
             "serverInfo": { "name": "port-map", "version": "0.1.0" },
-            "instructions": "Read-only view of this Mac's physical ports, the USB devices on each, their link speeds, and power. Call portmap_snapshot for the whole map, portmap_ports for ports only, portmap_devices for a flat device list, portmap_wait_for_change to wait for a device to attach, detach, enumerate or change link speed, or portmap_link_history to ask whether this exact device has ever negotiated a faster link on this Mac and when and on which port."
+            "instructions": "Read-only view of this Mac's physical ports, the USB devices on each, their link speeds, and power. Call portmap_snapshot for the whole map, portmap_ports for ports only, portmap_devices for a flat device list, portmap_wait_for_change to wait for a device to attach, detach, enumerate or change link speed, portmap_link_history to ask whether this exact device has ever negotiated a faster link on this Mac and when and on which port, or portmap_explain_link to ask why a device is at the link speed it is without guessing at the cable."
         })),
         "ping" => reply(&id, json!({})),
         "tools/list" => reply(&id, json!({ "tools": tools() })),

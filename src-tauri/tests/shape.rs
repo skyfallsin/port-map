@@ -1008,3 +1008,89 @@ fn a_single_observation_reads_as_one_port_and_speed_not_one_visit() {
     assert!(note.contains("Only one port and speed recorded"), "{note}");
     assert!(!note.contains("Seen once"), "{note}");
 }
+
+// ---------- explain_link ----------
+
+fn explain_quest(seen_max: i64) -> (serde_json::Value, String) {
+    let memory = Memory::default();
+    let mut ports = port3_with_quest();
+    // Force the recorded max: the fixture's Quest is at 5 Gb/s and has no history here.
+    let p3 = ports.iter().position(|p| p.kind == "USB-C" && p.number == 3).unwrap();
+    ports[p3].devices[0].seen_max_bps = seen_max;
+    // What a USB-C port reports it can carry, the same shape the live scan sets.
+    ports[p3].transports_supported = vec!["CC".into(), "USB2".into(), "USB3".into(), "CIO".into(), "DisplayPort".into()];
+    ports[p3].devices[0].link_bps = 480_000_000;
+    ports[p3].devices[0].link = Some("480 Mb/s".into());
+    let snap = snap_of(ports);
+    let out = port_map::mcp::explain_link_in(&snap, &memory, "USB-C 3").unwrap();
+    let p = out["ports"][0].clone();
+    (p.clone(), p["explanation"].as_str().unwrap().to_string())
+}
+
+#[test]
+fn explain_link_stops_at_the_port_maximum_without_blaming_anything() {
+    let memory = Memory::default();
+    let mut ports = port3_with_quest();
+    // A port rated only for USB 2, and the device already at 480 Mb/s: nothing limits it.
+    let p3 = ports.iter().position(|p| p.kind == "USB-C" && p.number == 3).unwrap();
+    ports[p3].transports_supported = vec!["CC".into(), "USB2".into()];
+    ports[p3].devices[0].link_bps = 480_000_000;
+    ports[p3].devices[0].seen_max_bps = 480_000_000;
+    let snap = snap_of(ports);
+
+    let out = port_map::mcp::explain_link_in(&snap, &memory, "USB-C 3").unwrap();
+    let p = &out["ports"][0];
+    assert_eq!(p["verdict"], "at_port_max", "{p}");
+    let text = p["explanation"].as_str().unwrap();
+    assert!(text.contains("as fast as this port goes"), "{text}");
+}
+
+#[test]
+fn explain_link_names_the_cable_or_port_only_with_proof() {
+    // The exact device negotiated 5 Gb/s before and is at 480 Mb/s now: proof.
+    let (p, text) = explain_quest(5_000_000_000);
+    assert_eq!(p["verdict"], "cable_or_port", "{p}");
+    assert!(text.contains("has negotiated"), "{text}");
+    assert!(text.contains("points at the cable or the path"), "{text}");
+    // Must not claim to know which of the two.
+    assert!(!text.contains("the cable is"), "{text}");
+    assert!(!text.contains("identifies the cable"), "{text}");
+}
+
+#[test]
+fn explain_link_without_proof_says_so_and_does_not_blame_the_cable() {
+    // No faster reading: the verdict must be unknown, and the text must not blame a cable.
+    let (p, text) = explain_quest(0);
+    assert_eq!(p["verdict"], "unknown", "{p}");
+    assert!(text.contains("do not tell us whether the cable or the device"), "{text}");
+    assert!(text.contains("no faster link recorded here"), "{text}");
+    assert!(text.contains("supports up to"), "{text}");
+    assert!(!text.contains("points at the cable"), "{text}");
+}
+
+#[test]
+fn explain_link_reports_an_empty_port_and_a_device_with_no_link() {
+    let memory = Memory::default();
+    let mut ports = port3_with_quest();
+    // An empty port says nothing is attached, rather than inventing a link.
+    let empty = ports.iter().position(|p| p.kind == "USB-C" && p.number == 2).unwrap();
+    ports[empty].devices.clear();
+    // A silent device has no link to explain.
+    let p3 = ports.iter().position(|p| p.kind == "USB-C" && p.number == 3).unwrap();
+    ports[p3].devices[0].guessed = true;
+    ports[p3].devices[0].link_bps = 0;
+    let snap = snap_of(ports);
+
+    let out = port_map::mcp::explain_link_in(&snap, &memory, "USB-C").unwrap();
+    let ports_out = out["ports"].as_array().unwrap();
+    let empty_v = ports_out.iter().find(|p| p["port"] == "USB-C 2").unwrap();
+    assert_eq!(empty_v["verdict"], "empty", "{empty_v}");
+    assert!(empty_v["explanation"].as_str().unwrap().contains("nothing attached"));
+
+    let quiet = ports_out.iter().find(|p| p["port"] == "USB-C 3").unwrap();
+    assert_eq!(quiet["verdict"], "no_link", "{quiet}");
+    let text = quiet["explanation"].as_str().unwrap();
+    assert!(text.contains("no data link"), "{text}");
+    // A hint must not be treated as a device with a speed.
+    assert_eq!(quiet["negotiated_bps"], 0, "{quiet}");
+}

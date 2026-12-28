@@ -70,11 +70,12 @@ Run it fresh each time: the scan reflects what is plugged in right now.
 
 ## As a tool over MCP
 
-Port Map can also run as an MCP server over stdio with five read-only tools:
+Port Map can also run as an MCP server over stdio with six read-only tools:
 `portmap_snapshot` (the whole map), `portmap_ports` (ports only), `portmap_devices`
 (a flat list, with port, link speed, fastest seen, power and battery),
 `portmap_wait_for_change` (a bounded wait for something to change on a port) and
-`portmap_link_history` (what this exact device has negotiated before).
+`portmap_link_history` (what this exact device has negotiated before) and
+`portmap_explain_link` (why a device is at the link speed it is).
 
 The wait tool takes `port` ("USB-C 3", a kind like "USB-C", or "all"), `timeout_secs`
 (1..120, default 20) and an optional `baseline` from an earlier call. It returns when a
@@ -82,6 +83,13 @@ device attaches or detaches, when one enumerates, or when its negotiated link sp
 changes, and returns the before and after plus a plain list of what changed. It ignores
 the clock and battery percentages, and always returns within the timeout: `timed_out`
 true means nothing changed. It never guesses an identity it has no evidence for.
+
+The explain-link tool takes `port` ("USB-C 3", a kind, or "all") and returns one row per
+device: what the port supports, what the device negotiated, the fastest this exact device
+has been seen at, and a verdict. The verdict is `cable_or_port` only when this device has
+negotiated a faster link here before - the one thing macOS proves - and `unknown`
+otherwise, with an explanation that says the readings do not tell which end limited it.
+It never names a cable.
 
 The link-history tool takes `usb_id` and, when you know it, `serial`, so it is the same
 physical device being compared. It returns `observations` — each port and negotiated
