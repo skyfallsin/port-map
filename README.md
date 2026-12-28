@@ -33,20 +33,23 @@ To register it with Pi:
 
 (where `~/.local/bin/port-map` is a symlink to the built binary).
 
-The MCP server is off by default. The top-right button is a dropdown: it reads **Connect your
-AI agent**, with no dot, and turns green with **AI agent connected** once an agent connects.
-Its menu has two items:
+The MCP server is off by default. The top-right button is a dropdown. Off, it reads **Connect
+your AI agent** with no dot. On, it turns green and counts the agent runtimes whose config
+registers the server: **1 agent connected**, **2 agents connected**, or **MCP server enabled**
+when the switch is on but no runtime lists it yet. Its menu has two items:
 
 - **Copy prompt** copies instructions to paste to any agent. The prompt tells the agent to run
   `--skill-install` (step 1), register the read-only MCP server (step 2), and call
   `portmap_snapshot` once to confirm (step 3). That first call turns the server on by itself, so
-  the button turns green with no further clicks. Copying toasts **Prompt copied. Paste it into
+  the button goes green with no further clicks. Copying toasts **Prompt copied. Paste it into
   your AI agent.**
 - **Enable MCP server** turns the server on and off, and reads **Disable MCP server** while it is
   on. Turning it on sets `enabled: true` on the `port-map` entry in Pi's `mcp.json` and turning
   it off sets it back, leaving every other server untouched.
 
-From the command line: `--mcp-on`, `--mcp-off`, `--mcp-prompt`, `--mcp-status`.
+The agent count reads the `port-map` entry out of each runtime's own config (Pi, Cursor, Claude
+Desktop, Claude Code, Codex) without editing any of them. From the command line: `--mcp-on`,
+`--mcp-off`, `--mcp-prompt`, `--mcp-status`.
 
 ## Agent onboarding, the way Rex does it
 

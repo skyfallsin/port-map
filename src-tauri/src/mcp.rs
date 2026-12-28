@@ -104,13 +104,60 @@ fn pi_entry_enabled() -> Option<bool> {
         .map(|e| e.get("enabled").and_then(|b| b.as_bool()).unwrap_or(true))
 }
 
+/// A JSON MCP config that has a live `port-map` entry: the server is listed and not
+/// switched off. Returns true when the file is present and registers it.
+fn json_config_has_portmap(path: &PathBuf) -> bool {
+    let Ok(text) = std::fs::read_to_string(path) else { return false };
+    let Ok(v) = serde_json::from_str::<Value>(&text) else { return false };
+    match v.get("mcpServers").and_then(|s| s.get("port-map")) {
+        Some(e) => e.get("enabled").and_then(|b| b.as_bool()).unwrap_or(true),
+        None => false,
+    }
+}
+
+/// A TOML MCP config (Codex) with a `[mcp_servers.port-map]` table.
+fn toml_config_has_portmap(path: &PathBuf) -> bool {
+    let Ok(text) = std::fs::read_to_string(path) else { return false };
+    text.lines().any(|l| {
+        let t = l.trim();
+        t.starts_with("[mcp_servers.port-map]")
+            || t.starts_with("[mcp_servers.\"port-map\"]")
+            || t.starts_with("[mcp_servers.port-map.")
+    })
+}
+
+/// Every agent runtime on this machine that has the port-map server registered and on.
+fn connected_agents() -> Vec<&'static str> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let h = PathBuf::from(&home);
+    let mut found: Vec<&'static str> = Vec::new();
+    if pi_entry_enabled().unwrap_or(false) {
+        found.push("Pi");
+    }
+    if json_config_has_portmap(&h.join(".cursor/mcp.json")) {
+        found.push("Cursor");
+    }
+    if json_config_has_portmap(&h.join("Library/Application Support/Claude/claude_desktop_config.json")) {
+        found.push("Claude Desktop");
+    }
+    if json_config_has_portmap(&h.join(".claude.json")) {
+        found.push("Claude Code");
+    }
+    if toml_config_has_portmap(&h.join(".codex/config.toml")) {
+        found.push("Codex");
+    }
+    found
+}
+
 /// The switch state, as the UI sees it. On when our own switch is on, or when an
 /// agent runtime's config has the entry enabled (the user may have edited it there).
 pub fn switch_state() -> Value {
     let s = read_switch();
+    let agents = connected_agents();
     json!({
-        "enabled": s.enabled || pi_entry_enabled().unwrap_or(false),
+        "enabled": s.enabled || !agents.is_empty(),
         "used_at_ms": s.used_at_ms,
+        "agents": agents,
     })
 }
 
