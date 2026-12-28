@@ -270,22 +270,48 @@ pub fn describe_changes(before: &Value, after: &Value) -> Vec<String> {
                 format!("port {name}: device detached")
             });
         }
-        let bd: Vec<&str> = bp["devices"]
-            .as_array()
-            .map(|v| v.iter().filter_map(|d| d["name"].as_str()).collect())
-            .unwrap_or_default();
-        let ad: Vec<&str> = ap["devices"]
-            .as_array()
-            .map(|v| v.iter().filter_map(|d| d["name"].as_str()).collect())
-            .unwrap_or_default();
-        if bd != ad {
-            let added: Vec<&str> = ad.iter().filter(|n| !bd.contains(n)).cloned().collect();
-            let gone: Vec<&str> = bd.iter().filter(|n| !ad.contains(n)).cloned().collect();
-            for n in added {
-                diffs.push(format!("port {name}: enumerated {n}"));
-            }
-            for n in gone {
-                diffs.push(format!("port {name}: lost {n}"));
+        // A placeholder is what the Mac shows when something is drawing power on the
+        // port but has not started a data link yet. Swapping a placeholder for a real
+        // device is one enumeration, not an enumeration plus a loss.
+        let is_placeholder = |d: &Value| {
+            d["name"].as_str() == Some("Unidentified device") && d["usb_id"].is_null()
+        };
+        let dev_objs = |p: &Value| -> Vec<Value> {
+            p["devices"].as_array().cloned().unwrap_or_default()
+        };
+        let bdevs = dev_objs(bp);
+        let adevs = dev_objs(ap);
+        let name_of = |d: &Value| d["name"].as_str().unwrap_or("device").to_string();
+        let bnames: Vec<String> = bdevs.iter().map(name_of).collect();
+        let anames: Vec<String> = adevs.iter().map(name_of).collect();
+        if bnames != anames {
+            let added: Vec<&Value> = adevs.iter().filter(|d| !bnames.contains(&name_of(d))).collect();
+            let gone: Vec<&Value> = bdevs.iter().filter(|d| !anames.contains(&name_of(d))).collect();
+            let added_real: Vec<&&Value> = added.iter().filter(|d| !is_placeholder(d)).collect();
+            let gone_real: Vec<&&Value> = gone.iter().filter(|d| !is_placeholder(d)).collect();
+
+            if added_real.is_empty() && gone_real.is_empty() {
+                // Only the placeholder moved: something is drawing power but has not
+                // started a data link, or stopped drawing it.
+                if added.len() > gone.len() {
+                    diffs.push(format!("port {name}: device attached, not identified yet"));
+                } else {
+                    diffs.push(format!("port {name}: device detached"));
+                }
+            } else {
+                for d in &added_real {
+                    diffs.push(format!("port {name}: enumerated {}", name_of(d)));
+                }
+                // A named device followed by a placeholder is the same device no longer
+                // identifying itself, so say that rather than "lost".
+                let silent = !added.is_empty() && added_real.is_empty();
+                for d in &gone_real {
+                    if silent {
+                        diffs.push(format!("port {name}: {} no longer identifies itself", name_of(d)));
+                    } else {
+                        diffs.push(format!("port {name}: lost {}", name_of(d)));
+                    }
+                }
             }
         }
         // Compare link speeds only for devices present on both sides, paired by name.

@@ -592,3 +592,26 @@ fn skill_guide_covers_the_tools_and_flags() {
     // The guide must not promise cable identity macOS does not expose.
     assert!(g.contains("seen_max_bps"));
 }
+
+#[test]
+fn a_placeholder_giving_way_to_a_device_is_one_event() {
+    let ph = serde_json::json!({"kind":"USB-C","number":3,"connected":true,"transports":["CC"],
+        "devices":[{"name":"Unidentified device","usb_id":null,"link":null,"link_bps":0}]});
+    let quest = serde_json::json!({"kind":"USB-C","number":3,"connected":true,"transports":["CC","USB2"],
+        "devices":[{"name":"Quest 3","usb_id":"2833:5013","link":"480 Mb/s","link_bps":480000000}]});
+    let d = port_map::mcp::describe_changes(
+        &serde_json::json!({"ports":[ph.clone()]}),
+        &serde_json::json!({"ports":[quest.clone()]}));
+    assert_eq!(d, vec!["port USB-C 3: enumerated Quest 3"], "{d:?}");
+
+    // The other way round: the device goes quiet, the port is still powered.
+    let d = port_map::mcp::describe_changes(
+        &serde_json::json!({"ports":[quest.clone()]}),
+        &serde_json::json!({"ports":[ph.clone()]}));
+    assert_eq!(d, vec!["port USB-C 3: Quest 3 no longer identifies itself"], "{d:?}");
+
+    // Nothing but a placeholder both times: no change.
+    assert!(port_map::mcp::describe_changes(
+        &serde_json::json!({"ports":[ph.clone()]}),
+        &serde_json::json!({"ports":[ph.clone()]})).is_empty());
+}
