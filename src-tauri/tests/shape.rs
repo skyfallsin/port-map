@@ -754,3 +754,62 @@ fn an_attach_on_an_empty_remembered_port_names_the_hint_in_plain_words() {
         "a hint is not an enumeration: {d:?}"
     );
 }
+
+// ---------- the same shape, captured from a real headset ----------
+
+/// `fixtures/port3_attached_not_enumerated.json` is a whole `--json` snapshot taken while a
+/// Quest 3 was powered and charging on USB-C 3 with no data link: the port is connected, the
+/// name and vendor come from memory of this port, `guessed` is true, and the USB id, serial and
+/// link speed are all absent. It was captured live during the headset's boot, before it
+/// re-enumerated, and is the state the sibling could not reproduce on hardware.
+///
+/// The `.baseline.json` beside it is the same moment narrowed to one port, which is the shape
+/// `portmap_wait_for_change` takes as its baseline.
+fn captured_quiet_snapshot() -> serde_json::Value {
+    let raw = include_str!("fixtures/port3_attached_not_enumerated.json");
+    serde_json::from_str(raw).expect("the captured snapshot parses")
+}
+
+fn captured_quiet_baseline() -> serde_json::Value {
+    let raw = include_str!("fixtures/port3_attached_not_enumerated.baseline.json");
+    serde_json::from_str(raw).expect("the captured baseline parses")
+}
+
+#[test]
+fn the_captured_silent_state_is_a_hint_and_claims_no_identity() {
+    let snap = captured_quiet_snapshot();
+    let p = snap["ports"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["kind"] == "USB-C" && p["number"] == 3)
+        .expect("USB-C 3 exists in the capture");
+    assert_eq!(p["connected"], true, "the cable answers on the power wires");
+    // The port still lists the lane it negotiated, but no device enumerated behind it.
+    assert_eq!(p["devices"].as_array().unwrap().len(), 1, "one placeholder, no real device");
+    let d = &p["devices"][0];
+    assert_eq!(d["guessed"], true, "the name comes from memory, not from this attachment: {d}");
+    assert_eq!(d["last_known_on_port"]["name"], "Quest 3");
+    assert_eq!(d["last_known_on_port"]["kind"], "headset");
+    assert!(d["usb_id"].is_null(), "no enumeration yet, so the USB id is unknown: {d}");
+    assert!(d["serial"].is_null(), "no enumeration yet, so the serial is unknown: {d}");
+    assert_eq!(d["link_bps"], 0, "no enumeration yet, so the link speed is unknown: {d}");
+    let note = d["note"].as_str().unwrap();
+    assert!(note.contains("hint, not a reading"), "{note}");
+    assert!(!note.contains("currently"), "{note}");
+}
+
+#[test]
+fn the_captured_hint_gives_way_to_the_live_headset_as_one_event() {
+    // The baseline is the captured silent state, narrowed to the port the tool was asked about.
+    let baseline = port_map::mcp::normalize_baseline(&captured_quiet_baseline()).unwrap();
+    assert_eq!(baseline["selector"], "USB-C 3");
+    assert_eq!(baseline["ports"].as_array().unwrap().len(), 1);
+
+    // The same port once the headset enumerated: built here, since a fixture cannot
+    // hold two moments of the same Mac.
+    let after = port_map::mcp::watch_view(&snap_of(port3_with_quest()), "USB-C 3").unwrap();
+    let d = port_map::mcp::describe_changes(&baseline, &after);
+    assert_eq!(d.len(), 1, "a hint becoming the real device is one event, not two: {d:?}");
+    assert!(d[0].contains("enumerated Quest 3"), "{d:?}");
+}

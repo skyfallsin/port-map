@@ -1,0 +1,315 @@
+{
+  "machine": {
+    "name": "Pradeep’s M3 MacBook Pro",
+    "model": "Mac15,9",
+    "model_name": "MacBook Pro",
+    "battery": {
+      "percent": 100,
+      "state": "full",
+      "net_w": 0.0,
+      "external": true,
+      "minutes_remaining": null,
+      "cycle_count": 929,
+      "health_pct": 82,
+      "full_mah": 7071,
+      "design_mah": 8579,
+      "temp_c": null,
+      "condition": "Normal"
+    }
+  },
+  "ports": [
+    {
+      "kind": "MagSafe 3",
+      "number": 1,
+      "connected": false,
+      "transports": [],
+      "transports_supported": [],
+      "power_in": null,
+      "offers_w": null,
+      "draw_w": null,
+      "devices": []
+    },
+    {
+      "kind": "USB-C",
+      "number": 1,
+      "connected": true,
+      "transports": [
+        "CC",
+        "CIO"
+      ],
+      "transports_supported": [
+        "CC",
+        "USB2",
+        "USB3",
+        "CIO",
+        "DisplayPort"
+      ],
+      "power_in": {
+        "watts": 94.0,
+        "volts": 20.0,
+        "amps": 4.7
+      },
+      "offers_w": 15.0,
+      "draw_w": null,
+      "devices": [
+        {
+          "name": "Studio Display",
+          "vendor": "Apple Inc.",
+          "kind": "display",
+          "link": "Thunderbolt",
+          "offered_w": null,
+          "supplies_w": 94.0,
+          "battery": null,
+          "note": null,
+          "guessed": false,
+          "last_known_on_port": null,
+          "state": "supplying",
+          "children": [
+            {
+              "name": "Anker USB-C Hub Device",
+              "vendor": "Anker Innovations Limit",
+              "kind": "hub",
+              "link": "5 Gb/s",
+              "offered_w": 7.5,
+              "supplies_w": null,
+              "battery": null,
+              "note": null,
+              "guessed": false,
+              "last_known_on_port": null,
+              "state": "powered",
+              "children": [
+                {
+                  "name": "USB3.0 Card Reader",
+                  "vendor": "Generic",
+                  "kind": "card",
+                  "link": "5 Gb/s",
+                  "offered_w": null,
+                  "supplies_w": null,
+                  "battery": null,
+                  "note": null,
+                  "guessed": false,
+                  "last_known_on_port": null,
+                  "state": "powered",
+                  "children": [],
+                  "detail": {
+                    "serial": "000000001539",
+                    "usb_id": "05e3:0749",
+                    "firmware": "15.39",
+                    "speed": "5 Gb/s"
+                  },
+                  "link_bps": 5000000000,
+                  "seen_max_bps": 5000000000
+                },
+                {
+                  "name": "MPKmini2",
+                  "vendor": "AKAI",
+                  "kind": "midi",
+                  "link": "12 Mb/s",
+                  "offered_w": null,
+                  "supplies_w": null,
+                  "battery": null,
+                  "note": null,
+                  "guessed": false,
+                  "last_known_on_port": null,
+                  "state": "powered",
+                  "children": [],
+                  "detail": {
+                    "serial": "0001",
+                    "usb_id": "2011:0715",
+                    "firmware": "",
+                    "speed": "12 Mb/s"
+                  },
+                  "link_bps": 12000000,
+                  "seen_max_bps": 12000000
+                },
+                {
+                  "name": "Kindle",
+                  "vendor": "Amazon",
+                  "kind": "reader",
+                  "link": "480 Mb/s",
+                  "offered_w": null,
+                  "supplies_w": null,
+                  "battery": null,
+                  "note": null,
+                  "guessed": false,
+                  "last_known_on_port": null,
+                  "state": "powered",
+                  "children": [],
+                  "detail": {
+                    "serial": "G090WF06115501J5",
+                    "usb_id": "1949:0324",
+                    "firmware": "4.01",
+                    "speed": "480 Mb/s",
+                    "storage": {
+                      "capacity": "6.5 GB",
+                      "used": "",
+                      "free": "",
+                      "filesystem": "MS-DOS (FAT)",
+                      "mount": "/Volumes/Kindle",
+                      "volume": "Kindle",
+                      "node": "disk77"
+                    }
+                  },
+                  "link_bps": 480000000,
+                  "seen_max_bps": 480000000
+                }
+              ],
+              "detail": {
+                "serial": "",
+                "usb_id": "2109:0817",
+                "firmware": "a.04",
+                "speed": "5 Gb/s"
+              },
+              "link_bps": 5000000000,
+              "seen_max_bps": 5000000000
+            },
+            {
+              "name": "Kindle Scribe G09227103352011E",
+              "vendor": "Amazon",
+              "kind": "reader",
+              "link": "480 Mb/s",
+              "offered_w": 7.5,
+              "supplies_w": null,
+              "battery": null,
+              "note": null,
+              "guessed": false,
+              "last_known_on_port": null,
+              "state": "powered",
+              "children": [],
+              "detail": {
+                "serial": "G09227103352011E",
+                "usb_id": "1949:9981",
+                "firmware": "2.23",
+                "speed": "480 Mb/s"
+              },
+              "link_bps": 480000000,
+              "seen_max_bps": 480000000
+            }
+          ],
+          "detail": null,
+          "link_bps": 0,
+          "seen_max_bps": 0
+        }
+      ]
+    },
+    {
+      "kind": "USB-C",
+      "number": 2,
+      "connected": false,
+      "transports": [],
+      "transports_supported": [
+        "CC",
+        "USB2",
+        "USB3",
+        "CIO",
+        "DisplayPort"
+      ],
+      "power_in": null,
+      "offers_w": 15.0,
+      "draw_w": null,
+      "devices": []
+    },
+    {
+      "kind": "USB-C",
+      "number": 3,
+      "connected": true,
+      "transports": [
+        "CC",
+        "USB2"
+      ],
+      "transports_supported": [
+        "CC",
+        "USB2",
+        "USB3",
+        "CIO",
+        "DisplayPort"
+      ],
+      "power_in": null,
+      "offers_w": 15.0,
+      "draw_w": 9.706,
+      "devices": [
+        {
+          "name": "Quest 3",
+          "vendor": "Oculus",
+          "kind": "headset",
+          "link": null,
+          "offered_w": null,
+          "supplies_w": null,
+          "battery": null,
+          "note": "Something is attached to this port but has not started a data link, so its identity, USB id and link speed are unknown. The name shown is the last device seen on this port, which is a hint, not a reading.",
+          "guessed": true,
+          "last_known_on_port": {
+            "name": "Quest 3",
+            "vendor": "Oculus",
+            "kind": "headset"
+          },
+          "state": "none",
+          "children": [],
+          "detail": null,
+          "link_bps": 0,
+          "seen_max_bps": 0
+        }
+      ]
+    },
+    {
+      "kind": "HDMI",
+      "number": 1,
+      "connected": false,
+      "transports": [],
+      "transports_supported": [
+        "DisplayPort"
+      ],
+      "power_in": null,
+      "offers_w": null,
+      "draw_w": null,
+      "devices": []
+    },
+    {
+      "kind": "SD Card",
+      "number": 1,
+      "connected": false,
+      "transports": [],
+      "transports_supported": [
+        "SD"
+      ],
+      "power_in": null,
+      "offers_w": null,
+      "draw_w": null,
+      "devices": []
+    },
+    {
+      "kind": "Headphone jack",
+      "number": 1,
+      "connected": false,
+      "transports": [],
+      "transports_supported": [],
+      "power_in": null,
+      "offers_w": null,
+      "draw_w": null,
+      "devices": []
+    }
+  ],
+  "unplaced": [],
+  "bluetooth": [
+    {
+      "name": "Pradeep’s Magic Keyboard",
+      "kind": "keyboard",
+      "percent": 97,
+      "detail": "Keyboard",
+      "address": "38:09:FB:00:6D:44",
+      "product_id": "0x0322",
+      "vendor_id": "0x004C"
+    },
+    {
+      "name": "Pradeep’s Magic Trackpad",
+      "kind": "trackpad",
+      "percent": 86,
+      "detail": "Magic Trackpad",
+      "address": "D0:C0:50:C7:FF:0F",
+      "product_id": "0x0324",
+      "vendor_id": "0x004C"
+    }
+  ],
+  "demo": false,
+  "taken_at_ms": 1798479949122
+}

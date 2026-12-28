@@ -1,0 +1,35 @@
+{
+ "selector": "USB-C 3",
+ "ports": [
+  {
+   "kind": "USB-C",
+   "number": 3,
+   "connected": true,
+   "transports": [
+    "CC",
+    "USB2"
+   ],
+   "offers_w": 15.0,
+   "devices": [
+    {
+     "name": "Quest 3",
+     "vendor": "Oculus",
+     "kind": "headset",
+     "link": null,
+     "link_bps": 0,
+     "state": "none",
+     "guessed": true,
+     "note": "Something is attached to this port but has not started a data link, so its identity, USB id and link speed are unknown. The name shown is the last device seen on this port, which is a hint, not a reading.",
+     "last_known_on_port": {
+      "name": "Quest 3",
+      "vendor": "Oculus",
+      "kind": "headset"
+     },
+     "usb_id": null,
+     "serial": null,
+     "children": []
+    }
+   ]
+  }
+ ]
+}
