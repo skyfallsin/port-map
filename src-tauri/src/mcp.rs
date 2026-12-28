@@ -172,6 +172,9 @@ pub fn switch_state() -> Value {
 const MAX_WAIT_SECS: u64 = 120;
 /// Longest a caller may ask the watcher to keep listening for a quiet spell after a change.
 const MAX_SETTLE_SECS: u64 = 30;
+/// Longest gap between power samples in the opt-in series. Bounded so a caller cannot ask
+/// for a sample rate that would make the series useless.
+const MAX_SAMPLE_INTERVAL_SECS: u64 = 60;
 /// How often the poller rescans while waiting.
 const POLL_EVERY: Duration = Duration::from_millis(250);
 
@@ -654,6 +657,22 @@ pub fn wait_for_change_watching(
     demo: bool,
     watch: &str,
 ) -> Value {
+    wait_for_change_sampling(selector, caller_baseline, secs, settle_secs, demo, watch, 0)
+}
+
+/// As `wait_for_change_watching`, with an optional `sample_interval_secs`. When set, the
+/// combined watch also records a separate series of measured-draw samples, including
+/// readings below the change threshold and null where macOS reported none. Samples are
+/// kept apart from the events and never reset the settle timer.
+pub fn wait_for_change_sampling(
+    selector: &str,
+    caller_baseline: Option<Value>,
+    secs: u64,
+    settle_secs: u64,
+    demo: bool,
+    watch: &str,
+    sample_interval_secs: u64,
+) -> Value {
     let bounded = secs.clamp(1, MAX_WAIT_SECS);
     let settle = settle_secs.min(MAX_SETTLE_SECS);
     let power_only = watch.eq_ignore_ascii_case("power");
@@ -664,6 +683,17 @@ pub fn wait_for_change_watching(
         return json!({
             "ok": false,
             "error": format!("watch must be \"device\", \"power\", \"battery\" or \"all\", not {watch:?}. Omit it to watch devices."),
+        });
+    }
+    let sample_every = if sample_interval_secs == 0 {
+        None
+    } else {
+        Some(Duration::from_secs(sample_interval_secs.min(MAX_SAMPLE_INTERVAL_SECS)))
+    };
+    if sample_every.is_some() && !all_only {
+        return json!({
+            "ok": false,
+            "error": "sample_interval_secs is only supported with watch \"all\". Omit it, or set watch to \"all\".",
         });
     }
     let started = Instant::now();
@@ -739,7 +769,23 @@ pub fn wait_for_change_watching(
     // Only watch:"all" fills this: each event labelled with its kind and stamped with
     // milliseconds since the watch started. Events from one scan share one stamp.
     let mut timeline: Vec<Value> = Vec::new();
+    // The opt-in measured-draw series, kept apart from the events. A sample never counts
+    // as a change and never resets the settle timer.
+    let mut samples: Vec<Value> = Vec::new();
+    let mut next_sample_at: Option<Instant> = sample_every.map(|d| started + d);
     let mut last_change_at: Option<Instant> = None;
+    let sample_of = |at_ms: i64, view: &Value| -> Vec<Value> {
+        view["ports"].as_array().map(|ports| {
+            ports.iter().filter_map(|p| {
+                let power = &p["power"];
+                power.get("measured_draw_w").map(|w| json!({
+                    "at_ms": at_ms,
+                    "port": p["port"],
+                    "measured_draw_w": w,
+                }))
+            }).collect()
+        }).unwrap_or_default()
+    };
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left == Duration::ZERO {
@@ -761,8 +807,19 @@ pub fn wait_for_change_watching(
             }
             if all_only {
                 out["timeline"] = json!(timeline);
+                if sample_every.is_some() {
+                    out["samples"] = json!(samples);
+                }
             }
             return out;
+        }
+        if let Some(due) = next_sample_at {
+            if Instant::now() >= due {
+                let at_ms = started.elapsed().as_millis() as i64;
+                samples.extend(sample_of(at_ms, &last_view));
+                let step = sample_every.unwrap_or(Duration::from_secs(1));
+                next_sample_at = Some(due + step);
+            }
         }
         // While settling, stop once the view has held still long enough.
         if let Some(at) = last_change_at {
@@ -780,6 +837,9 @@ pub fn wait_for_change_watching(
                 });
                 if all_only {
                     out["timeline"] = json!(timeline);
+                    if sample_every.is_some() {
+                        out["samples"] = json!(samples);
+                    }
                 }
                 return out;
             }
@@ -833,6 +893,9 @@ pub fn wait_for_change_watching(
                     });
                     if all_only {
                         out["timeline"] = json!(timeline);
+                        if sample_every.is_some() {
+                            out["samples"] = json!(samples);
+                        }
                     }
                     return out;
                 }
@@ -954,6 +1017,12 @@ fn tools() -> Value {
                         "minimum": 1,
                         "maximum": MAX_SETTLE_SECS,
                         "description": "Optional. After the first change, keep listening until the selected ports have held still for this many seconds, collecting every change in order and returning the settled state. Clamped to 1..30. Omit (or 0) to return on the first change, as before."
+                    },
+                    "sample_interval_secs": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": MAX_SAMPLE_INTERVAL_SECS,
+                        "description": "Optional, and only with watch \"all\". Also record a separate series of measured-draw samples every this many seconds, including readings below the change threshold and null where macOS reported no draw. Each sample is {port, measured_draw_w, at_ms}. Samples are not events and never reset the settle timer. Clamped to 1..60. Omit for no series."
                     }
                 },
                 "additionalProperties": false
@@ -1474,10 +1543,11 @@ fn run_tool(name: &str, args: &Value) -> Result<Value, String> {
                 .unwrap_or(20);
             let settle = args.get("settle_secs").and_then(|v| v.as_u64()).unwrap_or(0);
             let watch = args.get("watch").and_then(|v| v.as_str()).unwrap_or("device");
+            let sample_interval = args.get("sample_interval_secs").and_then(|v| v.as_u64()).unwrap_or(0);
             // Keep any supplied baseline; normalize_baseline rejects shapes it cannot use
             // rather than dropping them and quietly comparing against a fresh scan.
             let baseline = args.get("baseline").cloned().filter(|b| !b.is_null());
-            let out = wait_for_change_watching(port, baseline, secs, settle, false, watch);
+            let out = wait_for_change_sampling(port, baseline, secs, settle, false, watch, sample_interval);
             if out.get("ok") == Some(&Value::Bool(false)) {
                 return Err(out["error"].as_str().unwrap_or("bad selector").to_string());
             }

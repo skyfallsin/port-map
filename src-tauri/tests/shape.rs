@@ -1634,3 +1634,49 @@ fn the_all_watch_keeps_the_single_mode_shapes_unchanged() {
     assert!(desc.contains("at_ms"), "{desc}");
     assert!(desc.contains("share one stamp"), "{desc}");
 }
+
+// ---------- sampled power series ----------
+
+#[test]
+fn sampling_is_opt_in_and_only_for_the_combined_watch() {
+    let list = rpc(r#"{"jsonrpc":"2.0","id":70,"method":"tools/list"}"#).unwrap();
+    let tools = list["result"]["tools"].as_array().unwrap();
+    let w = tools.iter().find(|t| t["name"] == "portmap_wait_for_change").unwrap();
+    let s = &w["inputSchema"]["properties"]["sample_interval_secs"];
+    assert_eq!(s["minimum"], 1);
+    assert_eq!(s["maximum"], 60);
+    assert!(w["inputSchema"]["required"].is_null(), "sampling stays optional");
+
+    // Asking for samples on a single-mode watch is an error, not a silent ignore.
+    let bad = rpc(r#"{"jsonrpc":"2.0","id":71,"method":"tools/call","params":{"name":"portmap_wait_for_change","arguments":{"port":"USB-C 3","watch":"power","timeout_secs":1,"sample_interval_secs":2}}}"#).unwrap();
+    assert_eq!(bad["result"]["isError"], true, "{bad}");
+    let text = bad["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("only supported with watch"), "{text}");
+}
+
+#[test]
+fn a_sampled_series_records_readings_below_the_change_threshold() {
+    let out = rpc(r#"{"jsonrpc":"2.0","id":72,"method":"tools/call","params":{"name":"portmap_wait_for_change","arguments":{"port":"USB-C 3","watch":"all","timeout_secs":7,"sample_interval_secs":2}}}"#).unwrap();
+    let body: serde_json::Value =
+        serde_json::from_str(out["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    let samples = body["samples"].as_array().expect("samples series present");
+    assert!(!samples.is_empty(), "at least one sample in 7s at 2s: {body}");
+    for s in samples {
+        assert_eq!(s["port"], "USB-C 3", "{s}");
+        assert!(s["at_ms"].is_number(), "{s}");
+        // The reading is either a number (possibly 0) or null, never missing.
+        assert!(s.get("measured_draw_w").is_some(), "{s}");
+    }
+    // Samples are not events.
+    assert_eq!(body["changes"].as_array().map(|a| a.len()).unwrap_or(0), 0, "{body}");
+    assert_eq!(body["changed"], false, "{body}");
+}
+
+#[test]
+fn no_samples_field_without_the_interval() {
+    let out = rpc(r#"{"jsonrpc":"2.0","id":73,"method":"tools/call","params":{"name":"portmap_wait_for_change","arguments":{"port":"USB-C 3","watch":"all","timeout_secs":1}}}"#).unwrap();
+    let body: serde_json::Value =
+        serde_json::from_str(out["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert!(body.get("samples").is_none(), "omitting the interval gives no series: {body}");
+    assert!(body["timeline"].is_array(), "the timeline is still there");
+}
