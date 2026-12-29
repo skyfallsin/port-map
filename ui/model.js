@@ -251,9 +251,11 @@ function flatten(nodes, collapsed = new Set(["unused"])) {
     if (depth >= 1) guides.push({ kind: isLast ? "last" : "mid", w: WEIGHT[n.props.role] || 1 });
     const g = n.props.group;
     const isCollapsed = !!g && collapsed.has(g);
-    rows.push({ ...n.props, depth, guides, collapsible: !!g, collapsed: isCollapsed });
-    if (isCollapsed) return;
     const kids = n.children || [];
+    // Only a row with children can be opened or closed. A child that carries its group's
+    // id so collapsing applies to it is not itself a group.
+    rows.push({ ...n.props, depth, guides, collapsible: !!g && kids.length > 0, collapsed: isCollapsed });
+    if (isCollapsed) return;
     kids.forEach((c, i) => walk(c, depth + 1, { ...ancestors, [depth]: !isLast }, i === kids.length - 1));
   };
   nodes.forEach((n, i) => walk(n, 0, {}, i === nodes.length - 1));
@@ -374,7 +376,7 @@ function netLink(i) {
   return { link: "", speed: null, lsub: "" };
 }
 
-function netRow(i) {
+function netRow(i, where) {
   const l = netLink(i);
   // A VPN's tunnel name is both its sub and its interface; say it once. And when the
   // row's own name is the BSD name, printing it again in the detail says nothing.
@@ -394,7 +396,7 @@ function netRow(i) {
     state: i.state === "active" || i.connected ? "on" : "none",
     stateWord: i.stateWord || "",
     peers: i.peers || 0,
-    raw: { net: i },
+    raw: { net: i, where: where || "" },
   });
 }
 
@@ -406,7 +408,7 @@ function buildNetwork(net) {
   const make = (g) => {
     // A saved network service whose interface does not exist right now is a leftover
     // configuration, not something the Mac has, so it is not shown.
-    const all = (g.interfaces || []).map(netRow);
+    const all = (g.interfaces || []).map((i) => netRow(i, g.title || ""));
     if (!all.length) return;
     out.push(node({
       icon: g.icon || "ethernet", role: "limb", state: "none", quiet: true,
@@ -427,7 +429,8 @@ function netTableFor(snap, { collapsed = new Set(["netother", "netabsent"]) } = 
 // were obtained. Peers are addresses macOS already holds; they are not proof of reach.
 function netDetailBlocks(i, where) {
   const w = i.wifi || {};
-  const sub = [where, i.iface].filter(Boolean).join(" \u00b7 ");
+  // A row whose name is its own BSD name would otherwise say that name twice.
+  const sub = [where, i.iface && i.iface !== i.name ? i.iface : null].filter(Boolean).join(" \u00b7 ");
   const status = i.connected === false ? "Disconnected" : i.connected === true ? "Connected" : (i.carrier ? "Link up" : i.state === "down" ? "Link down" : "No interface");
   const secs = [
     section("Network", [
@@ -437,6 +440,12 @@ function netDetailBlocks(i, where) {
       kv("IPv4", (i.ipv4 || []).join(", ") || null, { copy: true }),
       kv("IPv6", (i.ipv6 || []).join(", ") || null, { copy: true }),
       kv("Runs through", i.runs_through),
+      // What a bridge carries, or which bridge a virtual member is under. A VPN's sub is
+      // its own tunnel name, which the BSD name above already says.
+      kv("Attached to", i.sub && i.sub !== i.iface ? i.sub : null),
+      // macOS only hands its neighbour table to a process it trusts. Saying the count
+      // is missing is not the same as saying there are no peers.
+      kv("Known peers", i.peers != null ? String(i.peers) : "Not reported to this app"),
     ]),
     w.ssid && section("Wi-Fi", [
       kv("Network", w.ssid, { copy: true }),

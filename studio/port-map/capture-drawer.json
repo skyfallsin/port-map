@@ -81,7 +81,8 @@
                       "rx_bps": 1269814.5758693863,
                       "tx_bps": 4729.288340366835
                     }
-                  }
+                  },
+                  "where": "Wi-Fi"
                 },
                 "depth": 1,
                 "guides": [
@@ -90,7 +91,7 @@
                     "w": 1
                   }
                 ],
-                "collapsible": true,
+                "collapsible": false,
                 "collapsed": false
               },
               "children": []
@@ -153,7 +154,8 @@
                       "rx_bps": 500.23843911153915,
                       "tx_bps": 445.0940442488498
                     }
-                  }
+                  },
+                  "where": "Ethernet"
                 },
                 "depth": 1,
                 "guides": [
@@ -162,7 +164,7 @@
                     "w": 1
                   }
                 ],
-                "collapsible": true,
+                "collapsible": false,
                 "collapsed": false
               },
               "children": []
@@ -226,7 +228,8 @@
                       "rx_bps": 0,
                       "tx_bps": 0
                     }
-                  }
+                  },
+                  "where": "VPNs"
                 },
                 "depth": 1,
                 "guides": [
@@ -235,7 +238,7 @@
                     "w": 1
                   }
                 ],
-                "collapsible": true,
+                "collapsible": false,
                 "collapsed": false
               },
               "children": []
@@ -278,7 +281,8 @@
                       "rx_bps": 0,
                       "tx_bps": 0
                     }
-                  }
+                  },
+                  "where": "VPNs"
                 },
                 "depth": 1,
                 "guides": [
@@ -287,7 +291,7 @@
                     "w": 1
                   }
                 ],
-                "collapsible": true,
+                "collapsible": false,
                 "collapsed": false
               },
               "children": []
@@ -317,7 +321,7 @@
           "props": {
             "icon": "bridge",
             "name": "bridge100",
-            "sub": "Other interfaces · bridge100",
+            "sub": "Other interfaces",
             "state": "on",
             "status": "Link up",
             "hasBattery": false
@@ -355,6 +359,26 @@
                     "label": "IPv6",
                     "value": "fd07:b51a:cc66:0:a617:db5e:ab7:e9f1",
                     "copy": true,
+                    "open": null
+                  },
+                  "children": []
+                },
+                {
+                  "type": "pkv",
+                  "props": {
+                    "label": "Attached to",
+                    "value": "Carries vmenet0",
+                    "copy": false,
+                    "open": null
+                  },
+                  "children": []
+                },
+                {
+                  "type": "pkv",
+                  "props": {
+                    "label": "Known peers",
+                    "value": "Not reported to this app",
+                    "copy": false,
                     "open": null
                   },
                   "children": []
