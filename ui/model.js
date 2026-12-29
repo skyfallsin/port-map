@@ -376,7 +376,9 @@ function netLink(i) {
 
 function netRow(i) {
   const l = netLink(i);
-  const detail = [i.sub, (i.ipv4 || [])[0], i.iface].filter(Boolean).join(" \u00b7 ");
+  // A VPN's tunnel name is both its sub and its interface; say it once.
+  const parts = [i.sub, (i.ipv4 || [])[0], i.iface].filter(Boolean);
+  const detail = parts.filter((p, n) => parts.indexOf(p) === n).join(" \u00b7 ");
   return node({
     icon: i.icon || "ethernet",
     role: i.role || "twig",
@@ -401,9 +403,9 @@ function buildNetwork(net) {
   if (!net || !net.groups) return [];
   const out = [];
   const make = (g) => {
-    const kids = (g.interfaces || []).map(netRow);
-    const empties = (g.absent || []).map((a) => netRow({ ...a, icon: "ethernet", quiet: true, state: "none", stateWord: "No interface" }));
-    const all = [...kids, ...empties];
+    // A saved network service whose interface does not exist right now is a leftover
+    // configuration, not something the Mac has, so it is not shown.
+    const all = (g.interfaces || []).map(netRow);
     if (!all.length) return;
     out.push(node({
       icon: g.icon || "ethernet", role: "limb", state: "none", quiet: true,

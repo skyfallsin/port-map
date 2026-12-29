@@ -1562,7 +1562,6 @@ fn demo_network() -> crate::network::Network {
                     wifi: Some(wifi()),
                     ..Default::default()
                 }],
-                absent: vec![],
             },
             NetGroup {
                 group: "netwired".into(),
@@ -1612,19 +1611,6 @@ fn demo_network() -> crate::network::Network {
                         ..Default::default()
                     },
                 ],
-                absent: vec![NetIface {
-                    iface: "en7".into(),
-                    name: Some("iPhone USB".into()),
-                    sub: Some("no interface present".into()),
-                    kind: "ethernet".into(),
-                    state: "none".into(),
-                    state_word: "No interface".into(),
-                    icon: Some("ethernet".into()),
-                    group: Some("netwired".into()),
-                    service: Some("iPhone USB".into()),
-                    quiet: true,
-                    ..Default::default()
-                }],
             },
             NetGroup {
                 group: "netvpn".into(),
@@ -1661,7 +1647,6 @@ fn demo_network() -> crate::network::Network {
                         ..Default::default()
                     },
                 ],
-                absent: vec![],
             },
             NetGroup {
                 group: "netother".into(),
@@ -1682,7 +1667,6 @@ fn demo_network() -> crate::network::Network {
                     quiet: true,
                     ..Default::default()
                 }],
-                absent: vec![],
             },
         ],
     }

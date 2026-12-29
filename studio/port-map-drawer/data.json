@@ -1,229 +1,221 @@
 {
-  "groups": [
+ "groups": [
+  {
+   "group": "netwifi",
+   "title": "Wi-Fi",
+   "sub": "Built-in, on en0",
+   "icon": "wifi",
+   "link": "Wi-Fi",
+   "interfaces": [
     {
-      "group": "netwifi",
-      "title": "Wi-Fi",
-      "sub": "Built-in, on en0",
-      "icon": "wifi",
-      "link": "Wi-Fi",
-      "interfaces": [
-        {
-          "icon": "wifi",
-          "name": "Wi-Fi",
-          "detail": "supermonkeys22 \u00b7 192.168.4.109 \u00b7 en0",
-          "iface": "en0",
-          "kind": "wifi",
-          "state": "active",
-          "stateWord": "Default route",
-          "ipv4": [
-            "192.168.4.109"
-          ],
-          "wifi": {
-            "ssid": "supermonkeys22",
-            "rate_mbps": 650,
-            "max_mbps": 650,
-            "band": "5 GHz",
-            "channel": 64,
-            "width_mhz": 80,
-            "phy": "802.11ac",
-            "security": "WPA2 Personal",
-            "signal_dbm": -58,
-            "noise_dbm": -95,
-            "mcs": 7
-          },
-          "traffic": {
-            "rx_bps": 4637472,
-            "tx_bps": 67712
-          },
-          "peers": 17,
-          "sub": "supermonkeys22",
-          "mac": "6a:81:ec:d6:1d:fc",
-          "ipv6": [
-            "fd4d:5a28:3811:4bbe:c1e:f578:2c7e:56d6/64"
-          ],
-          "service": "Wi-Fi",
-          "runs_through": null
-        }
-      ]
-    },
-    {
-      "group": "netwired",
-      "title": "Ethernet",
-      "sub": "Wired interfaces macOS knows about",
-      "icon": "ethernet",
-      "link": "Ethernet",
-      "interfaces": [
-        {
-          "icon": "ethernet",
-          "name": "Studio Display",
-          "detail": "Display Ethernet \u00b7 anri0 \u00b7 on USB-C 1",
-          "iface": "anri0",
-          "kind": "ethernet",
-          "carrier": true,
-          "state": "active",
-          "stateWord": "Link up",
-          "max_mbps": 10000,
-          "negotiated_mbps": null,
-          "traffic": {
-            "rx_bps": 1261,
-            "tx_bps": 1134
-          },
-          "sub": "Display Ethernet",
-          "mac": "22:c1:82:b0:1d:bc",
-          "driver": "com.apple.driver.usb.cdc.ncm",
-          "service": "Display Ethernet",
-          "runs_through": "USB-C 1, the Studio Display"
-        },
-        {
-          "icon": "ethernet",
-          "name": "RNDIS/Ethernet Gadget",
-          "detail": "RNDIS/Ethernet Gadget \u00b7 en24 \u00b7 on USB-C 1",
-          "iface": "en24",
-          "kind": "ethernet",
-          "carrier": true,
-          "state": "active",
-          "stateWord": "Link up",
-          "negotiated_mbps": 100,
-          "duplex": "full",
-          "traffic": {
-            "rx_bps": 0,
-            "tx_bps": 114
-          },
-          "peers": 1,
-          "sub": "",
-          "mac": "ee:49:00:00:00:00",
-          "driver": "com.apple.DriverKit.AppleUserECM",
-          "service": "RNDIS/Ethernet Gadget",
-          "runs_through": "USB-C 1, the Studio Display's USB hub",
-          "max_mbps": 480,
-          "ipv4": [
-            "192.168.15.201"
-          ]
-        }
-      ],
-      "absent": [
-        {
-          "name": "iPhone USB",
-          "detail": "en7 \u00b7 no interface present",
-          "sub": ""
-        },
-        {
-          "name": "Quest 3",
-          "detail": "en19 \u00b7 no interface present",
-          "sub": ""
-        }
-      ]
-    },
-    {
-      "group": "netvpn",
-      "title": "VPNs",
-      "sub": "Tunnels macOS reports",
-      "icon": "vpn",
-      "link": "VPN",
-      "interfaces": [
-        {
-          "icon": "vpn",
-          "name": "Tailscale",
-          "detail": "100.72.97.27 \u00b7 utun6",
-          "iface": "utun6",
-          "kind": "vpn",
-          "connected": true,
-          "stateWord": "Connected",
-          "traffic": {
-            "rx_bps": 5,
-            "tx_bps": 0
-          },
-          "sub": "",
-          "ipv4": [
-            "100.72.97.27"
-          ],
-          "service": "Tailscale",
-          "runs_through": null,
-          "ipv6": [
-            "fd7a:115c:a1e0::8201:6130/48"
-          ]
-        },
-        {
-          "icon": "vpn",
-          "name": "fly-wireguard",
-          "detail": "com.wireguard.macos",
-          "iface": null,
-          "kind": "vpn",
-          "connected": false,
-          "stateWord": "Disconnected",
-          "quiet": true,
-          "sub": ""
-        }
-      ]
-    },
-    {
-      "group": "netother",
-      "title": "Other interfaces",
-      "sub": "No port of their own",
-      "icon": "bridge",
-      "link": "",
-      "interfaces": [
-        {
-          "icon": "bridge",
-          "name": "Thunderbolt Bridge",
-          "iface": "bridge0",
-          "kind": "bridge",
-          "state": "down",
-          "stateWord": "Link down",
-          "quiet": true,
-          "sub": "bridge0 \u00b7 36:a9:a1:c7:c1:40"
-        },
-        {
-          "icon": "bridge",
-          "name": "bridge100",
-          "iface": "bridge100",
-          "kind": "bridge",
-          "state": "active",
-          "stateWord": "Link up",
-          "quiet": true,
-          "sub": "192.168.139.3/23"
-        },
-        {
-          "icon": "bridge",
-          "name": "bridge101",
-          "iface": "bridge101",
-          "kind": "bridge",
-          "state": "active",
-          "stateWord": "Link up",
-          "quiet": true,
-          "sub": "192.168.215.1/24"
-        },
-        {
-          "icon": "bridge",
-          "name": "bridge102",
-          "iface": "bridge102",
-          "kind": "bridge",
-          "state": "active",
-          "stateWord": "Link up",
-          "quiet": true,
-          "sub": "172.19.0.1/16"
-        },
-        {
-          "icon": "tunnel",
-          "name": "vmenet0",
-          "iface": "vmenet0",
-          "kind": "vmenet",
-          "state": "active",
-          "stateWord": "Link up",
-          "quiet": true,
-          "sub": "VM interface"
-        },
-        {
-          "icon": "tunnel",
-          "name": "awdl0",
-          "iface": "awdl0",
-          "kind": "awdl",
-          "state": "active",
-          "stateWord": "Link up",
-          "quiet": true,
-          "sub": "Apple Wireless Direct Link"
-        }
-      ]
+     "icon": "wifi",
+     "name": "Wi-Fi",
+     "detail": "supermonkeys22 \u00b7 192.168.4.109 \u00b7 en0",
+     "iface": "en0",
+     "kind": "wifi",
+     "state": "active",
+     "stateWord": "Default route",
+     "ipv4": [
+      "192.168.4.109"
+     ],
+     "wifi": {
+      "ssid": "supermonkeys22",
+      "rate_mbps": 650,
+      "max_mbps": 650,
+      "band": "5 GHz",
+      "channel": 64,
+      "width_mhz": 80,
+      "phy": "802.11ac",
+      "security": "WPA2 Personal",
+      "signal_dbm": -58,
+      "noise_dbm": -95,
+      "mcs": 7
+     },
+     "traffic": {
+      "rx_bps": 4637472,
+      "tx_bps": 67712
+     },
+     "peers": 17,
+     "sub": "supermonkeys22",
+     "mac": "6a:81:ec:d6:1d:fc",
+     "ipv6": [
+      "fd4d:5a28:3811:4bbe:c1e:f578:2c7e:56d6/64"
+     ],
+     "service": "Wi-Fi",
+     "runs_through": null
     }
-  ]
+   ],
+   "absent": []
+  },
+  {
+   "group": "netwired",
+   "title": "Ethernet",
+   "sub": "Wired interfaces macOS knows about",
+   "icon": "ethernet",
+   "link": "Ethernet",
+   "interfaces": [
+    {
+     "icon": "ethernet",
+     "name": "Studio Display",
+     "detail": "Display Ethernet \u00b7 anri0 \u00b7 on USB-C 1",
+     "iface": "anri0",
+     "kind": "ethernet",
+     "carrier": true,
+     "state": "active",
+     "stateWord": "Link up",
+     "max_mbps": 10000,
+     "negotiated_mbps": null,
+     "traffic": {
+      "rx_bps": 1261,
+      "tx_bps": 1134
+     },
+     "sub": "Display Ethernet",
+     "mac": "22:c1:82:b0:1d:bc",
+     "driver": "com.apple.driver.usb.cdc.ncm",
+     "service": "Display Ethernet",
+     "runs_through": "USB-C 1, the Studio Display"
+    },
+    {
+     "icon": "ethernet",
+     "name": "RNDIS/Ethernet Gadget",
+     "detail": "RNDIS/Ethernet Gadget \u00b7 en24 \u00b7 on USB-C 1",
+     "iface": "en24",
+     "kind": "ethernet",
+     "carrier": true,
+     "state": "active",
+     "stateWord": "Link up",
+     "negotiated_mbps": 100,
+     "duplex": "full",
+     "traffic": {
+      "rx_bps": 0,
+      "tx_bps": 114
+     },
+     "peers": 1,
+     "sub": "",
+     "mac": "ee:49:00:00:00:00",
+     "driver": "com.apple.DriverKit.AppleUserECM",
+     "service": "RNDIS/Ethernet Gadget",
+     "runs_through": "USB-C 1, the Studio Display's USB hub",
+     "max_mbps": 480,
+     "ipv4": [
+      "192.168.15.201"
+     ]
+    }
+   ],
+   "absent": []
+  },
+  {
+   "group": "netvpn",
+   "title": "VPNs",
+   "sub": "Tunnels macOS reports",
+   "icon": "vpn",
+   "link": "VPN",
+   "interfaces": [
+    {
+     "icon": "vpn",
+     "name": "Tailscale",
+     "detail": "100.72.97.27 \u00b7 utun6",
+     "iface": "utun6",
+     "kind": "vpn",
+     "connected": true,
+     "stateWord": "Connected",
+     "traffic": {
+      "rx_bps": 5,
+      "tx_bps": 0
+     },
+     "sub": "",
+     "ipv4": [
+      "100.72.97.27"
+     ],
+     "service": "Tailscale",
+     "runs_through": null,
+     "ipv6": [
+      "fd7a:115c:a1e0::8201:6130/48"
+     ]
+    },
+    {
+     "icon": "vpn",
+     "name": "fly-wireguard",
+     "detail": "com.wireguard.macos",
+     "iface": null,
+     "kind": "vpn",
+     "connected": false,
+     "stateWord": "Disconnected",
+     "quiet": true,
+     "sub": ""
+    }
+   ],
+   "absent": []
+  },
+  {
+   "group": "netother",
+   "title": "Other interfaces",
+   "sub": "No port of their own",
+   "icon": "bridge",
+   "link": "",
+   "interfaces": [
+    {
+     "icon": "bridge",
+     "name": "Thunderbolt Bridge",
+     "iface": "bridge0",
+     "kind": "bridge",
+     "state": "down",
+     "stateWord": "Link down",
+     "quiet": true,
+     "sub": "bridge0 \u00b7 36:a9:a1:c7:c1:40"
+    },
+    {
+     "icon": "bridge",
+     "name": "bridge100",
+     "iface": "bridge100",
+     "kind": "bridge",
+     "state": "active",
+     "stateWord": "Link up",
+     "quiet": true,
+     "sub": "192.168.139.3/23"
+    },
+    {
+     "icon": "bridge",
+     "name": "bridge101",
+     "iface": "bridge101",
+     "kind": "bridge",
+     "state": "active",
+     "stateWord": "Link up",
+     "quiet": true,
+     "sub": "192.168.215.1/24"
+    },
+    {
+     "icon": "bridge",
+     "name": "bridge102",
+     "iface": "bridge102",
+     "kind": "bridge",
+     "state": "active",
+     "stateWord": "Link up",
+     "quiet": true,
+     "sub": "172.19.0.1/16"
+    },
+    {
+     "icon": "tunnel",
+     "name": "vmenet0",
+     "iface": "vmenet0",
+     "kind": "vmenet",
+     "state": "active",
+     "stateWord": "Link up",
+     "quiet": true,
+     "sub": "VM interface"
+    },
+    {
+     "icon": "tunnel",
+     "name": "awdl0",
+     "iface": "awdl0",
+     "kind": "awdl",
+     "state": "active",
+     "stateWord": "Link up",
+     "quiet": true,
+     "sub": "Apple Wireless Direct Link"
+    }
+   ],
+   "absent": []
+  }
+ ]
 }

@@ -98,8 +98,6 @@ pub struct NetGroup {
     pub link: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub interfaces: Vec<NetIface>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub absent: Vec<NetIface>,
 }
 
 #[derive(Serialize, Clone, Default, Debug)]
@@ -624,7 +622,6 @@ pub fn annotate(net: &mut Network, ports: &[crate::scan::Port]) {
 pub fn snapshot() -> Network {
     let ifconfig = run("ifconfig", &["-a"], Duration::from_secs(4)).unwrap_or_default();
     let raw = parse_ifconfig(&ifconfig);
-    let present: Vec<String> = raw.iter().map(|i| i.name.clone()).collect();
 
     let route_v4 = run("netstat", &["-rn", "-f", "inet"], Duration::from_secs(4))
         .map(|t| parse_routes(&t).0)
@@ -689,7 +686,6 @@ pub fn snapshot() -> Network {
             icon: Some("wifi".into()),
             link: None,
             interfaces: vec![i],
-            absent: vec![],
         });
     }
 
@@ -755,33 +751,10 @@ pub fn snapshot() -> Network {
         i.peers = peers.as_ref().and_then(|p| p.get(&w.name).copied());
         wired.push(i);
     }
-    // Saved services whose interface does not exist right now.
-    let mut absent: Vec<NetIface> = Vec::new();
-    for (name, dev) in &netsvc {
-        if dev.is_empty() || present.iter().any(|p| p == dev) {
-            continue;
-        }
-        if vpns.iter().any(|(v, _)| v == name) {
-            continue;
-        }
-        if !dev.starts_with("en") {
-            continue;
-        }
-        absent.push(NetIface {
-            iface: dev.clone(),
-            name: Some(name.clone()),
-            kind: "ethernet".into(),
-            state: "none".into(),
-            state_word: "No interface".into(),
-            sub: Some("no interface present".into()),
-            icon: Some("ethernet".into()),
-            group: Some("netwired".into()),
-            service: Some(name.clone()),
-            quiet: true,
-            ..Default::default()
-        });
-    }
-    if !wired.is_empty() || !absent.is_empty() {
+    // A saved service whose interface does not exist right now is a leftover
+    // configuration for an adapter that is not plugged in. The Mac does not have it,
+    // so it is not a row.
+    if !wired.is_empty() {
         groups.push(NetGroup {
             group: "netwired".into(),
             title: "Ethernet".into(),
@@ -789,27 +762,45 @@ pub fn snapshot() -> Network {
             icon: Some("ethernet".into()),
             link: None,
             interfaces: wired,
-            absent,
         });
     }
 
     // --- VPNs ---
     if !vpns.is_empty() {
         let mut ifs: Vec<NetIface> = Vec::new();
+        // macOS does not name the tunnel interface a VPN service owns, so an interface
+        // is only ever given to ONE service and never to a second: a tunnel carrying an
+        // address is a candidate, and once claimed it is off the list.
+        let mut claimed: Vec<String> = Vec::new();
         for (name, connected) in &vpns {
             let utun = if *connected {
-                raw.iter()
+                let named = raw
+                    .iter()
                     .find(|i| {
                         i.name.starts_with("utun")
+                            && !claimed.contains(&i.name)
                             && !i.ipv4.is_empty()
                             && svc_name_for(&i.name).as_deref() == Some(name.as_str())
                     })
                     .or_else(|| {
                         raw.iter().find(|i| {
-                            i.name.starts_with("utun") && !i.ipv4.is_empty()
+                            i.name.starts_with("utun")
+                                && !claimed.contains(&i.name)
+                                && !i.ipv4.is_empty()
                         })
                     })
-                    .map(|i| i.name.clone())
+                    .or_else(|| {
+                        raw.iter().find(|i| {
+                            i.name.starts_with("utun")
+                                && !claimed.contains(&i.name)
+                                && i.ipv6.iter().any(|a| !a.starts_with("fe80"))
+                        })
+                    })
+                    .map(|i| i.name.clone());
+                if let Some(u) = &named {
+                    claimed.push(u.clone());
+                }
+                named
             } else {
                 None
             };
@@ -842,7 +833,6 @@ pub fn snapshot() -> Network {
             icon: Some("vpn".into()),
             link: None,
             interfaces: ifs,
-            absent: vec![],
         });
     }
 
@@ -894,7 +884,6 @@ pub fn snapshot() -> Network {
             icon: Some("bridge".into()),
             link: None,
             interfaces: other,
-            absent: vec![],
         });
     }
 

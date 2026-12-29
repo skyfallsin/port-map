@@ -1857,12 +1857,11 @@ fn the_demo_network_has_every_group_and_names_no_invented_peer_count() {
     assert_eq!(wifi.port, None);
     assert!(wifi.peers.is_none(), "a demo peer count would be an invented number");
 
-    // The wired group keeps the interface proven to be on a port, and the absent
-    // services stay as rows saying there is no interface.
+    // The wired group keeps only interfaces proven to be on a port. A saved service
+    // whose interface does not exist is not a row.
     let wired = &net.groups[1];
     let names: Vec<&str> = wired.interfaces.iter().filter_map(|i| i.name.as_deref()).collect();
     assert_eq!(names, vec!["Studio Display", "RNDIS_Ethernet Gadget"]);
-    assert!(wired.absent.iter().any(|a| a.state_word == "No interface"));
 }
 
 #[test]
@@ -1902,4 +1901,22 @@ fn a_wifi_interface_carries_no_negotiated_rate_and_no_bar() {
     assert!(wifi.wifi.is_some());
     // The association rate is the Wi-Fi rate; there is no separate negotiated link rate.
     assert!(wifi.negotiated_mbps.is_none());
+}
+
+#[test]
+fn two_connected_vpns_never_share_one_tunnel_interface() {
+    // macOS does not say which utun belongs to which VPN service. Each connected
+    // tunnel must be attributed to at most one service, so two VPNs cannot both
+    // report the same interface and the same address.
+    let snap = port_map::scan::snapshot_full(false);
+    let Some(net) = snap.network.as_ref() else { return };
+    let Some(vpn) = net.groups.iter().find(|g| g.group == "netvpn") else { return };
+    let mut seen: Vec<&str> = Vec::new();
+    for i in &vpn.interfaces {
+        if i.iface.is_empty() {
+            continue;
+        }
+        assert!(!seen.contains(&i.iface.as_str()), "interface {} claimed by two VPNs", i.iface);
+        seen.push(&i.iface);
+    }
 }

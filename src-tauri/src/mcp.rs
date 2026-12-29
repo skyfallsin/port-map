@@ -1155,7 +1155,6 @@ pub fn network_view(net: &crate::network::Network, selector: &str, taken_at_ms: 
     let target = norm(sel);
 
     let mut on_port: Vec<Value> = Vec::new();
-    let mut absent_for_port: Vec<Value> = Vec::new();
     let mut separate: Vec<Value> = Vec::new();
 
     for g in &net.groups {
@@ -1175,14 +1174,6 @@ pub fn network_view(net: &crate::network::Network, selector: &str, taken_at_ms: 
                 separate.push(v);
             }
         }
-        for a in &g.absent {
-            if want_all {
-                continue;
-            }
-            if is_wired && a.port.as_deref().map(|p| norm(p) == target).unwrap_or(false) {
-                absent_for_port.push(serde_json::to_value(a).unwrap_or(Value::Null));
-            }
-        }
     }
 
     if want_all {
@@ -1195,7 +1186,6 @@ pub fn network_view(net: &crate::network::Network, selector: &str, taken_at_ms: 
     json!({
         "port": sel,
         "interfaces_on_port": on_port,
-        "absent_for_port": absent_for_port,
         "wifi_vpn_and_portless": separate,
         "note": if on_port.is_empty() {
             "No interface is proven to sit on that port. A wired interface is only tied to a port when macOS reports it as a USB device that is in the port tree; an interface number is never used to place one."
