@@ -462,12 +462,9 @@ function netDetailBlocks(i, where) {
     ]),
     w.ssid && section("Wi-Fi", [
       kv("Network", w.ssid, { copy: true }),
-      kv("Band", w.band ? `${w.band} \u00b7 ${w.channel ? `channel ${w.channel}` : ""}${w.width_mhz ? `, ${w.width_mhz} MHz` : ""}`.trim() : null),
-      kv("Radio", [w.phy, w.mcs != null ? `MCS ${w.mcs}` : ""].filter(Boolean).join(" \u00b7 ")),
-      kv("Association rate", w.rate_mbps ? `${w.rate_mbps} Mb/s` : null),
+      kv("Band", w.band ? [w.band, w.channel ? `channel ${w.channel}` : ""].filter(Boolean).join(" \u00b7 ") : null),
       kv("Security", w.security),
       kv("Signal", w.signal_dbm != null ? `${w.signal_dbm} dBm` : null),
-      kv("Noise", w.noise_dbm != null ? `${w.noise_dbm} dBm` : null),
     ]),
     i.kind === "ethernet" && section("Link", [
       kv("Link state", i.carrier ? "Carrier present" : "No carrier"),
