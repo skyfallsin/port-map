@@ -1913,6 +1913,16 @@ fn a_network_tool_call_for_one_port_never_folds_wifi_or_vpns_into_it() {
         .collect();
     assert!(!on.contains(&"en0".to_string()), "Wi-Fi is never folded onto a port: {on:?}");
 
+    // An interface claimed by a device is still that port's interface when an agent
+    // asks about the port: it is marked attached and listed here as well as on the device.
+    let claimed: Vec<(String, bool)> = v["interfaces_on_port"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| (i["iface"].as_str().unwrap().to_string(), i["attached"].as_bool().unwrap_or(false)))
+        .collect();
+    assert_eq!(claimed, vec![("anri0".to_string(), true)]);
+
     // A port with nothing proven on it says so instead of guessing.
     let e = port_map::mcp::network_view(&net, "USB-C 2", 0);
     assert_eq!(e["interfaces_on_port"].as_array().unwrap().len(), 0);
