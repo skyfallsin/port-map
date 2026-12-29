@@ -70,12 +70,13 @@ Run it fresh each time: the scan reflects what is plugged in right now.
 
 ## As a tool over MCP
 
-Port Map can also run as an MCP server over stdio with six read-only tools:
+Port Map can also run as an MCP server over stdio with seven read-only tools:
 `portmap_snapshot` (the whole map), `portmap_ports` (ports only), `portmap_devices`
 (a flat list, with port, link speed, fastest seen, power and battery),
-`portmap_wait_for_change` (a bounded wait for something to change on a port) and
-`portmap_link_history` (what this exact device has negotiated before) and
-`portmap_explain_link` (why a device is at the link speed it is).
+`portmap_wait_for_change` (a bounded wait for something to change on a port),
+`portmap_link_history` (what this exact device has negotiated before),
+`portmap_explain_link` (why a device is at the link speed it is) and
+`portmap_network` (the Mac's network interfaces).
 
 The wait tool takes `port` ("USB-C 3", a kind like "USB-C", or "all"), `timeout_secs`
 (1..120, default 20) and an optional `baseline` from an earlier call. It returns when a
@@ -155,6 +156,19 @@ progress when a caller asks for that. No other key in the file is written.
 
 The server is off until an agent calls one of its tools; that first call turns it on by
 itself. Until then, `{exe} --json` works directly.
+
+The network tool takes `port` ("all", or a port like "USB-C 1") and lists what macOS
+reports about each interface: Wi-Fi, wired Ethernet, VPNs, and the port-less interfaces
+it groups separately. It is read-only and does nothing to the network - no scanning, no
+probes. Link state and a USB link speed are separate fields, and traffic rates are bytes
+observed moving, not a speed test; a zero is a real zero and a missing counter is absent.
+`peers` are entries macOS already holds, not proof a host is reachable, and null means
+this process could not read the neighbour table at all. An interface is tied to a port
+only when a USB Ethernet device is enumerated there, never by interface numbering, so
+Wi-Fi, VPNs and port-less interfaces are listed without a port rather than guessed onto
+one. A VPN with no tunnel interface reports `state` "none". A negotiated Ethernet speed
+is reported only when a live wired link exists; otherwise say "up to" the interface's
+maximum, never a number the system did not give.
 
 ## Questions this answers
 

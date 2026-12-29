@@ -1,256 +1,529 @@
 {
-  "groups": [
-    {
-      "group": "netwifi",
-      "title": "Wi-Fi",
-      "sub": "Built-in, on en0",
-      "icon": "wifi",
-      "interfaces": [
-        {
-          "iface": "en0",
-          "kind": "wifi",
-          "state": "active",
-          "state_word": "Default route",
-          "name": "Wi-Fi",
-          "sub": "supermonkeys22",
-          "icon": "wifi",
-          "group": "netwifi",
-          "ipv4": [
-            "192.168.4.109"
-          ],
-          "ipv6": [
-            "fd4d:5a28:3811:4bbe:c1e:f578:2c7e:56d6"
-          ],
-          "mac": "60:3e:5f:44:12:b4",
-          "service": "Wi-Fi",
-          "wifi": {
-            "ssid": "supermonkeys22",
-            "rate_mbps": 468.0,
-            "band": "5 GHz",
-            "phy": "802.11ac",
-            "channel": 64,
-            "width_mhz": 80,
-            "mcs": 5,
-            "security": "WPA2 Personal",
-            "signal_dbm": -63,
-            "noise_dbm": -94
-          },
-          "traffic": {
-            "rx_bps": 1269814.5758693863,
-            "tx_bps": 4729.288340366835
-          }
-        }
-      ]
-    },
-    {
-      "group": "netwired",
-      "title": "Ethernet",
-      "sub": "Wired interfaces macOS knows about",
-      "icon": "ethernet",
-      "interfaces": [
-        {
-          "iface": "anri0",
-          "kind": "ethernet",
-          "state": "active",
-          "state_word": "Link up",
-          "name": "Studio Display",
-          "port": "USB-C 1",
-          "icon": "ethernet",
-          "group": "netwired",
-          "runs_through": "USB-C 1",
-          "driver": "com.apple.driver.usb.cdc.ncm",
-          "product": "Studio Display",
-          "vid": 1452,
-          "pid": 4372,
-          "carrier": true,
-          "max_mbps": 10000,
-          "traffic": {
-            "rx_bps": 500.23843911153915,
-            "tx_bps": 445.0940442488498
-          }
-        }
-      ]
-    },
-    {
-      "group": "netvpn",
-      "title": "VPNs",
-      "sub": "Tunnels macOS reports",
-      "icon": "vpn",
-      "interfaces": [
-        {
-          "iface": "utun6",
-          "kind": "vpn",
-          "state": "active",
-          "state_word": "Connected",
-          "name": "Tailscale",
-          "sub": "utun6",
-          "icon": "vpn",
-          "group": "netvpn",
-          "ipv4": [
-            "100.72.97.27"
-          ],
-          "ipv6": [
-            "fd7a:115c:a1e0::8201:6130"
-          ],
-          "service": "Tailscale",
-          "connected": true,
-          "traffic": {
-            "rx_bps": 0.0,
-            "tx_bps": 0.0
-          }
-        },
-        {
-          "iface": "utun8",
-          "kind": "vpn",
-          "state": "active",
-          "state_word": "Connected",
-          "name": "fly-wireguard",
-          "sub": "utun8",
-          "icon": "vpn",
-          "group": "netvpn",
-          "ipv6": [
-            "fdaa:2:6755:a7b:910f:0:a:4a02"
-          ],
-          "service": "fly-wireguard",
-          "connected": true,
-          "traffic": {
-            "rx_bps": 0.0,
-            "tx_bps": 0.0
-          }
-        }
-      ]
-    },
-    {
-      "group": "netother",
-      "title": "Other interfaces",
-      "sub": "Virtual adapters and peer-to-peer radios",
-      "icon": "bridge",
-      "interfaces": [
-        {
-          "iface": "awdl0",
-          "kind": "bridge",
-          "state": "active",
-          "state_word": "Link up",
-          "name": "awdl0",
-          "sub": "AirDrop and Continuity peer-to-peer radio",
-          "icon": "bridge",
-          "group": "netother",
-          "carrier": true,
-          "traffic": {
-            "rx_bps": 0.0,
-            "tx_bps": 0.0
-          },
-          "quiet": true
-        },
-        {
-          "iface": "vmenet0",
-          "kind": "vmenet",
-          "state": "active",
-          "state_word": "Link up",
-          "name": "vmenet0",
-          "sub": "Bridged under bridge100",
-          "icon": "tunnel",
-          "group": "netother",
-          "carrier": true,
-          "traffic": {
-            "rx_bps": 0.0,
-            "tx_bps": 0.0
-          },
-          "quiet": true
-        },
-        {
-          "iface": "bridge100",
-          "kind": "bridge",
-          "state": "active",
-          "state_word": "Link up",
-          "name": "bridge100",
-          "sub": "Carries vmenet0",
-          "icon": "bridge",
-          "group": "netother",
-          "ipv4": [
-            "192.168.139.3"
-          ],
-          "ipv6": [
-            "fd07:b51a:cc66:0:a617:db5e:ab7:e9f1"
-          ],
-          "carrier": true,
-          "traffic": {
-            "rx_bps": 0.0,
-            "tx_bps": 0.0
-          },
-          "quiet": true
-        },
-        {
-          "iface": "vmenet1",
-          "kind": "vmenet",
-          "state": "active",
-          "state_word": "Link up",
-          "name": "vmenet1",
-          "sub": "Bridged under bridge101",
-          "icon": "tunnel",
-          "group": "netother",
-          "carrier": true,
-          "traffic": {
-            "rx_bps": 0.0,
-            "tx_bps": 0.0
-          },
-          "quiet": true
-        },
-        {
-          "iface": "bridge101",
-          "kind": "bridge",
-          "state": "active",
-          "state_word": "Link up",
-          "name": "bridge101",
-          "sub": "Carries vmenet1",
-          "icon": "bridge",
-          "group": "netother",
-          "ipv4": [
-            "192.168.215.1"
-          ],
-          "carrier": true,
-          "traffic": {
-            "rx_bps": 0.0,
-            "tx_bps": 0.0
-          },
-          "quiet": true
-        },
-        {
-          "iface": "vmenet2",
-          "kind": "vmenet",
-          "state": "active",
-          "state_word": "Link up",
-          "name": "vmenet2",
-          "sub": "Bridged under bridge102",
-          "icon": "tunnel",
-          "group": "netother",
-          "carrier": true,
-          "traffic": {
-            "rx_bps": 0.0,
-            "tx_bps": 0.0
-          },
-          "quiet": true
-        },
-        {
-          "iface": "bridge102",
-          "kind": "bridge",
-          "state": "active",
-          "state_word": "Link up",
-          "name": "bridge102",
-          "sub": "Carries vmenet2",
-          "icon": "bridge",
-          "group": "netother",
-          "ipv4": [
-            "172.19.0.1"
-          ],
-          "carrier": true,
-          "traffic": {
-            "rx_bps": 0.0,
-            "tx_bps": 0.0
-          },
-          "quiet": true
-        }
-      ]
+  "machine": {
+    "name": "Pradeep’s M3 MacBook Pro",
+    "model": "Mac15,9",
+    "model_name": "MacBook Pro",
+    "battery": {
+      "percent": 100,
+      "state": "full",
+      "net_w": 0.0,
+      "external": true,
+      "minutes_remaining": null,
+      "cycle_count": 929,
+      "health_pct": 82,
+      "full_mah": 7068,
+      "design_mah": 8579,
+      "temp_c": null,
+      "condition": "Normal"
     }
-  ]
+  },
+  "ports": [
+    {
+      "kind": "MagSafe 3",
+      "number": 1,
+      "connected": false,
+      "transports": [],
+      "transports_supported": [],
+      "power_in": null,
+      "offers_w": null,
+      "draw_w": null,
+      "devices": []
+    },
+    {
+      "kind": "USB-C",
+      "number": 1,
+      "connected": true,
+      "transports": [
+        "CC",
+        "CIO"
+      ],
+      "transports_supported": [
+        "CC",
+        "USB2",
+        "USB3",
+        "CIO",
+        "DisplayPort"
+      ],
+      "power_in": {
+        "watts": 94.0,
+        "volts": 20.0,
+        "amps": 4.7
+      },
+      "offers_w": 15.0,
+      "draw_w": null,
+      "devices": [
+        {
+          "name": "Studio Display",
+          "vendor": "Apple Inc.",
+          "kind": "display",
+          "link": "Thunderbolt",
+          "offered_w": null,
+          "supplies_w": 94.0,
+          "battery": null,
+          "note": null,
+          "guessed": false,
+          "last_known_on_port": null,
+          "state": "supplying",
+          "children": [
+            {
+              "name": "Anker USB-C Hub Device",
+              "vendor": "Anker Innovations Limit",
+              "kind": "hub",
+              "link": "5 Gb/s",
+              "offered_w": 7.5,
+              "supplies_w": null,
+              "battery": null,
+              "note": null,
+              "guessed": false,
+              "last_known_on_port": null,
+              "state": "powered",
+              "children": [
+                {
+                  "name": "USB3.0 Card Reader",
+                  "vendor": "Generic",
+                  "kind": "card",
+                  "link": "5 Gb/s",
+                  "offered_w": null,
+                  "supplies_w": null,
+                  "battery": null,
+                  "note": null,
+                  "guessed": false,
+                  "last_known_on_port": null,
+                  "state": "powered",
+                  "children": [],
+                  "detail": {
+                    "serial": "000000001539",
+                    "usb_id": "05e3:0749",
+                    "firmware": "15.39",
+                    "speed": "5 Gb/s"
+                  },
+                  "link_bps": 5000000000,
+                  "seen_max_bps": 5000000000,
+                  "placement": "single_thunderbolt_port"
+                },
+                {
+                  "name": "MPKmini2",
+                  "vendor": "AKAI",
+                  "kind": "midi",
+                  "link": "12 Mb/s",
+                  "offered_w": null,
+                  "supplies_w": null,
+                  "battery": null,
+                  "note": null,
+                  "guessed": false,
+                  "last_known_on_port": null,
+                  "state": "powered",
+                  "children": [],
+                  "detail": {
+                    "serial": "0001",
+                    "usb_id": "2011:0715",
+                    "firmware": "",
+                    "speed": "12 Mb/s"
+                  },
+                  "link_bps": 12000000,
+                  "seen_max_bps": 12000000,
+                  "placement": "single_thunderbolt_port"
+                }
+              ],
+              "detail": {
+                "serial": "",
+                "usb_id": "2109:0817",
+                "firmware": "a.04",
+                "speed": "5 Gb/s"
+              },
+              "link_bps": 5000000000,
+              "seen_max_bps": 5000000000,
+              "placement": "single_thunderbolt_port"
+            }
+          ],
+          "detail": null,
+          "link_bps": 0,
+          "seen_max_bps": 0
+        }
+      ]
+    },
+    {
+      "kind": "USB-C",
+      "number": 2,
+      "connected": false,
+      "transports": [],
+      "transports_supported": [
+        "CC",
+        "USB2",
+        "USB3",
+        "CIO",
+        "DisplayPort"
+      ],
+      "power_in": null,
+      "offers_w": 15.0,
+      "draw_w": null,
+      "devices": []
+    },
+    {
+      "kind": "USB-C",
+      "number": 3,
+      "connected": true,
+      "transports": [
+        "CC",
+        "USB2"
+      ],
+      "transports_supported": [
+        "CC",
+        "USB2",
+        "USB3",
+        "CIO",
+        "DisplayPort"
+      ],
+      "power_in": null,
+      "offers_w": 15.0,
+      "draw_w": 0.886,
+      "devices": [
+        {
+          "name": "Quest 3",
+          "vendor": "Oculus",
+          "kind": "headset",
+          "link": "480 Mb/s",
+          "offered_w": 15.0,
+          "supplies_w": null,
+          "battery": {
+            "percent": 100,
+            "negotiated_w": 15.0,
+            "weak": false,
+            "net_ma": null,
+            "trend_secs": null,
+            "temp_c": 27.0
+          },
+          "note": null,
+          "guessed": false,
+          "last_known_on_port": null,
+          "state": "full",
+          "children": [],
+          "detail": {
+            "serial": "2G0YC1ZF9M0GJM",
+            "usb_id": "2833:5013",
+            "firmware": "5.10",
+            "speed": "480 Mb/s"
+          },
+          "link_bps": 480000000,
+          "seen_max_bps": 480000000
+        }
+      ]
+    },
+    {
+      "kind": "HDMI",
+      "number": 1,
+      "connected": false,
+      "transports": [],
+      "transports_supported": [
+        "DisplayPort"
+      ],
+      "power_in": null,
+      "offers_w": null,
+      "draw_w": null,
+      "devices": []
+    },
+    {
+      "kind": "SD Card",
+      "number": 1,
+      "connected": false,
+      "transports": [],
+      "transports_supported": [
+        "SD"
+      ],
+      "power_in": null,
+      "offers_w": null,
+      "draw_w": null,
+      "devices": []
+    },
+    {
+      "kind": "Headphone jack",
+      "number": 1,
+      "connected": false,
+      "transports": [],
+      "transports_supported": [],
+      "power_in": null,
+      "offers_w": null,
+      "draw_w": null,
+      "devices": []
+    }
+  ],
+  "unplaced": [],
+  "bluetooth": [
+    {
+      "name": "Pradeep’s Magic Keyboard",
+      "kind": "keyboard",
+      "percent": 96,
+      "detail": "Keyboard",
+      "address": "38:09:FB:00:6D:44",
+      "product_id": "0x0322",
+      "vendor_id": "0x004C"
+    },
+    {
+      "name": "Pradeep’s Magic Trackpad",
+      "kind": "trackpad",
+      "percent": 85,
+      "detail": "Magic Trackpad",
+      "address": "D0:C0:50:C7:FF:0F",
+      "product_id": "0x0324",
+      "vendor_id": "0x004C"
+    }
+  ],
+  "demo": false,
+  "taken_at_ms": 1798525920467,
+  "network": {
+    "groups": [
+      {
+        "group": "netwifi",
+        "title": "Wi-Fi",
+        "sub": "Built-in, on en0",
+        "icon": "wifi",
+        "interfaces": [
+          {
+            "iface": "en0",
+            "kind": "wifi",
+            "state": "active",
+            "state_word": "Default route",
+            "name": "Wi-Fi",
+            "sub": "supermonkeys22",
+            "icon": "wifi",
+            "group": "netwifi",
+            "ipv4": [
+              "192.168.4.109"
+            ],
+            "ipv6": [
+              "fd4d:5a28:3811:4bbe:c1e:f578:2c7e:56d6"
+            ],
+            "mac": "60:3e:5f:44:12:b4",
+            "service": "Wi-Fi",
+            "wifi": {
+              "ssid": "supermonkeys22",
+              "rate_mbps": 468.0,
+              "band": "5 GHz",
+              "phy": "802.11ac",
+              "channel": 64,
+              "width_mhz": 80,
+              "mcs": 5,
+              "security": "WPA2 Personal",
+              "signal_dbm": -63,
+              "noise_dbm": -94
+            },
+            "traffic": {
+              "rx_bps": 1269814.5758693863,
+              "tx_bps": 4729.288340366835
+            }
+          }
+        ]
+      },
+      {
+        "group": "netwired",
+        "title": "Ethernet",
+        "sub": "Wired interfaces macOS knows about",
+        "icon": "ethernet",
+        "interfaces": [
+          {
+            "iface": "anri0",
+            "kind": "ethernet",
+            "state": "active",
+            "state_word": "Link up",
+            "name": "Studio Display",
+            "port": "USB-C 1",
+            "icon": "ethernet",
+            "group": "netwired",
+            "runs_through": "USB-C 1",
+            "driver": "com.apple.driver.usb.cdc.ncm",
+            "product": "Studio Display",
+            "vid": 1452,
+            "pid": 4372,
+            "carrier": true,
+            "max_mbps": 10000,
+            "traffic": {
+              "rx_bps": 500.23843911153915,
+              "tx_bps": 445.0940442488498
+            }
+          }
+        ]
+      },
+      {
+        "group": "netvpn",
+        "title": "VPNs",
+        "sub": "Tunnels macOS reports",
+        "icon": "vpn",
+        "interfaces": [
+          {
+            "iface": "utun6",
+            "kind": "vpn",
+            "state": "active",
+            "state_word": "Connected",
+            "name": "Tailscale",
+            "sub": "utun6",
+            "icon": "vpn",
+            "group": "netvpn",
+            "ipv4": [
+              "100.72.97.27"
+            ],
+            "ipv6": [
+              "fd7a:115c:a1e0::8201:6130"
+            ],
+            "service": "Tailscale",
+            "connected": true,
+            "traffic": {
+              "rx_bps": 0.0,
+              "tx_bps": 0.0
+            }
+          },
+          {
+            "iface": "utun8",
+            "kind": "vpn",
+            "state": "active",
+            "state_word": "Connected",
+            "name": "fly-wireguard",
+            "sub": "utun8",
+            "icon": "vpn",
+            "group": "netvpn",
+            "ipv6": [
+              "fdaa:2:6755:a7b:910f:0:a:4a02"
+            ],
+            "service": "fly-wireguard",
+            "connected": true,
+            "traffic": {
+              "rx_bps": 0.0,
+              "tx_bps": 0.0
+            }
+          }
+        ]
+      },
+      {
+        "group": "netother",
+        "title": "Other interfaces",
+        "sub": "Virtual adapters and peer-to-peer radios",
+        "icon": "bridge",
+        "interfaces": [
+          {
+            "iface": "awdl0",
+            "kind": "bridge",
+            "state": "active",
+            "state_word": "Link up",
+            "name": "awdl0",
+            "sub": "AirDrop and Continuity peer-to-peer radio",
+            "icon": "bridge",
+            "group": "netother",
+            "carrier": true,
+            "traffic": {
+              "rx_bps": 0.0,
+              "tx_bps": 0.0
+            },
+            "quiet": true
+          },
+          {
+            "iface": "vmenet0",
+            "kind": "vmenet",
+            "state": "active",
+            "state_word": "Link up",
+            "name": "vmenet0",
+            "sub": "Bridged under bridge100",
+            "icon": "tunnel",
+            "group": "netother",
+            "carrier": true,
+            "traffic": {
+              "rx_bps": 0.0,
+              "tx_bps": 0.0
+            },
+            "quiet": true
+          },
+          {
+            "iface": "bridge100",
+            "kind": "bridge",
+            "state": "active",
+            "state_word": "Link up",
+            "name": "bridge100",
+            "sub": "Carries vmenet0",
+            "icon": "bridge",
+            "group": "netother",
+            "ipv4": [
+              "192.168.139.3"
+            ],
+            "ipv6": [
+              "fd07:b51a:cc66:0:a617:db5e:ab7:e9f1"
+            ],
+            "carrier": true,
+            "traffic": {
+              "rx_bps": 0.0,
+              "tx_bps": 0.0
+            },
+            "quiet": true
+          },
+          {
+            "iface": "vmenet1",
+            "kind": "vmenet",
+            "state": "active",
+            "state_word": "Link up",
+            "name": "vmenet1",
+            "sub": "Bridged under bridge101",
+            "icon": "tunnel",
+            "group": "netother",
+            "carrier": true,
+            "traffic": {
+              "rx_bps": 0.0,
+              "tx_bps": 0.0
+            },
+            "quiet": true
+          },
+          {
+            "iface": "bridge101",
+            "kind": "bridge",
+            "state": "active",
+            "state_word": "Link up",
+            "name": "bridge101",
+            "sub": "Carries vmenet1",
+            "icon": "bridge",
+            "group": "netother",
+            "ipv4": [
+              "192.168.215.1"
+            ],
+            "carrier": true,
+            "traffic": {
+              "rx_bps": 0.0,
+              "tx_bps": 0.0
+            },
+            "quiet": true
+          },
+          {
+            "iface": "vmenet2",
+            "kind": "vmenet",
+            "state": "active",
+            "state_word": "Link up",
+            "name": "vmenet2",
+            "sub": "Bridged under bridge102",
+            "icon": "tunnel",
+            "group": "netother",
+            "carrier": true,
+            "traffic": {
+              "rx_bps": 0.0,
+              "tx_bps": 0.0
+            },
+            "quiet": true
+          },
+          {
+            "iface": "bridge102",
+            "kind": "bridge",
+            "state": "active",
+            "state_word": "Link up",
+            "name": "bridge102",
+            "sub": "Carries vmenet2",
+            "icon": "bridge",
+            "group": "netother",
+            "ipv4": [
+              "172.19.0.1"
+            ],
+            "carrier": true,
+            "traffic": {
+              "rx_bps": 0.0,
+              "tx_bps": 0.0
+            },
+            "quiet": true
+          }
+        ]
+      }
+    ]
+  }
 }

@@ -213,6 +213,10 @@ function buildNested(snap) {
           });
         })));
     }
+    // The network is this Mac's own, so it hangs off the Mac, not off a table of its
+    // own. Wi-Fi, wired Ethernet, VPNs and port-less interfaces stay as separate groups;
+    // nothing here invents a port for one.
+    if (snap.network && snap.network.groups) kids.push(...buildNetwork(snap.network));
     return kids;
   };
 
@@ -382,6 +386,7 @@ function netRow(i, where) {
   // row's own name is the BSD name, printing it again in the detail says nothing.
   const parts = [i.sub, (i.ipv4 || [])[0], i.iface && i.iface !== i.name ? i.iface : null].filter(Boolean);
   const detail = parts.filter((p, n) => parts.indexOf(p) === n).join(" \u00b7 ");
+  const up = i.state === "active" || i.connected;
   return node({
     icon: i.icon || "ethernet",
     role: i.role || "twig",
@@ -392,10 +397,12 @@ function netRow(i, where) {
     link: l.link,
     speed: l.speed,
     lsub: l.lsub,
+    // Traffic goes in the Power column and the state word in the Battery column, so a
+    // network row is the same four-column row a device is.
     traffic: i.traffic ? { rx: BYTE_RATE(i.traffic.rx_bps), tx: BYTE_RATE(i.traffic.tx_bps) } : null,
-    state: i.state === "active" || i.connected ? "on" : "none",
-    stateWord: i.stateWord || "",
-    peers: i.peers || 0,
+    state: up ? "on" : "none",
+    stateWord: i.state_word || "",
+    chip: i.peers ? `${i.peers} known peer${i.peers === 1 ? "" : "s"}` : "",
     raw: { net: i, where: where || "" },
   });
 }
@@ -430,8 +437,13 @@ function netTableFor(snap, { collapsed = new Set(["netother", "netabsent"]) } = 
 function netDetailBlocks(i, where) {
   const w = i.wifi || {};
   // A row whose name is its own BSD name would otherwise say that name twice.
-  const sub = [where, i.iface && i.iface !== i.name ? i.iface : null].filter(Boolean).join(" \u00b7 ");
-  const status = i.connected === false ? "Disconnected" : i.connected === true ? "Connected" : (i.carrier ? "Link up" : i.state === "down" ? "Link down" : "No interface");
+  // A part that only repeats the row's own name is not worth saying again.
+  const sub = [where, i.iface].filter((p) => p && p !== i.name).join(" \u00b7 ");
+  // The same word the row shows. Only when macOS gave none does the detail work it out
+  // from the state the collector recorded.
+  const status = i.state_word || (i.state === "none" ? "No interface"
+    : i.connected === false || i.state === "down" ? "Link down"
+    : i.state === "active" || i.connected ? "Link up" : "No interface");
   const secs = [
     section("Network", [
       kv("BSD name", i.iface, { copy: true }),
@@ -441,8 +453,9 @@ function netDetailBlocks(i, where) {
       kv("IPv6", (i.ipv6 || []).join(", ") || null, { copy: true }),
       kv("Runs through", i.runs_through),
       // What a bridge carries, or which bridge a virtual member is under. A VPN's sub is
-      // its own tunnel name, which the BSD name above already says.
-      kv("Attached to", i.sub && i.sub !== i.iface ? i.sub : null),
+      // its own tunnel name, which the BSD name above already says; Wi-Fi's is the
+      // network it joined, which has a section of its own.
+      kv("Attached to", i.kind !== "wifi" && i.sub && i.sub !== i.iface ? i.sub : null),
       // macOS only hands its neighbour table to a process it trusts. Saying the count
       // is missing is not the same as saying there are no peers.
       kv("Known peers", i.peers != null ? String(i.peers) : "Not reported to this app"),

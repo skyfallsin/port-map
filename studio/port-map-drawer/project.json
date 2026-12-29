@@ -1,6 +1,6 @@
 {
   "name": "port-map-drawer",
-  "title": "Port Map — Network interface detail",
+  "title": "Port Map — network interface detail",
   "capture": "capture.json",
   "tokens": "tokens.json",
   "data": "data.json",

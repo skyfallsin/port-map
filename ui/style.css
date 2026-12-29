@@ -129,16 +129,11 @@ main { flex: 1; }
 .blabel { color: var(--state); font-weight: 550; }
 .bmuted { color: var(--muted); }
 .cell.battery.endcaret { justify-content: flex-end; }
+/* A network row puts its observed traffic in the Power column and its state word in
+   the Battery column, so the tree has one row shape. */
+.cell.power .psub, .cell.power .pw { white-space: nowrap; }
 
 /* quiet rows (wall, empty ports) */
-/* ----- network table: Network | Link | Traffic | State ----- */
-.net[hidden] { display: none; }
-.net { margin-top: var(--space-6); }
-.net .prow { grid-template-columns: minmax(0, 1fr) 210px 180px 190px; }
-.netrow .cell.traffic { flex-wrap: wrap; align-items: baseline; gap: 0 8px; align-content: center; }
-.netrow .cell.traffic .pw { font-weight: 550; font-size: var(--font-size-small); color: var(--ink); }
-.netrow .cell.battery { gap: 8px; }
-
 .prow.quiet { --state: var(--wire); }
 .prow.quiet .name { font-weight: 450; color: var(--muted); }
 .prow.quiet .badge { color: var(--muted); }

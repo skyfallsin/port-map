@@ -6,7 +6,7 @@ import {
   num, watts, amps, supplierState, batteryOf, powerOf, chipOf, node, cleanVendor, formalName,
   maxBpsOfPort, bpsLabel, bottleneck, deviceRow, macBat, portIcon, portCaps, portNuance,
   buildNested, flatten, tableFor, deviceDetailBlocks, macDetailBlocks,
-  netTableFor, netDetailBlocks,
+  netDetailBlocks,
 } from "./model.js";
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -28,36 +28,35 @@ function closeDrawer() {
 hooks.openDrawer = openDrawer;
 hooks.closeDrawer = closeDrawer;
 
-const collapsed = new Set(["unused"]);
-const netCollapsed = new Set(["netother"]);
+const collapsed = new Set(["unused", "netother"]);
 if (new URLSearchParams(location.search).has("expand")) collapsed.clear();
 let lastSnap = null;
 let lastNet = null;
+
 function toggleGroup(id) {
-  if (netCollapsed.has(id)) {
-    netCollapsed.delete(id);
-  } else if (collapsed.has(id)) {
-    collapsed.delete(id);
-  } else if (id.startsWith("net")) {
-    netCollapsed.add(id);
-  } else {
-    collapsed.add(id);
-  }
-  // Repaint only the table the click belongs to.
-  if (id.startsWith("net")) paintNetwork(lastNet ? { network: lastNet } : {});
-  else if (lastSnap) render(lastSnap);
+  if (collapsed.has(id)) collapsed.delete(id);
+  else collapsed.add(id);
+  paint();
 }
 hooks.toggleGroup = toggleGroup;
 
-function render(snap) {
-  lastSnap = snap;
+// The network is the Mac's own set of interfaces, so it is drawn as part of the one
+// table, under the Mac's row. The two reads arrive on their own schedules: ports every
+// few seconds, network far less often. paint() joins whatever each has.
+function paint() {
+  if (!lastSnap) return;
+  const snap = lastNet ? { ...lastSnap, network: lastNet } : lastSnap;
   document.getElementById("sample-note").hidden = !snap.demo;
   const table = tableFor(snap, { collapsed });
   const rows = table.children.map((c) => c.props);
   document.getElementById("app").replaceChildren(renderNode(table, adapter, { data: {} }));
-  // Network facts arrive on their own schedule; a snapshot without them (the static
-  // sample, or a watch) leaves whatever network is already drawn alone.
-  if (snap.network) { lastNet = snap.network; paintNetwork(snap); }
+  return rows;
+}
+
+function render(snap) {
+  lastSnap = snap;
+  if (snap.network) lastNet = snap.network;
+  const rows = paint() || [];
   const q = new URLSearchParams(location.search);
   if (q.has("drawer") && !window.__drawn) {
     window.__drawn = true;
@@ -65,17 +64,6 @@ function render(snap) {
     const row = rows.find((r) => (r.name || "").toLowerCase().includes(want));
     if (row) openDrawer(row);
   }
-}
-
-// The network table is its own section under the port table, outside the node the port
-// refresh replaces — so redrawing the ports never wipes it. It stays hidden until
-// network facts have been read, which leaves a snapshot without them looking as before.
-function paintNetwork(snap) {
-  const host = document.getElementById("net");
-  const net = snap.network;
-  if (!net || !net.groups || !net.groups.length) { host.hidden = true; host.replaceChildren(); return; }
-  host.replaceChildren(renderNode(netTableFor({ network: net }, { collapsed: netCollapsed }), adapter, { data: {} }));
-  host.hidden = false;
 }
 
 async function read() {
@@ -97,7 +85,7 @@ async function netTick() {
   const net = await readNetwork();
   if (!net) return;
   lastNet = net;
-  paintNetwork({ network: net });
+  paint();
 }
 setInterval(netTick, 15000);
 netTick();

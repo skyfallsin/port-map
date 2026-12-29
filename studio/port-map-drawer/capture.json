@@ -8,10 +8,359 @@
       },
       "children": [
         {
-          "type": "nettable",
+          "type": "ptable",
           "children": [
             {
-              "type": "netrow",
+              "type": "prow",
+              "props": {
+                "icon": "wall",
+                "role": "trunk",
+                "state": "powered",
+                "quiet": true,
+                "name": "Wall outlet",
+                "detail": "Assumed. This Mac can't see power cords.",
+                "depth": 0,
+                "guides": [],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "icon": "display",
+                "role": "trunk",
+                "state": "charging",
+                "name": "Apple Studio Display",
+                "detail": "Powers this Mac over one cable",
+                "link": "Thunderbolt",
+                "power": {
+                  "w": 94,
+                  "sub": "to Mac",
+                  "frac": 1,
+                  "solid": true
+                },
+                "battery": null,
+                "depth": 1,
+                "guides": [
+                  {
+                    "kind": "last",
+                    "w": 3
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "icon": "laptop",
+                "role": "trunk",
+                "state": "full",
+                "name": "Apple MacBook Pro",
+                "detail": "Pradeep’s M3 MacBook Pro",
+                "link": "Thunderbolt",
+                "power": {
+                  "w": 94,
+                  "sub": "in",
+                  "frac": 1,
+                  "solid": true
+                },
+                "battery": {
+                  "percent": 100,
+                  "state": "full",
+                  "label": "Full"
+                },
+                "raw": {
+                  "mac": {
+                    "machine": {
+                      "name": "Pradeep’s M3 MacBook Pro",
+                      "model": "Mac15,9",
+                      "model_name": "MacBook Pro",
+                      "battery": {
+                        "percent": 100,
+                        "state": "full",
+                        "net_w": 0,
+                        "external": true,
+                        "minutes_remaining": null,
+                        "cycle_count": 929,
+                        "health_pct": 82,
+                        "full_mah": 7068,
+                        "design_mah": 8579,
+                        "temp_c": null,
+                        "condition": "Normal"
+                      }
+                    },
+                    "battery": {
+                      "percent": 100,
+                      "state": "full",
+                      "net_w": 0,
+                      "external": true,
+                      "minutes_remaining": null,
+                      "cycle_count": 929,
+                      "health_pct": 82,
+                      "full_mah": 7068,
+                      "design_mah": 8579,
+                      "temp_c": null,
+                      "condition": "Normal"
+                    },
+                    "charger": {
+                      "name": "Studio Display",
+                      "watts": 94
+                    }
+                  }
+                },
+                "depth": 2,
+                "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "mid",
+                    "w": 3
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "icon": "headset",
+                "role": "limb",
+                "state": "full",
+                "name": "Oculus Quest 3",
+                "chip": null,
+                "detail": "On USB-C 3",
+                "link": "480 Mb/s",
+                "speed": {
+                  "got": 480000000,
+                  "max": 40000000000,
+                  "why": null
+                },
+                "power": {
+                  "w": 0.886,
+                  "max": 15,
+                  "sub": "of 15 W",
+                  "frac": 0.05906666666666667
+                },
+                "battery": {
+                  "percent": 100,
+                  "state": "full",
+                  "label": "Full"
+                },
+                "raw": {
+                  "device": {
+                    "name": "Quest 3",
+                    "vendor": "Oculus",
+                    "kind": "headset",
+                    "link": "480 Mb/s",
+                    "offered_w": 15,
+                    "supplies_w": null,
+                    "battery": {
+                      "percent": 100,
+                      "negotiated_w": 15,
+                      "weak": false,
+                      "net_ma": null,
+                      "trend_secs": null,
+                      "temp_c": 27
+                    },
+                    "note": null,
+                    "guessed": false,
+                    "last_known_on_port": null,
+                    "state": "full",
+                    "children": [],
+                    "detail": {
+                      "serial": "2G0YC1ZF9M0GJM",
+                      "usb_id": "2833:5013",
+                      "firmware": "5.10",
+                      "speed": "480 Mb/s"
+                    },
+                    "link_bps": 480000000,
+                    "seen_max_bps": 480000000
+                  },
+                  "where": "On USB-C 3"
+                },
+                "depth": 3,
+                "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "pass"
+                  },
+                  {
+                    "kind": "mid",
+                    "w": 2
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "icon": "socket",
+                "role": "limb",
+                "quiet": true,
+                "group": "unused",
+                "name": "Unused ports (5)",
+                "depth": 3,
+                "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "pass"
+                  },
+                  {
+                    "kind": "mid",
+                    "w": 2
+                  }
+                ],
+                "collapsible": true,
+                "collapsed": true
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "icon": "bluetooth",
+                "role": "limb",
+                "state": "none",
+                "name": "Bluetooth",
+                "detail": "Wireless",
+                "link": "Bluetooth",
+                "depth": 3,
+                "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "pass"
+                  },
+                  {
+                    "kind": "mid",
+                    "w": 2
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "icon": "keyboard",
+                "role": "twig",
+                "state": "none",
+                "name": "Apple Keyboard",
+                "detail": "Pradeep’s Magic Keyboard",
+                "link": "Bluetooth",
+                "battery": {
+                  "percent": 96,
+                  "label": ""
+                },
+                "raw": {
+                  "device": {
+                    "name": "Keyboard",
+                    "vendor": "Apple",
+                    "link": "Bluetooth",
+                    "state": "none",
+                    "detail": {
+                      "friendly": "Pradeep’s Magic Keyboard",
+                      "address": "38:09:FB:00:6D:44",
+                      "product_id": "0x0322",
+                      "vendor_id": "0x004C"
+                    },
+                    "battery": {
+                      "percent": 96
+                    }
+                  }
+                },
+                "depth": 4,
+                "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "pass"
+                  },
+                  {
+                    "kind": "pass"
+                  },
+                  {
+                    "kind": "mid",
+                    "w": 1
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "icon": "trackpad",
+                "role": "twig",
+                "state": "none",
+                "name": "Apple Magic Trackpad",
+                "detail": "Pradeep’s Magic Trackpad",
+                "link": "Bluetooth",
+                "battery": {
+                  "percent": 85,
+                  "label": ""
+                },
+                "raw": {
+                  "device": {
+                    "name": "Magic Trackpad",
+                    "vendor": "Apple",
+                    "link": "Bluetooth",
+                    "state": "none",
+                    "detail": {
+                      "friendly": "Pradeep’s Magic Trackpad",
+                      "address": "D0:C0:50:C7:FF:0F",
+                      "product_id": "0x0324",
+                      "vendor_id": "0x004C"
+                    },
+                    "battery": {
+                      "percent": 85
+                    }
+                  }
+                },
+                "depth": 4,
+                "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "pass"
+                  },
+                  {
+                    "kind": "pass"
+                  },
+                  {
+                    "kind": "last",
+                    "w": 1
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
               "props": {
                 "icon": "wifi",
                 "role": "limb",
@@ -20,73 +369,92 @@
                 "group": "netwifi",
                 "name": "Wi-Fi",
                 "detail": "Built-in, on en0",
-                "link": "Wi-Fi",
-                "depth": 0,
-                "guides": [],
+                "link": "",
+                "depth": 3,
+                "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "pass"
+                  },
+                  {
+                    "kind": "mid",
+                    "w": 2
+                  }
+                ],
                 "collapsible": true,
                 "collapsed": false
               },
               "children": []
             },
             {
-              "type": "netrow",
+              "type": "prow",
               "props": {
                 "icon": "wifi",
                 "role": "twig",
                 "quiet": false,
+                "group": "netwifi",
                 "name": "Wi-Fi",
                 "detail": "supermonkeys22 · 192.168.4.109 · en0",
-                "link": "650 Mb/s",
+                "link": "468 Mb/s",
                 "speed": null,
                 "lsub": "5 GHz · 802.11ac · ch 64 · 80 MHz",
                 "traffic": {
-                  "rx": "4.4 MB/s",
-                  "tx": "66.1 kB/s"
+                  "rx": "1.2 MB/s",
+                  "tx": "4.6 kB/s"
                 },
                 "state": "on",
                 "stateWord": "Default route",
-                "peers": 17,
+                "chip": "",
                 "raw": {
                   "net": {
-                    "icon": "wifi",
-                    "name": "Wi-Fi",
-                    "detail": "supermonkeys22 · 192.168.4.109 · en0",
                     "iface": "en0",
                     "kind": "wifi",
                     "state": "active",
-                    "stateWord": "Default route",
+                    "state_word": "Default route",
+                    "name": "Wi-Fi",
+                    "sub": "supermonkeys22",
+                    "icon": "wifi",
+                    "group": "netwifi",
                     "ipv4": [
                       "192.168.4.109"
                     ],
+                    "ipv6": [
+                      "fd4d:5a28:3811:4bbe:c1e:f578:2c7e:56d6"
+                    ],
+                    "mac": "60:3e:5f:44:12:b4",
+                    "service": "Wi-Fi",
                     "wifi": {
                       "ssid": "supermonkeys22",
-                      "rate_mbps": 650,
-                      "max_mbps": 650,
+                      "rate_mbps": 468,
                       "band": "5 GHz",
+                      "phy": "802.11ac",
                       "channel": 64,
                       "width_mhz": 80,
-                      "phy": "802.11ac",
+                      "mcs": 5,
                       "security": "WPA2 Personal",
-                      "signal_dbm": -58,
-                      "noise_dbm": -95,
-                      "mcs": 7
+                      "signal_dbm": -63,
+                      "noise_dbm": -94
                     },
                     "traffic": {
-                      "rx_bps": 4637472,
-                      "tx_bps": 67712
-                    },
-                    "peers": 17,
-                    "sub": "supermonkeys22",
-                    "mac": "6a:81:ec:d6:1d:fc",
-                    "ipv6": [
-                      "fd4d:5a28:3811:4bbe:c1e:f578:2c7e:56d6/64"
-                    ],
-                    "service": "Wi-Fi",
-                    "runs_through": null
-                  }
+                      "rx_bps": 1269814.5758693863,
+                      "tx_bps": 4729.288340366835
+                    }
+                  },
+                  "where": "Wi-Fi"
                 },
-                "depth": 1,
+                "depth": 4,
                 "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "pass"
+                  },
+                  {
+                    "kind": "pass"
+                  },
                   {
                     "kind": "last",
                     "w": 1
@@ -98,7 +466,7 @@
               "children": []
             },
             {
-              "type": "netrow",
+              "type": "prow",
               "props": {
                 "icon": "ethernet",
                 "role": "limb",
@@ -107,191 +475,79 @@
                 "group": "netwired",
                 "name": "Ethernet",
                 "detail": "Wired interfaces macOS knows about",
-                "link": "Ethernet",
-                "depth": 0,
-                "guides": [],
+                "link": "",
+                "depth": 3,
+                "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "pass"
+                  },
+                  {
+                    "kind": "mid",
+                    "w": 2
+                  }
+                ],
                 "collapsible": true,
                 "collapsed": false
               },
               "children": []
             },
             {
-              "type": "netrow",
+              "type": "prow",
               "props": {
                 "icon": "ethernet",
                 "role": "twig",
                 "quiet": false,
+                "group": "netwired",
                 "name": "Studio Display",
-                "detail": "Display Ethernet · anri0",
+                "detail": "anri0",
                 "link": "Link up",
                 "speed": null,
                 "lsub": "up to 10 Gb/s",
                 "traffic": {
-                  "rx": "1.2 kB/s",
-                  "tx": "1.1 kB/s"
+                  "rx": "500 B/s",
+                  "tx": "445 B/s"
                 },
                 "state": "on",
                 "stateWord": "Link up",
-                "peers": 0,
+                "chip": "",
                 "raw": {
                   "net": {
-                    "icon": "ethernet",
-                    "name": "Studio Display",
-                    "detail": "Display Ethernet · anri0 · on USB-C 1",
                     "iface": "anri0",
                     "kind": "ethernet",
-                    "carrier": true,
                     "state": "active",
-                    "stateWord": "Link up",
-                    "max_mbps": 10000,
-                    "negotiated_mbps": null,
-                    "traffic": {
-                      "rx_bps": 1261,
-                      "tx_bps": 1134
-                    },
-                    "sub": "Display Ethernet",
-                    "mac": "22:c1:82:b0:1d:bc",
+                    "state_word": "Link up",
+                    "name": "Studio Display",
+                    "port": "USB-C 1",
+                    "icon": "ethernet",
+                    "group": "netwired",
+                    "runs_through": "USB-C 1",
                     "driver": "com.apple.driver.usb.cdc.ncm",
-                    "service": "Display Ethernet",
-                    "runs_through": "USB-C 1, the Studio Display"
-                  }
-                },
-                "depth": 1,
-                "guides": [
-                  {
-                    "kind": "mid",
-                    "w": 1
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "netrow",
-              "props": {
-                "icon": "ethernet",
-                "role": "twig",
-                "quiet": false,
-                "name": "RNDIS/Ethernet Gadget",
-                "detail": "192.168.15.201 · en24",
-                "link": "100 Mb/s",
-                "speed": null,
-                "lsub": "full duplex · up to 480 Mb/s",
-                "traffic": {
-                  "rx": "0 B/s",
-                  "tx": "114 B/s"
-                },
-                "state": "on",
-                "stateWord": "Link up",
-                "peers": 1,
-                "raw": {
-                  "net": {
-                    "icon": "ethernet",
-                    "name": "RNDIS/Ethernet Gadget",
-                    "detail": "RNDIS/Ethernet Gadget · en24 · on USB-C 1",
-                    "iface": "en24",
-                    "kind": "ethernet",
+                    "product": "Studio Display",
+                    "vid": 1452,
+                    "pid": 4372,
                     "carrier": true,
-                    "state": "active",
-                    "stateWord": "Link up",
-                    "negotiated_mbps": 100,
-                    "duplex": "full",
+                    "max_mbps": 10000,
                     "traffic": {
-                      "rx_bps": 0,
-                      "tx_bps": 114
-                    },
-                    "peers": 1,
-                    "sub": "",
-                    "mac": "ee:49:00:00:00:00",
-                    "driver": "com.apple.DriverKit.AppleUserECM",
-                    "service": "RNDIS/Ethernet Gadget",
-                    "runs_through": "USB-C 1, the Studio Display's USB hub",
-                    "max_mbps": 480,
-                    "ipv4": [
-                      "192.168.15.201"
-                    ]
-                  }
+                      "rx_bps": 500.23843911153915,
+                      "tx_bps": 445.0940442488498
+                    }
+                  },
+                  "where": "Ethernet"
                 },
-                "depth": 1,
+                "depth": 4,
                 "guides": [
                   {
-                    "kind": "mid",
-                    "w": 1
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "netrow",
-              "props": {
-                "icon": "ethernet",
-                "role": "twig",
-                "quiet": true,
-                "name": "iPhone USB",
-                "detail": "",
-                "link": "",
-                "speed": null,
-                "lsub": "",
-                "traffic": null,
-                "state": "none",
-                "stateWord": "No interface",
-                "peers": 0,
-                "raw": {
-                  "net": {
-                    "name": "iPhone USB",
-                    "detail": "en7 · no interface present",
-                    "sub": "",
-                    "icon": "ethernet",
-                    "quiet": true,
-                    "state": "none",
-                    "stateWord": "No interface"
-                  }
-                },
-                "depth": 1,
-                "guides": [
+                    "kind": "blank"
+                  },
                   {
-                    "kind": "mid",
-                    "w": 1
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "netrow",
-              "props": {
-                "icon": "ethernet",
-                "role": "twig",
-                "quiet": true,
-                "name": "Quest 3",
-                "detail": "",
-                "link": "",
-                "speed": null,
-                "lsub": "",
-                "traffic": null,
-                "state": "none",
-                "stateWord": "No interface",
-                "peers": 0,
-                "raw": {
-                  "net": {
-                    "name": "Quest 3",
-                    "detail": "en19 · no interface present",
-                    "sub": "",
-                    "icon": "ethernet",
-                    "quiet": true,
-                    "state": "none",
-                    "stateWord": "No interface"
-                  }
-                },
-                "depth": 1,
-                "guides": [
+                    "kind": "pass"
+                  },
+                  {
+                    "kind": "pass"
+                  },
                   {
                     "kind": "last",
                     "w": 1
@@ -303,7 +559,7 @@
               "children": []
             },
             {
-              "type": "netrow",
+              "type": "prow",
               "props": {
                 "icon": "vpn",
                 "role": "limb",
@@ -312,58 +568,80 @@
                 "group": "netvpn",
                 "name": "VPNs",
                 "detail": "Tunnels macOS reports",
-                "link": "VPN",
-                "depth": 0,
-                "guides": [],
+                "link": "",
+                "depth": 3,
+                "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "pass"
+                  },
+                  {
+                    "kind": "mid",
+                    "w": 2
+                  }
+                ],
                 "collapsible": true,
                 "collapsed": false
               },
               "children": []
             },
             {
-              "type": "netrow",
+              "type": "prow",
               "props": {
                 "icon": "vpn",
                 "role": "twig",
                 "quiet": false,
+                "group": "netvpn",
                 "name": "Tailscale",
-                "detail": "100.72.97.27 · utun6",
+                "detail": "utun6 · 100.72.97.27",
                 "link": "",
                 "speed": null,
                 "lsub": "",
                 "traffic": {
-                  "rx": "5 B/s",
+                  "rx": "0 B/s",
                   "tx": "0 B/s"
                 },
                 "state": "on",
                 "stateWord": "Connected",
-                "peers": 0,
+                "chip": "",
                 "raw": {
                   "net": {
-                    "icon": "vpn",
-                    "name": "Tailscale",
-                    "detail": "100.72.97.27 · utun6",
                     "iface": "utun6",
                     "kind": "vpn",
-                    "connected": true,
-                    "stateWord": "Connected",
-                    "traffic": {
-                      "rx_bps": 5,
-                      "tx_bps": 0
-                    },
-                    "sub": "",
+                    "state": "active",
+                    "state_word": "Connected",
+                    "name": "Tailscale",
+                    "sub": "utun6",
+                    "icon": "vpn",
+                    "group": "netvpn",
                     "ipv4": [
                       "100.72.97.27"
                     ],
-                    "service": "Tailscale",
-                    "runs_through": null,
                     "ipv6": [
-                      "fd7a:115c:a1e0::8201:6130/48"
-                    ]
-                  }
+                      "fd7a:115c:a1e0::8201:6130"
+                    ],
+                    "service": "Tailscale",
+                    "connected": true,
+                    "traffic": {
+                      "rx_bps": 0,
+                      "tx_bps": 0
+                    }
+                  },
+                  "where": "VPNs"
                 },
-                "depth": 1,
+                "depth": 4,
                 "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "pass"
+                  },
+                  {
+                    "kind": "pass"
+                  },
                   {
                     "kind": "mid",
                     "w": 1
@@ -375,35 +653,57 @@
               "children": []
             },
             {
-              "type": "netrow",
+              "type": "prow",
               "props": {
                 "icon": "vpn",
                 "role": "twig",
-                "quiet": true,
+                "quiet": false,
+                "group": "netvpn",
                 "name": "fly-wireguard",
-                "detail": "",
+                "detail": "utun8",
                 "link": "",
                 "speed": null,
                 "lsub": "",
-                "traffic": null,
-                "state": "none",
-                "stateWord": "Disconnected",
-                "peers": 0,
+                "traffic": {
+                  "rx": "0 B/s",
+                  "tx": "0 B/s"
+                },
+                "state": "on",
+                "stateWord": "Connected",
+                "chip": "",
                 "raw": {
                   "net": {
-                    "icon": "vpn",
-                    "name": "fly-wireguard",
-                    "detail": "com.wireguard.macos",
-                    "iface": null,
+                    "iface": "utun8",
                     "kind": "vpn",
-                    "connected": false,
-                    "stateWord": "Disconnected",
-                    "quiet": true,
-                    "sub": ""
-                  }
+                    "state": "active",
+                    "state_word": "Connected",
+                    "name": "fly-wireguard",
+                    "sub": "utun8",
+                    "icon": "vpn",
+                    "group": "netvpn",
+                    "ipv6": [
+                      "fdaa:2:6755:a7b:910f:0:a:4a02"
+                    ],
+                    "service": "fly-wireguard",
+                    "connected": true,
+                    "traffic": {
+                      "rx_bps": 0,
+                      "tx_bps": 0
+                    }
+                  },
+                  "where": "VPNs"
                 },
-                "depth": 1,
+                "depth": 4,
                 "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "pass"
+                  },
+                  {
+                    "kind": "pass"
+                  },
                   {
                     "kind": "last",
                     "w": 1
@@ -415,7 +715,7 @@
               "children": []
             },
             {
-              "type": "netrow",
+              "type": "prow",
               "props": {
                 "icon": "bridge",
                 "role": "limb",
@@ -423,12 +723,259 @@
                 "quiet": true,
                 "group": "netother",
                 "name": "Other interfaces",
-                "detail": "No port of their own",
+                "detail": "Virtual adapters and peer-to-peer radios",
                 "link": "",
-                "depth": 0,
-                "guides": [],
+                "depth": 3,
+                "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "pass"
+                  },
+                  {
+                    "kind": "last",
+                    "w": 2
+                  }
+                ],
                 "collapsible": true,
                 "collapsed": true
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "icon": "hub",
+                "role": "twig",
+                "state": "powered",
+                "name": "Anker USB-C Hub Device",
+                "chip": null,
+                "detail": "On the display's rear port",
+                "link": "5 Gb/s",
+                "speed": {
+                  "got": 5000000000,
+                  "max": 40000000000,
+                  "why": null
+                },
+                "power": null,
+                "battery": {
+                  "muted": true,
+                  "label": "Wired"
+                },
+                "raw": {
+                  "device": {
+                    "name": "Anker USB-C Hub Device",
+                    "vendor": "Anker Innovations Limit",
+                    "kind": "hub",
+                    "link": "5 Gb/s",
+                    "offered_w": 7.5,
+                    "supplies_w": null,
+                    "battery": null,
+                    "note": null,
+                    "guessed": false,
+                    "last_known_on_port": null,
+                    "state": "powered",
+                    "children": [
+                      {
+                        "name": "USB3.0 Card Reader",
+                        "vendor": "Generic",
+                        "kind": "card",
+                        "link": "5 Gb/s",
+                        "offered_w": null,
+                        "supplies_w": null,
+                        "battery": null,
+                        "note": null,
+                        "guessed": false,
+                        "last_known_on_port": null,
+                        "state": "powered",
+                        "children": [],
+                        "detail": {
+                          "serial": "000000001539",
+                          "usb_id": "05e3:0749",
+                          "firmware": "15.39",
+                          "speed": "5 Gb/s"
+                        },
+                        "link_bps": 5000000000,
+                        "seen_max_bps": 5000000000,
+                        "placement": "single_thunderbolt_port"
+                      },
+                      {
+                        "name": "MPKmini2",
+                        "vendor": "AKAI",
+                        "kind": "midi",
+                        "link": "12 Mb/s",
+                        "offered_w": null,
+                        "supplies_w": null,
+                        "battery": null,
+                        "note": null,
+                        "guessed": false,
+                        "last_known_on_port": null,
+                        "state": "powered",
+                        "children": [],
+                        "detail": {
+                          "serial": "0001",
+                          "usb_id": "2011:0715",
+                          "firmware": "",
+                          "speed": "12 Mb/s"
+                        },
+                        "link_bps": 12000000,
+                        "seen_max_bps": 12000000,
+                        "placement": "single_thunderbolt_port"
+                      }
+                    ],
+                    "detail": {
+                      "serial": "",
+                      "usb_id": "2109:0817",
+                      "firmware": "a.04",
+                      "speed": "5 Gb/s"
+                    },
+                    "link_bps": 5000000000,
+                    "seen_max_bps": 5000000000,
+                    "placement": "single_thunderbolt_port"
+                  },
+                  "where": "On the display's rear port"
+                },
+                "depth": 2,
+                "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "last",
+                    "w": 1
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "icon": "card",
+                "role": "twig",
+                "state": "powered",
+                "name": "Generic USB3.0 Card Reader",
+                "chip": null,
+                "detail": "",
+                "link": "5 Gb/s",
+                "speed": {
+                  "got": 5000000000,
+                  "max": 5000000000,
+                  "why": null
+                },
+                "power": null,
+                "battery": {
+                  "muted": true,
+                  "label": "Wired"
+                },
+                "raw": {
+                  "device": {
+                    "name": "USB3.0 Card Reader",
+                    "vendor": "Generic",
+                    "kind": "card",
+                    "link": "5 Gb/s",
+                    "offered_w": null,
+                    "supplies_w": null,
+                    "battery": null,
+                    "note": null,
+                    "guessed": false,
+                    "last_known_on_port": null,
+                    "state": "powered",
+                    "children": [],
+                    "detail": {
+                      "serial": "000000001539",
+                      "usb_id": "05e3:0749",
+                      "firmware": "15.39",
+                      "speed": "5 Gb/s"
+                    },
+                    "link_bps": 5000000000,
+                    "seen_max_bps": 5000000000,
+                    "placement": "single_thunderbolt_port"
+                  },
+                  "where": ""
+                },
+                "depth": 3,
+                "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "mid",
+                    "w": 1
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "icon": "midi",
+                "role": "twig",
+                "state": "powered",
+                "name": "AKAI MPKmini2",
+                "chip": null,
+                "detail": "",
+                "link": "12 Mb/s",
+                "speed": {
+                  "got": 12000000,
+                  "max": 5000000000,
+                  "why": null
+                },
+                "power": null,
+                "battery": {
+                  "muted": true,
+                  "label": "Wired"
+                },
+                "raw": {
+                  "device": {
+                    "name": "MPKmini2",
+                    "vendor": "AKAI",
+                    "kind": "midi",
+                    "link": "12 Mb/s",
+                    "offered_w": null,
+                    "supplies_w": null,
+                    "battery": null,
+                    "note": null,
+                    "guessed": false,
+                    "last_known_on_port": null,
+                    "state": "powered",
+                    "children": [],
+                    "detail": {
+                      "serial": "0001",
+                      "usb_id": "2011:0715",
+                      "firmware": "",
+                      "speed": "12 Mb/s"
+                    },
+                    "link_bps": 12000000,
+                    "seen_max_bps": 12000000,
+                    "placement": "single_thunderbolt_port"
+                  },
+                  "where": ""
+                },
+                "depth": 3,
+                "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "last",
+                    "w": 1
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
               },
               "children": []
             }
@@ -437,25 +984,25 @@
         {
           "type": "ppanel",
           "props": {
-            "icon": "ethernet",
-            "name": "RNDIS/Ethernet Gadget",
-            "sub": "Ethernet · en24",
+            "icon": "vpn",
+            "name": "Tailscale",
+            "sub": "VPNs · utun6",
             "state": "on",
-            "status": "Link up",
+            "status": "Connected",
             "hasBattery": false
           },
           "children": [
             {
               "type": "psection",
               "props": {
-                "title": "Interface"
+                "title": "Network"
               },
               "children": [
                 {
                   "type": "pkv",
                   "props": {
                     "label": "BSD name",
-                    "value": "en24",
+                    "value": "utun6",
                     "copy": true,
                     "open": null
                   },
@@ -465,18 +1012,8 @@
                   "type": "pkv",
                   "props": {
                     "label": "Service",
-                    "value": "RNDIS/Ethernet Gadget",
+                    "value": "Tailscale",
                     "copy": false,
-                    "open": null
-                  },
-                  "children": []
-                },
-                {
-                  "type": "pkv",
-                  "props": {
-                    "label": "Address",
-                    "value": "ee:49:00:00:00:00",
-                    "copy": true,
                     "open": null
                   },
                   "children": []
@@ -485,7 +1022,7 @@
                   "type": "pkv",
                   "props": {
                     "label": "IPv4",
-                    "value": "192.168.15.201",
+                    "value": "100.72.97.27",
                     "copy": true,
                     "open": null
                   },
@@ -494,27 +1031,9 @@
                 {
                   "type": "pkv",
                   "props": {
-                    "label": "Runs through",
-                    "value": "USB-C 1, the Studio Display's USB hub",
-                    "copy": false,
-                    "open": null
-                  },
-                  "children": []
-                }
-              ]
-            },
-            {
-              "type": "psection",
-              "props": {
-                "title": "Link"
-              },
-              "children": [
-                {
-                  "type": "pkv",
-                  "props": {
-                    "label": "Link state",
-                    "value": "Carrier present",
-                    "copy": false,
+                    "label": "IPv6",
+                    "value": "fd7a:115c:a1e0::8201:6130",
+                    "copy": true,
                     "open": null
                   },
                   "children": []
@@ -522,28 +1041,8 @@
                 {
                   "type": "pkv",
                   "props": {
-                    "label": "Negotiated",
-                    "value": "100 Mb/s · full duplex",
-                    "copy": false,
-                    "open": null
-                  },
-                  "children": []
-                },
-                {
-                  "type": "pkv",
-                  "props": {
-                    "label": "Port can do",
-                    "value": "480 Mb/s",
-                    "copy": false,
-                    "open": null
-                  },
-                  "children": []
-                },
-                {
-                  "type": "pkv",
-                  "props": {
-                    "label": "Driver",
-                    "value": "com.apple.DriverKit.AppleUserECM",
+                    "label": "Known peers",
+                    "value": "Not reported to this app",
                     "copy": false,
                     "open": null
                   },
@@ -571,21 +1070,13 @@
                   "type": "pkv",
                   "props": {
                     "label": "Sent",
-                    "value": "114 B/s",
+                    "value": "0 B/s",
                     "copy": false,
                     "open": null
                   },
                   "children": []
                 }
               ]
-            },
-            {
-              "type": "pnote",
-              "props": {
-                "title": "Peers",
-                "text": "1 address is in macOS's neighbour table on this interface. That is what macOS already knows; it does not mean any of them answered."
-              },
-              "children": []
             }
           ]
         }

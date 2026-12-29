@@ -1,6 +1,6 @@
 {
   "name": "port-map",
-  "title": "Port Map — Network",
+  "title": "Port Map",
   "capture": "capture.json",
   "tokens": "tokens.json",
   "data": "data.json",
