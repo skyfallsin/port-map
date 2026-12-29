@@ -1651,22 +1651,38 @@ fn demo_network() -> crate::network::Network {
             NetGroup {
                 group: "netother".into(),
                 title: "Other interfaces".into(),
-                sub: Some("No port of their own".into()),
+                sub: Some("Virtual adapters and peer-to-peer radios".into()),
                 icon: Some("bridge".into()),
                 link: None,
-                interfaces: vec![NetIface {
-                    iface: "bridge100".into(),
-                    name: Some("bridge100".into()),
-                    kind: "bridge".into(),
-                    state: "active".into(),
-                    state_word: "Link up".into(),
-                    icon: Some("bridge".into()),
-                    group: Some("netother".into()),
-                    ipv4: vec!["192.168.139.3".into()],
-                    carrier: Some(true),
-                    quiet: true,
-                    ..Default::default()
-                }],
+                interfaces: vec![
+                    NetIface {
+                        iface: "vmenet0".into(),
+                        name: Some("vmenet0".into()),
+                        sub: Some("Bridged under bridge100".into()),
+                        kind: "vmenet".into(),
+                        state: "active".into(),
+                        state_word: "Link up".into(),
+                        icon: Some("tunnel".into()),
+                        group: Some("netother".into()),
+                        carrier: Some(true),
+                        quiet: true,
+                        ..Default::default()
+                    },
+                    NetIface {
+                        iface: "bridge100".into(),
+                        name: Some("bridge100".into()),
+                        sub: Some("Carries vmenet0".into()),
+                        kind: "bridge".into(),
+                        state: "active".into(),
+                        state_word: "Link up".into(),
+                        icon: Some("bridge".into()),
+                        group: Some("netother".into()),
+                        ipv4: vec!["192.168.139.3".into()],
+                        carrier: Some(true),
+                        quiet: true,
+                        ..Default::default()
+                    },
+                ],
             },
         ],
     }

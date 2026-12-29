@@ -57,7 +57,7 @@ function render(snap) {
   document.getElementById("app").replaceChildren(renderNode(table, adapter, { data: {} }));
   // Network facts arrive on their own schedule; a snapshot without them (the static
   // sample, or a watch) leaves whatever network is already drawn alone.
-  if (snap.network) paintNetwork(snap);
+  if (snap.network) { lastNet = snap.network; paintNetwork(snap); }
   const q = new URLSearchParams(location.search);
   if (q.has("drawer") && !window.__drawn) {
     window.__drawn = true;

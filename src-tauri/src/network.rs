@@ -144,6 +144,8 @@ struct RawIface {
     mac: Option<String>,
     media: Option<String>,
     status: Option<String>,
+    /// The member interfaces a bridge carries, in `ifconfig` order.
+    members: Vec<String>,
 }
 
 fn parse_ifconfig(text: &str) -> Vec<RawIface> {
@@ -165,6 +167,7 @@ fn parse_ifconfig(text: &str) -> Vec<RawIface> {
                 mac: None,
                 media: None,
                 status: None,
+                members: vec![],
             });
             continue;
         }
@@ -186,6 +189,10 @@ fn parse_ifconfig(text: &str) -> Vec<RawIface> {
             cur.media = Some(rest.trim().to_string());
         } else if let Some(rest) = t.strip_prefix("status: ") {
             cur.status = Some(rest.trim().to_string());
+        } else if let Some(rest) = t.strip_prefix("member: ") {
+            if let Some(m) = rest.split_whitespace().next() {
+                cur.members.push(m.to_string());
+            }
         }
     }
     out
@@ -836,7 +843,12 @@ pub fn snapshot() -> Network {
         });
     }
 
-    // --- Everything else with no port of its own ---
+    // --- Everything else with no port of its own: bridges and their virtual members ---
+    let bridge_of = |n: &str| -> Option<String> {
+        raw.iter()
+            .find(|b| b.name.starts_with("bridge") && b.members.iter().any(|m| m == n))
+            .map(|b| b.name.clone())
+    };
     let mut other: Vec<NetIface> = Vec::new();
     for w in &raw {
         let n = w.name.as_str();
@@ -848,10 +860,26 @@ pub fn snapshot() -> Network {
         if !is_other {
             continue;
         }
-        let active = w.running;
+        // macOS calls an interface active when it has a carrier. A bridge with nobody on
+        // it and the low-latency twin of a peer-to-peer radio are not active links.
+        let active = w.status.as_deref().map(|s| s == "active").unwrap_or(w.running);
         if !active && w.ipv4.is_empty() {
             continue;
         }
+        // What this interface is attached to is the one thing macOS tells us for free.
+        let sub = if !w.members.is_empty() {
+            let names: Vec<&str> = w.members.iter().map(|m| m.as_str()).collect();
+            Some(format!(
+                "Carries {}",
+                names.join(", ")
+            ))
+        } else if n.starts_with("awdl") || n.starts_with("llw") {
+            Some("AirDrop and Continuity peer-to-peer radio".into())
+        } else if n.starts_with("nan") {
+            Some("Wi-Fi Aware peer-to-peer".into())
+        } else {
+            bridge_of(n).map(|b| format!("Bridged under {}", b))
+        };
         let icon = if n.starts_with("vmenet") { "tunnel" } else { "bridge" };
         let mut i = NetIface {
             iface: n.to_string(),
@@ -859,6 +887,7 @@ pub fn snapshot() -> Network {
             state: if active { "active".into() } else { "down".into() },
             state_word: if active { "Link up".into() } else { "Link down".into() },
             name: Some(n.to_string()),
+            sub,
             icon: Some(icon.into()),
             group: Some("netother".into()),
             ipv4: w.ipv4.clone(),
@@ -880,7 +909,7 @@ pub fn snapshot() -> Network {
         groups.push(NetGroup {
             group: "netother".into(),
             title: "Other interfaces".into(),
-            sub: Some("No port of their own".into()),
+            sub: Some("Virtual adapters and peer-to-peer radios".into()),
             icon: Some("bridge".into()),
             link: None,
             interfaces: other,
@@ -940,5 +969,13 @@ mod tests {
         assert_eq!(raw[0].mac.as_deref(), Some("ee:49:00:00:00:00"));
         assert_eq!(raw[0].ipv4, vec!["192.168.15.201"]);
         assert_eq!(raw[0].status.as_deref(), Some("active"));
+    }
+
+    #[test]
+    fn a_bridge_reports_its_members_and_a_quiet_bridge_is_not_active() {
+        let t = "bridge0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n\tmember: en1 flags=3<LEARNING,DISCOVER>\n\t        ifmaxaddr 0 port 10 priority 0 path cost 0\n\tmember: en2 flags=3<LEARNING,DISCOVER>\n\tstatus: inactive\n";
+        let raw = parse_ifconfig(t);
+        assert_eq!(raw[0].members, vec!["en1", "en2"]);
+        assert_eq!(raw[0].status.as_deref(), Some("inactive"));
     }
 }

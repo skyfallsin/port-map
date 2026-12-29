@@ -20,7 +20,7 @@
                 "group": "netwifi",
                 "name": "Wi-Fi",
                 "detail": "Built-in, on en0",
-                "link": "Wi-Fi",
+                "link": "",
                 "depth": 0,
                 "guides": [],
                 "collapsible": true,
@@ -34,55 +34,53 @@
                 "icon": "wifi",
                 "role": "twig",
                 "quiet": false,
+                "group": "netwifi",
                 "name": "Wi-Fi",
                 "detail": "supermonkeys22 · 192.168.4.109 · en0",
-                "link": "650 Mb/s",
+                "link": "468 Mb/s",
                 "speed": null,
                 "lsub": "5 GHz · 802.11ac · ch 64 · 80 MHz",
                 "traffic": {
-                  "rx": "4.4 MB/s",
-                  "tx": "66.1 kB/s"
+                  "rx": "1.2 MB/s",
+                  "tx": "4.6 kB/s"
                 },
                 "state": "on",
-                "stateWord": "Default route",
-                "peers": 17,
+                "stateWord": "",
+                "peers": 0,
                 "raw": {
                   "net": {
-                    "icon": "wifi",
-                    "name": "Wi-Fi",
-                    "detail": "supermonkeys22 · 192.168.4.109 · en0",
                     "iface": "en0",
                     "kind": "wifi",
                     "state": "active",
-                    "stateWord": "Default route",
+                    "state_word": "Default route",
+                    "name": "Wi-Fi",
+                    "sub": "supermonkeys22",
+                    "icon": "wifi",
+                    "group": "netwifi",
                     "ipv4": [
                       "192.168.4.109"
                     ],
+                    "ipv6": [
+                      "fd4d:5a28:3811:4bbe:c1e:f578:2c7e:56d6"
+                    ],
+                    "mac": "60:3e:5f:44:12:b4",
+                    "service": "Wi-Fi",
                     "wifi": {
                       "ssid": "supermonkeys22",
-                      "rate_mbps": 650,
-                      "max_mbps": 650,
+                      "rate_mbps": 468,
                       "band": "5 GHz",
+                      "phy": "802.11ac",
                       "channel": 64,
                       "width_mhz": 80,
-                      "phy": "802.11ac",
+                      "mcs": 5,
                       "security": "WPA2 Personal",
-                      "signal_dbm": -58,
-                      "noise_dbm": -95,
-                      "mcs": 7
+                      "signal_dbm": -63,
+                      "noise_dbm": -94
                     },
                     "traffic": {
-                      "rx_bps": 4637472,
-                      "tx_bps": 67712
-                    },
-                    "peers": 17,
-                    "sub": "supermonkeys22",
-                    "mac": "6a:81:ec:d6:1d:fc",
-                    "ipv6": [
-                      "fd4d:5a28:3811:4bbe:c1e:f578:2c7e:56d6/64"
-                    ],
-                    "service": "Wi-Fi",
-                    "runs_through": null
+                      "rx_bps": 1269814.5758693863,
+                      "tx_bps": 4729.288340366835
+                    }
                   }
                 },
                 "depth": 1,
@@ -92,7 +90,7 @@
                     "w": 1
                   }
                 ],
-                "collapsible": false,
+                "collapsible": true,
                 "collapsed": false
               },
               "children": []
@@ -107,7 +105,7 @@
                 "group": "netwired",
                 "name": "Ethernet",
                 "detail": "Wired interfaces macOS knows about",
-                "link": "Ethernet",
+                "link": "",
                 "depth": 0,
                 "guides": [],
                 "collapsible": true,
@@ -121,173 +119,40 @@
                 "icon": "ethernet",
                 "role": "twig",
                 "quiet": false,
+                "group": "netwired",
                 "name": "Studio Display",
-                "detail": "Display Ethernet · anri0",
+                "detail": "anri0",
                 "link": "Link up",
                 "speed": null,
                 "lsub": "up to 10 Gb/s",
                 "traffic": {
-                  "rx": "1.2 kB/s",
-                  "tx": "1.1 kB/s"
+                  "rx": "500 B/s",
+                  "tx": "445 B/s"
                 },
                 "state": "on",
-                "stateWord": "Link up",
+                "stateWord": "",
                 "peers": 0,
                 "raw": {
                   "net": {
-                    "icon": "ethernet",
-                    "name": "Studio Display",
-                    "detail": "Display Ethernet · anri0 · on USB-C 1",
                     "iface": "anri0",
                     "kind": "ethernet",
-                    "carrier": true,
                     "state": "active",
-                    "stateWord": "Link up",
-                    "max_mbps": 10000,
-                    "negotiated_mbps": null,
-                    "traffic": {
-                      "rx_bps": 1261,
-                      "tx_bps": 1134
-                    },
-                    "sub": "Display Ethernet",
-                    "mac": "22:c1:82:b0:1d:bc",
+                    "state_word": "Link up",
+                    "name": "Studio Display",
+                    "port": "USB-C 1",
+                    "icon": "ethernet",
+                    "group": "netwired",
+                    "runs_through": "USB-C 1",
                     "driver": "com.apple.driver.usb.cdc.ncm",
-                    "service": "Display Ethernet",
-                    "runs_through": "USB-C 1, the Studio Display"
-                  }
-                },
-                "depth": 1,
-                "guides": [
-                  {
-                    "kind": "mid",
-                    "w": 1
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "netrow",
-              "props": {
-                "icon": "ethernet",
-                "role": "twig",
-                "quiet": false,
-                "name": "RNDIS/Ethernet Gadget",
-                "detail": "192.168.15.201 · en24",
-                "link": "100 Mb/s",
-                "speed": null,
-                "lsub": "full duplex · up to 480 Mb/s",
-                "traffic": {
-                  "rx": "0 B/s",
-                  "tx": "114 B/s"
-                },
-                "state": "on",
-                "stateWord": "Link up",
-                "peers": 1,
-                "raw": {
-                  "net": {
-                    "icon": "ethernet",
-                    "name": "RNDIS/Ethernet Gadget",
-                    "detail": "RNDIS/Ethernet Gadget · en24 · on USB-C 1",
-                    "iface": "en24",
-                    "kind": "ethernet",
+                    "product": "Studio Display",
+                    "vid": 1452,
+                    "pid": 4372,
                     "carrier": true,
-                    "state": "active",
-                    "stateWord": "Link up",
-                    "negotiated_mbps": 100,
-                    "duplex": "full",
+                    "max_mbps": 10000,
                     "traffic": {
-                      "rx_bps": 0,
-                      "tx_bps": 114
-                    },
-                    "peers": 1,
-                    "sub": "",
-                    "mac": "ee:49:00:00:00:00",
-                    "driver": "com.apple.DriverKit.AppleUserECM",
-                    "service": "RNDIS/Ethernet Gadget",
-                    "runs_through": "USB-C 1, the Studio Display's USB hub",
-                    "max_mbps": 480,
-                    "ipv4": [
-                      "192.168.15.201"
-                    ]
-                  }
-                },
-                "depth": 1,
-                "guides": [
-                  {
-                    "kind": "mid",
-                    "w": 1
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "netrow",
-              "props": {
-                "icon": "ethernet",
-                "role": "twig",
-                "quiet": true,
-                "name": "iPhone USB",
-                "detail": "",
-                "link": "",
-                "speed": null,
-                "lsub": "",
-                "traffic": null,
-                "state": "none",
-                "stateWord": "No interface",
-                "peers": 0,
-                "raw": {
-                  "net": {
-                    "name": "iPhone USB",
-                    "detail": "en7 · no interface present",
-                    "sub": "",
-                    "icon": "ethernet",
-                    "quiet": true,
-                    "state": "none",
-                    "stateWord": "No interface"
-                  }
-                },
-                "depth": 1,
-                "guides": [
-                  {
-                    "kind": "mid",
-                    "w": 1
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "netrow",
-              "props": {
-                "icon": "ethernet",
-                "role": "twig",
-                "quiet": true,
-                "name": "Quest 3",
-                "detail": "",
-                "link": "",
-                "speed": null,
-                "lsub": "",
-                "traffic": null,
-                "state": "none",
-                "stateWord": "No interface",
-                "peers": 0,
-                "raw": {
-                  "net": {
-                    "name": "Quest 3",
-                    "detail": "en19 · no interface present",
-                    "sub": "",
-                    "icon": "ethernet",
-                    "quiet": true,
-                    "state": "none",
-                    "stateWord": "No interface"
+                      "rx_bps": 500.23843911153915,
+                      "tx_bps": 445.0940442488498
+                    }
                   }
                 },
                 "depth": 1,
@@ -297,7 +162,7 @@
                     "w": 1
                   }
                 ],
-                "collapsible": false,
+                "collapsible": true,
                 "collapsed": false
               },
               "children": []
@@ -312,7 +177,7 @@
                 "group": "netvpn",
                 "name": "VPNs",
                 "detail": "Tunnels macOS reports",
-                "link": "VPN",
+                "link": "",
                 "depth": 0,
                 "guides": [],
                 "collapsible": true,
@@ -326,40 +191,41 @@
                 "icon": "vpn",
                 "role": "twig",
                 "quiet": false,
+                "group": "netvpn",
                 "name": "Tailscale",
-                "detail": "100.72.97.27 · utun6",
+                "detail": "utun6 · 100.72.97.27",
                 "link": "",
                 "speed": null,
                 "lsub": "",
                 "traffic": {
-                  "rx": "5 B/s",
+                  "rx": "0 B/s",
                   "tx": "0 B/s"
                 },
                 "state": "on",
-                "stateWord": "Connected",
+                "stateWord": "",
                 "peers": 0,
                 "raw": {
                   "net": {
-                    "icon": "vpn",
-                    "name": "Tailscale",
-                    "detail": "100.72.97.27 · utun6",
                     "iface": "utun6",
                     "kind": "vpn",
-                    "connected": true,
-                    "stateWord": "Connected",
-                    "traffic": {
-                      "rx_bps": 5,
-                      "tx_bps": 0
-                    },
-                    "sub": "",
+                    "state": "active",
+                    "state_word": "Connected",
+                    "name": "Tailscale",
+                    "sub": "utun6",
+                    "icon": "vpn",
+                    "group": "netvpn",
                     "ipv4": [
                       "100.72.97.27"
                     ],
-                    "service": "Tailscale",
-                    "runs_through": null,
                     "ipv6": [
-                      "fd7a:115c:a1e0::8201:6130/48"
-                    ]
+                      "fd7a:115c:a1e0::8201:6130"
+                    ],
+                    "service": "Tailscale",
+                    "connected": true,
+                    "traffic": {
+                      "rx_bps": 0,
+                      "tx_bps": 0
+                    }
                   }
                 },
                 "depth": 1,
@@ -369,7 +235,7 @@
                     "w": 1
                   }
                 ],
-                "collapsible": false,
+                "collapsible": true,
                 "collapsed": false
               },
               "children": []
@@ -379,27 +245,39 @@
               "props": {
                 "icon": "vpn",
                 "role": "twig",
-                "quiet": true,
+                "quiet": false,
+                "group": "netvpn",
                 "name": "fly-wireguard",
-                "detail": "",
+                "detail": "utun8",
                 "link": "",
                 "speed": null,
                 "lsub": "",
-                "traffic": null,
-                "state": "none",
-                "stateWord": "Disconnected",
+                "traffic": {
+                  "rx": "0 B/s",
+                  "tx": "0 B/s"
+                },
+                "state": "on",
+                "stateWord": "",
                 "peers": 0,
                 "raw": {
                   "net": {
-                    "icon": "vpn",
-                    "name": "fly-wireguard",
-                    "detail": "com.wireguard.macos",
-                    "iface": null,
+                    "iface": "utun8",
                     "kind": "vpn",
-                    "connected": false,
-                    "stateWord": "Disconnected",
-                    "quiet": true,
-                    "sub": ""
+                    "state": "active",
+                    "state_word": "Connected",
+                    "name": "fly-wireguard",
+                    "sub": "utun8",
+                    "icon": "vpn",
+                    "group": "netvpn",
+                    "ipv6": [
+                      "fdaa:2:6755:a7b:910f:0:a:4a02"
+                    ],
+                    "service": "fly-wireguard",
+                    "connected": true,
+                    "traffic": {
+                      "rx_bps": 0,
+                      "tx_bps": 0
+                    }
                   }
                 },
                 "depth": 1,
@@ -409,7 +287,7 @@
                     "w": 1
                   }
                 ],
-                "collapsible": false,
+                "collapsible": true,
                 "collapsed": false
               },
               "children": []
@@ -423,7 +301,7 @@
                 "quiet": true,
                 "group": "netother",
                 "name": "Other interfaces",
-                "detail": "No port of their own",
+                "detail": "Virtual adapters and peer-to-peer radios",
                 "link": "",
                 "depth": 0,
                 "guides": [],

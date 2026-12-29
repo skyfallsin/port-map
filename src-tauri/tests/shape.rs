@@ -1862,6 +1862,13 @@ fn the_demo_network_has_every_group_and_names_no_invented_peer_count() {
     let wired = &net.groups[1];
     let names: Vec<&str> = wired.interfaces.iter().filter_map(|i| i.name.as_deref()).collect();
     assert_eq!(names, vec!["Studio Display", "RNDIS_Ethernet Gadget"]);
+
+    // A virtual adapter says what it is attached to, so "Link up" is not the whole story.
+    let other = &net.groups[3];
+    assert_eq!(other.sub.as_deref(), Some("Virtual adapters and peer-to-peer radios"));
+    for i in &other.interfaces {
+        assert!(i.sub.is_some(), "{} says nothing about what it carries", i.iface);
+    }
 }
 
 #[test]

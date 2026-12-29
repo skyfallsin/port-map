@@ -376,8 +376,9 @@ function netLink(i) {
 
 function netRow(i) {
   const l = netLink(i);
-  // A VPN's tunnel name is both its sub and its interface; say it once.
-  const parts = [i.sub, (i.ipv4 || [])[0], i.iface].filter(Boolean);
+  // A VPN's tunnel name is both its sub and its interface; say it once. And when the
+  // row's own name is the BSD name, printing it again in the detail says nothing.
+  const parts = [i.sub, (i.ipv4 || [])[0], i.iface && i.iface !== i.name ? i.iface : null].filter(Boolean);
   const detail = parts.filter((p, n) => parts.indexOf(p) === n).join(" \u00b7 ");
   return node({
     icon: i.icon || "ethernet",
