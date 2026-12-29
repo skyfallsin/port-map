@@ -557,13 +557,16 @@ fn shape(nodes: &[Value], parent_limit_ma: Option<i64>) -> Vec<Device> {
         let pid = i(n, "idProduct").unwrap_or(0);
         let bcd = i(n, "bcdDevice").unwrap_or(0);
         let serial = s(n, "USB Serial Number");
-        let detail = (vid > 0).then(|| DeviceDetail {
+        let apple = apple_device(n);
+        // A detail block exists for anything macOS gave an identity: a USB id, or an
+        // Apple device's own ECID, which a display can carry with no USB id at all.
+        let detail = (vid > 0 || apple.is_some()).then(|| DeviceDetail {
             serial: serial.clone(),
-            usb_id: format!("{:04x}:{:04x}", vid, pid),
+            usb_id: if vid > 0 { format!("{:04x}:{:04x}", vid, pid) } else { String::new() },
             firmware: if bcd > 0 { format!("{:x}.{:02x}", bcd >> 8, bcd & 0xff) } else { String::new() },
             speed: link_label(bps).unwrap_or_default(),
             storage: None,
-            apple: apple_device(n, vid),
+            apple,
         });
 
         // A device macOS has a per-device record for gets the model name a person knows
@@ -917,7 +920,18 @@ pub fn place(
                 if d.is_hub {
                     let per_port = d.child_limit_ma.map(|ma| ma as f64 * 5.0 / 1000.0);
                     for mut child in d.children {
+                        // A child carrying the host's own name is the same physical
+                        // device as the Thunderbolt stub: its reading belongs on that row.
                         if child.name == host.name {
+                            if host.detail.is_none() {
+                                host.detail = child.detail;
+                            }
+                            if host.serial.is_empty() && !child.serial.is_empty() {
+                                host.serial = child.serial;
+                            }
+                            for grand in child.children {
+                                host.children.push(grand);
+                            }
                             continue;
                         }
                         child.offered_w = child.offered_w.or(per_port);
@@ -926,7 +940,23 @@ pub fn place(
                         }
                         host.children.push(child);
                     }
-                } else if d.name != host.name {
+                } else if d.name == host.name {
+                    // The same physical device sits behind the Thunderbolt stub: this is
+                    // its USB node, where its own identity is read. Attaching the reading
+                    // to the row already on screen keeps the row from saying nothing
+                    // about a device that did describe itself.
+                    if host.detail.is_none() {
+                        host.detail = d.detail;
+                    }
+                    // Its USB link speed is not copied: the row is a Thunderbolt
+                    // connection, and 480 Mb/s is only the USB 2 wire inside it.
+                    if host.serial.is_empty() && !d.serial.is_empty() {
+                        host.serial = d.serial;
+                    }
+                    for child in d.children {
+                        host.children.push(child);
+                    }
+                } else {
                     let mut d = d;
                     if let Some(how) = &inferred {
                         tag(&mut d, how);
@@ -1803,7 +1833,7 @@ fn audio_jack_rate(root: &serde_json::Value) -> Option<f64> {
 /// is the same number macOS keys its per-device record by; that record is where the model
 /// identifier, the device's own serial and the last-connected time come from. A record is
 /// used only when the ECID matches exactly. Nothing is inferred from the USB serial.
-fn apple_device(n: &Value, _vid: i64) -> Option<AppleDevice> {
+fn apple_device(n: &Value) -> Option<AppleDevice> {
     let ecid = i(n, "UsbAppleDeviceECID").filter(|e| *e > 0)?;
     let key = format!("{:016X}", ecid as u64);
     let mut out = AppleDevice {
@@ -2072,6 +2102,31 @@ mod apple_tests {
 
         // A missing file is not an error either.
         assert!(ipod_record_in("/nonexistent/ipod.plist", "001A35263640401C").is_none());
+    }
+
+    #[test]
+    fn a_device_with_only_an_ecid_still_keeps_its_apple_reading() {
+        // A display can carry an Apple ECID with no USB id at all. The ECID is identity
+        // enough for an apple reading to exist; nothing else is invented around it.
+        let mut node = plist::Dictionary::new();
+        node.insert("UsbAppleDeviceECID".into(), plist::Value::Integer(2379712776798254_i64.into()));
+        node.insert("bcdDevice".into(), plist::Value::Integer(513.into()));
+        node.insert("bcdUSB".into(), plist::Value::Integer(528.into()));
+        let a = apple_device(&plist::Value::Dictionary(node)).expect("an ECID is identity");
+        assert_eq!(a.ecid.as_deref(), Some("000874560EBA802E"));
+        assert_eq!(a.usb_release.as_deref(), Some("2.01"));
+        assert_eq!(a.usb_spec.as_deref(), Some("2.10"));
+        // No record matched, so no identity field is borrowed from one.
+        assert!(a.product_type.is_none());
+        assert!(a.serial_number.is_none());
+        assert!(a.marketing_name.is_none());
+        assert!(a.imei.is_none());
+        assert!(a.connected_at_ms.is_none());
+
+        // A device with neither a USB id nor an ECID has no identity to describe.
+        let mut plain = plist::Dictionary::new();
+        plain.insert("bcdDevice".into(), plist::Value::Integer(513.into()));
+        assert!(apple_device(&plist::Value::Dictionary(plain)).is_none());
     }
 
     #[test]

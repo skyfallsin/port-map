@@ -11,7 +11,7 @@
       "minutes_remaining": null,
       "cycle_count": 929,
       "health_pct": 82,
-      "full_mah": 7062,
+      "full_mah": 7061,
       "design_mah": 8579,
       "temp_c": null,
       "condition": "Normal"
@@ -136,7 +136,19 @@
               "placement": "single_thunderbolt_port"
             }
           ],
-          "detail": null,
+          "detail": {
+            "serial": "00008030-000874560EBA802E",
+            "usb_id": "05ac:1114",
+            "firmware": "2.01",
+            "speed": "480 Mb/s",
+            "apple": {
+              "ecid": "000874560EBA802E",
+              "usb_release": "2.01",
+              "usb_spec": "2.10",
+              "configurations": 3,
+              "configuration": 3
+            }
+          },
           "link_bps": 0,
           "seen_max_bps": 0,
           "interfaces": [
@@ -158,8 +170,8 @@
               "carrier": true,
               "max_mbps": 10000,
               "traffic": {
-                "rx_bps": 495.0649164689083,
-                "tx_bps": 443.0895971545872
+                "rx_bps": 384.9833963675674,
+                "tx_bps": 345.8325424996792
               }
             }
           ]
@@ -200,7 +212,7 @@
       ],
       "power_in": null,
       "offers_w": 15.0,
-      "draw_w": 0.838,
+      "draw_w": 1.561,
       "devices": [
         {
           "name": "Quest 3",
@@ -293,7 +305,7 @@
     }
   ],
   "demo": false,
-  "taken_at_ms": 1798541641981,
+  "taken_at_ms": 1798542254597,
   "network": {
     "groups": [
       {
@@ -321,19 +333,19 @@
             "service": "Wi-Fi",
             "wifi": {
               "ssid": "supermonkeys22",
-              "rate_mbps": 390.0,
+              "rate_mbps": 351.0,
               "band": "5 GHz",
               "phy": "802.11ac",
               "channel": 64,
               "width_mhz": 80,
-              "mcs": 8,
+              "mcs": 4,
               "security": "WPA2 Personal",
               "signal_dbm": -61,
               "noise_dbm": -94
             },
             "traffic": {
-              "rx_bps": 1934557.7676025506,
-              "tx_bps": 25339.267548714386
+              "rx_bps": 11786489.187145893,
+              "tx_bps": 30519.395618481125
             }
           }
         ]
@@ -362,8 +374,8 @@
             "carrier": true,
             "max_mbps": 10000,
             "traffic": {
-              "rx_bps": 495.0649164689083,
-              "tx_bps": 443.0895971545872
+              "rx_bps": 384.9833963675674,
+              "tx_bps": 345.8325424996792
             }
           }
         ]
@@ -412,7 +424,7 @@
             "connected": true,
             "traffic": {
               "rx_bps": 0.0,
-              "tx_bps": 0.0
+              "tx_bps": 138.3330169998717
             }
           }
         ]

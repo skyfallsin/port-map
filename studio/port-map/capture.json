@@ -67,8 +67,8 @@
                 "speed": null,
                 "lsub": "up to 10 Gb/s",
                 "traffic": {
-                  "rx": "495 B/s",
-                  "tx": "443 B/s"
+                  "rx": "385 B/s",
+                  "tx": "346 B/s"
                 },
                 "state": "on",
                 "stateWord": "Link up",
@@ -92,8 +92,8 @@
                     "carrier": true,
                     "max_mbps": 10000,
                     "traffic": {
-                      "rx_bps": 495.0649164689083,
-                      "tx_bps": 443.0895971545872
+                      "rx_bps": 384.9833963675674,
+                      "tx_bps": 345.8325424996792
                     }
                   },
                   "where": ""
@@ -147,7 +147,7 @@
                         "minutes_remaining": null,
                         "cycle_count": 929,
                         "health_pct": 82,
-                        "full_mah": 7062,
+                        "full_mah": 7061,
                         "design_mah": 8579,
                         "temp_c": null,
                         "condition": "Normal"
@@ -161,7 +161,7 @@
                       "minutes_remaining": null,
                       "cycle_count": 929,
                       "health_pct": 82,
-                      "full_mah": 7062,
+                      "full_mah": 7061,
                       "design_mah": 8579,
                       "temp_c": null,
                       "condition": "Normal"
@@ -203,10 +203,10 @@
                   "why": null
                 },
                 "power": {
-                  "w": 0.838,
+                  "w": 1.561,
                   "max": 15,
                   "sub": "of 15 W",
-                  "frac": 0.05586666666666666
+                  "frac": 0.10406666666666667
                 },
                 "battery": {
                   "percent": 100,
@@ -456,12 +456,12 @@
                 "group": "netwifi",
                 "name": "Wi-Fi",
                 "detail": "supermonkeys22 · 192.168.4.109 · en0",
-                "link": "390 Mb/s",
+                "link": "351 Mb/s",
                 "speed": null,
                 "lsub": "5 GHz · ch 64",
                 "traffic": {
-                  "rx": "1.8 MB/s",
-                  "tx": "24.7 kB/s"
+                  "rx": "11 MB/s",
+                  "tx": "29.8 kB/s"
                 },
                 "state": "on",
                 "stateWord": "Default route",
@@ -486,19 +486,19 @@
                     "service": "Wi-Fi",
                     "wifi": {
                       "ssid": "supermonkeys22",
-                      "rate_mbps": 390,
+                      "rate_mbps": 351,
                       "band": "5 GHz",
                       "phy": "802.11ac",
                       "channel": 64,
                       "width_mhz": 80,
-                      "mcs": 8,
+                      "mcs": 4,
                       "security": "WPA2 Personal",
                       "signal_dbm": -61,
                       "noise_dbm": -94
                     },
                     "traffic": {
-                      "rx_bps": 1934557.7676025506,
-                      "tx_bps": 25339.267548714386
+                      "rx_bps": 11786489.187145893,
+                      "tx_bps": 30519.395618481125
                     }
                   },
                   "where": "Wi-Fi"
@@ -632,7 +632,7 @@
                 "lsub": "",
                 "traffic": {
                   "rx": "0 B/s",
-                  "tx": "0 B/s"
+                  "tx": "138 B/s"
                 },
                 "state": "on",
                 "stateWord": "Connected",
@@ -654,7 +654,7 @@
                     "connected": true,
                     "traffic": {
                       "rx_bps": 0,
-                      "tx_bps": 0
+                      "tx_bps": 138.3330169998717
                     }
                   },
                   "where": "VPNs"
