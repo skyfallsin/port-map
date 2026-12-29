@@ -141,6 +141,67 @@ fn devices_land_on_the_port_they_are_plugged_into() {
 }
 
 #[test]
+fn a_display_describing_itself_over_usb_keeps_that_reading_on_its_thunderbolt_row() {
+    // A display is one physical device seen twice: a Thunderbolt stub from the port
+    // tree, and a USB node that carries its own identity. The reading belongs on the row
+    // already drawn, and the node is not drawn again as a second display.
+    let with_ecid = |name: &str, vendor: &str, class: i64, loc: i64, bps: i64, kids: &str| {
+        format!(
+            "<dict><key>IORegistryEntryName</key><string>{name}</string>\
+             <key>USB Product Name</key><string>{name}</string>\
+             <key>USB Vendor Name</key><string>{vendor}</string>\
+             <key>bDeviceClass</key><integer>{class}</integer>\
+             <key>idVendor</key><integer>1452</integer><key>idProduct</key><integer>4372</integer>\
+             <key>locationID</key><integer>{loc}</integer>\
+             <key>UsbLinkSpeed</key><integer>{bps}</integer>\
+             <key>UsbAppleDeviceECID</key><integer>2379712776798254</integer>\
+             <key>bcdDevice</key><integer>513</integer><key>bcdUSB</key><integer>528</integer>\
+             <key>IORegistryEntryChildren</key><array>{kids}</array></dict>"
+        )
+    };
+    let guest = node("USB3.0 Card Reader", "Generic", 0, 0x20313000, 5_000_000_000, None, "", "");
+    let via3 = node("USB3.0 Hub", "VIA Labs, Inc.", 9, 0x20310000, 5_000_000_000, None, "", &guest);
+    let apple3 = node("USB3 Gen2 Hub", "Apple", 9, 0x20300000, 10_000_000_000, Some(1500), "", &via3);
+    let via2 = node("USB2.0 Hub", "VIA Labs, Inc.", 9, 0x20110000, 480_000_000, None, "", "");
+    // The display sits inside the Apple USB 2 hub and calls itself what the port tree calls it.
+    let display = with_ecid("Studio Display", "Apple Inc.", 0, 0x20140000, 480_000_000, "");
+    let apple2 = node("USB2 Hub", "Apple", 9, 0x20100000, 480_000_000, Some(1500), "", &format!("{display}{via2}"));
+    let usb = plist(&format!(
+        "<dict><key>IORegistryEntryChildren</key><array>{}</array></dict>",
+        controller("AppleUSBXHCITR", 0x20000000, &format!("{apple3}{apple2}")),
+    ));
+
+    let ports_plist = plist(
+        "<array><dict><key>PortTypeDescription</key><string>USB-C</string><key>PortNumber</key><integer>1</integer>\
+         <key>ConnectionActive</key><true/><key>TransportsActive</key><array><string>CIO</string></array>\
+         <key>IORegistryEntryChildren</key><array><dict><key>Active</key><true/>\
+         <key>WinningPowerSourceOption</key><dict><key>Max Power (mW)</key><integer>94000</integer>\
+         <key>Voltage (mV)</key><integer>20000</integer><key>Max Current (mA)</key><integer>4700</integer></dict>\
+         </dict></array></dict></array>",
+    );
+    let mut ports = parse_ports(&ports_plist);
+    let tb: HashMap<i64, (String, String)> = [(1, ("Studio Display".to_string(), "Apple Inc.".to_string()))].into();
+    place(&mut ports, parse_usb(&usb), &tb);
+
+    // One row for the display, not two.
+    assert_eq!(names(&ports[0].devices), ["Studio Display"]);
+    let d = &ports[0].devices[0];
+    // The row is still the Thunderbolt connection it was: the USB wire inside it is not
+    // what the device negotiated with this Mac.
+    assert_eq!(d.link.as_deref(), Some("Thunderbolt"));
+    assert_eq!(d.link_bps, 0);
+    // The identity it described is on the row, read from its own ECID.
+    let a = d.detail.as_ref().and_then(|x| x.apple.as_ref()).expect("the reading survives");
+    assert_eq!(a.ecid.as_deref(), Some("000874560EBA802E"));
+    assert_eq!(a.usb_release.as_deref(), Some("2.01"));
+    // No record matches this ECID, so nothing is borrowed from one.
+    assert!(a.product_type.is_none());
+    assert!(a.serial_number.is_none());
+    // What the display carries on its rear port is still under it, not lost with the node.
+    assert_eq!(names(&d.children), ["USB3.0 Hub"]);
+}
+
+#[test]
 fn two_thunderbolt_ports_leave_tunnelled_devices_unplaced() {
     let ports_plist = plist(
         "<array>\
