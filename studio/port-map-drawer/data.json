@@ -11,7 +11,7 @@
       "minutes_remaining": null,
       "cycle_count": 929,
       "health_pct": 82,
-      "full_mah": 7068,
+      "full_mah": 7062,
       "design_mah": 8579,
       "temp_c": null,
       "condition": "Normal"
@@ -138,7 +138,31 @@
           ],
           "detail": null,
           "link_bps": 0,
-          "seen_max_bps": 0
+          "seen_max_bps": 0,
+          "interfaces": [
+            {
+              "iface": "anri0",
+              "kind": "ethernet",
+              "state": "active",
+              "state_word": "Link up",
+              "name": "Studio Display",
+              "port": "USB-C 1",
+              "attached": true,
+              "icon": "ethernet",
+              "group": "netwired",
+              "runs_through": "USB-C 1",
+              "driver": "com.apple.driver.usb.cdc.ncm",
+              "product": "Studio Display",
+              "vid": 1452,
+              "pid": 4372,
+              "carrier": true,
+              "max_mbps": 10000,
+              "traffic": {
+                "rx_bps": 495.0649164689083,
+                "tx_bps": 443.0895971545872
+              }
+            }
+          ]
         }
       ]
     },
@@ -176,7 +200,7 @@
       ],
       "power_in": null,
       "offers_w": 15.0,
-      "draw_w": 0.886,
+      "draw_w": 0.838,
       "devices": [
         {
           "name": "Quest 3",
@@ -252,7 +276,7 @@
     {
       "name": "Pradeep’s Magic Keyboard",
       "kind": "keyboard",
-      "percent": 96,
+      "percent": 94,
       "detail": "Keyboard",
       "address": "38:09:FB:00:6D:44",
       "product_id": "0x0322",
@@ -261,7 +285,7 @@
     {
       "name": "Pradeep’s Magic Trackpad",
       "kind": "trackpad",
-      "percent": 85,
+      "percent": 84,
       "detail": "Magic Trackpad",
       "address": "D0:C0:50:C7:FF:0F",
       "product_id": "0x0324",
@@ -269,7 +293,7 @@
     }
   ],
   "demo": false,
-  "taken_at_ms": 1798525920467,
+  "taken_at_ms": 1798541641981,
   "network": {
     "groups": [
       {
@@ -297,19 +321,19 @@
             "service": "Wi-Fi",
             "wifi": {
               "ssid": "supermonkeys22",
-              "rate_mbps": 468.0,
+              "rate_mbps": 390.0,
               "band": "5 GHz",
               "phy": "802.11ac",
               "channel": 64,
               "width_mhz": 80,
-              "mcs": 5,
+              "mcs": 8,
               "security": "WPA2 Personal",
-              "signal_dbm": -63,
+              "signal_dbm": -61,
               "noise_dbm": -94
             },
             "traffic": {
-              "rx_bps": 1269814.5758693863,
-              "tx_bps": 4729.288340366835
+              "rx_bps": 1934557.7676025506,
+              "tx_bps": 25339.267548714386
             }
           }
         ]
@@ -327,6 +351,7 @@
             "state_word": "Link up",
             "name": "Studio Display",
             "port": "USB-C 1",
+            "attached": true,
             "icon": "ethernet",
             "group": "netwired",
             "runs_through": "USB-C 1",
@@ -337,8 +362,8 @@
             "carrier": true,
             "max_mbps": 10000,
             "traffic": {
-              "rx_bps": 500.23843911153915,
-              "tx_bps": 445.0940442488498
+              "rx_bps": 495.0649164689083,
+              "tx_bps": 443.0895971545872
             }
           }
         ]

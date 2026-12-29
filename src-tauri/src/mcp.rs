@@ -1225,6 +1225,34 @@ fn flat_devices(snap: &scan::Snapshot) -> Vec<Value> {
             "serial": detail.map(|d| d.serial.clone()),
             "usb_id": detail.map(|d| d.usb_id.clone()),
             "storage": detail.and_then(|d| d.storage.as_ref()).map(|s| s.capacity.clone()),
+            // Network interfaces this device itself presents, named so the device the
+            // interface belongs to is never a guess.
+            "interfaces": dev.interfaces.as_ref().map(|list| {
+                list.iter()
+                    .map(|i| json!({
+                        "iface": i.iface,
+                        "ipv4": i.ipv4,
+                        "ipv6": i.ipv6,
+                        "link_up": i.carrier,
+                        "max_mbps": i.max_mbps,
+                        "traffic": i.traffic,
+                    }))
+                    .collect::<Vec<Value>>()
+            }),
+            "apple": detail.and_then(|d| d.apple.as_ref()).map(|a| json!({
+                "model": a.marketing_name,
+                "product_type": a.product_type,
+                "serial_number": a.serial_number,
+                "imei": a.imei,
+                "imei2": a.imei2,
+                "meid": a.meid,
+                "ios_version": a.firmware_version,
+                "build": a.build_version,
+                "region": a.region_info,
+                "use_count": a.use_count,
+                // A history entry from the per-device record: the last time macOS saw it.
+                "last_connected_ms": a.connected_at_ms,
+            })),
         }));
         for c in &dev.children {
             walk(c, port, &dev.name, out);

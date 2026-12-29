@@ -25,13 +25,13 @@ async fn snapshot() -> Result<scan::Snapshot, String> {
 async fn network() -> Result<serde_json::Value, String> {
     let demo = DEMO.load(Ordering::Relaxed);
     tauri::async_runtime::spawn_blocking(move || {
-        let snap = scan::snapshot(demo);
+        let mut snap = scan::snapshot(demo);
         let mut net = if demo {
-            snap.network.unwrap_or_default()
+            snap.network.take().unwrap_or_default()
         } else {
             port_map::network::snapshot()
         };
-        port_map::network::annotate(&mut net, &snap.ports);
+        port_map::network::annotate(&mut net, &mut snap);
         serde_json::to_value(net).unwrap_or(serde_json::Value::Null)
     })
     .await

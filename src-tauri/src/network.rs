@@ -37,6 +37,11 @@ pub struct NetIface {
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub port: Option<String>,
+    /// This interface is drawn under the device row that presents it, not as a row of
+    /// the network groups. The record stays in the groups so an agent reading the
+    /// network still sees every interface; the app uses this to draw it once.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub attached: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sub: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -552,10 +557,15 @@ fn read_ethernet_caps() -> HashMap<String, EthCap> {
     out
 }
 
-/// Interfaces that a saved service names but that do not exist right now.
-/// Tie each wired interface to the port it is sitting on, but only where the USB device
-/// it names really is in the port tree. Nothing is assigned by interface number.
-pub fn annotate(net: &mut Network, ports: &[crate::scan::Port]) {
+/// Tie each wired interface to the port it is sitting on, and to the USB device that
+/// actually presents it, but only where that device really is in the port tree. An
+/// interface macOS names as one device belongs to that device's row, not to a group of
+/// its own; nothing is ever assigned by interface number.
+///
+/// Takes the whole snapshot because a claimed interface moves onto a node in the device
+/// tree, which lives under a port.
+pub fn annotate(net: &mut Network, snap: &mut crate::scan::Snapshot) {
+    /// The port's own name: "USB-C 1", or just the kind when there is one of it.
     fn pname(p: &crate::scan::Port) -> String {
         if p.number > 1 || p.kind == "USB-C" || p.kind == "MagSafe 3" || p.kind == "HDMI" {
             format!("{} {}", p.kind, p.number)
@@ -563,26 +573,42 @@ pub fn annotate(net: &mut Network, ports: &[crate::scan::Port]) {
             p.kind.clone()
         }
     }
+    /// Every device under a port, as the chain of child indices that reaches it plus the
+    /// names along the way. Index paths, so the claim lands on the exact node it matched.
     fn walk(
         ds: &[crate::scan::Device],
-        want_vid: i64,
-        want_pid: i64,
-        want_name: &str,
+        pn: &str,
+        at: &mut Vec<usize>,
         trail: &mut Vec<String>,
-        hits: &mut Vec<Vec<String>>,
+        out: &mut Vec<Match>,
     ) {
-        for d in ds {
+        for (n, d) in ds.iter().enumerate() {
+            at.push(n);
             trail.push(d.name.clone());
-            let by_id = want_vid > 0 && d.vid == want_vid && d.pid == want_pid;
-            let by_name = want_name.len() > 3 && d.name.eq_ignore_ascii_case(want_name);
-            if by_id || by_name {
-                hits.push(trail.clone());
-            }
-            walk(&d.children, want_vid, want_pid, want_name, trail, hits);
+            out.push(Match {
+                port: pn.to_string(),
+                at: at.clone(),
+                trail: trail.clone(),
+                vid: d.vid,
+                pid: d.pid,
+            });
+            walk(&d.children, pn, at, trail, out);
+            at.pop();
             trail.pop();
         }
     }
 
+    let mut matches: Vec<Match> = Vec::new();
+    for p in &snap.ports {
+        let mut at = Vec::new();
+        let mut trail = Vec::new();
+        walk(&p.devices, &pname(p), &mut at, &mut trail, &mut matches);
+    }
+
+    // Work out every claim first, then move the interfaces: a group may not be mutated
+    // while it is being decided on. Each claim remembers which tree node it matched, so
+    // the attach cannot land on a different node that happens to share a name.
+    let mut moving: Vec<(usize, NetIface)> = Vec::new();
     for g in &mut net.groups {
         for i in &mut g.interfaces {
             // A display or adapter row has no name of its own: fall back to what the
@@ -593,37 +619,75 @@ pub fn annotate(net: &mut Network, ports: &[crate::scan::Port]) {
                 });
             }
             // Only a USB-attached interface can be sitting on a port, and only when the
-            // USB device it names is really in the tree — and is the only one.
+            // USB device it names really is in the tree — and is the only one.
             let (Some(vid), Some(pid)) = (i.vid, i.pid) else { continue };
             let want_name = i.product.clone().unwrap_or_default();
-            let mut all: Vec<(String, Vec<String>)> = Vec::new();
-            for p in ports {
-                let mut hits = Vec::new();
-                let mut trail = Vec::new();
-                walk(&p.devices, vid as i64, pid as i64, &want_name, &mut trail, &mut hits);
-                for h in hits {
-                    all.push((pname(p), h));
-                }
-            }
+            let hits: Vec<usize> = matches
+                .iter()
+                .enumerate()
+                .filter(|(_, m)| {
+                    (m.vid == vid as i64 && m.pid == pid as i64)
+                        || (want_name.len() > 3 && m.trail.last().map(|n| n.eq_ignore_ascii_case(&want_name)).unwrap_or(false))
+                })
+                .map(|(n, _)| n)
+                .collect();
             // Ambiguous means unproven: leave it unplaced rather than guess.
-            if all.len() != 1 {
+            if hits.len() != 1 {
                 continue;
             }
-            let (pn, trail) = all.remove(0);
-            let device = trail.last().cloned().unwrap_or_default();
-            let parents: Vec<String> = trail[..trail.len().saturating_sub(1)].to_vec();
+            let m = &matches[hits[0]];
+            let device = m.trail.last().cloned().unwrap_or_default();
+            let parents: Vec<String> = m.trail[..m.trail.len().saturating_sub(1)].to_vec();
             // The device name is the tree's own name; the service is what macOS calls the
             // interface, shown only when it says something different.
             i.name = Some(device.clone()).filter(|d| !d.is_empty()).or(i.name.clone());
             i.sub = i.service.clone().filter(|s| *s != device && !s.eq_ignore_ascii_case(&device));
-            i.port = Some(pn.clone());
+            i.port = Some(m.port.clone());
             i.runs_through = Some(if parents.is_empty() {
-                pn
+                m.port.clone()
             } else {
-                format!("{}, under {}", pn, parents.join(", "))
+                format!("{}, under {}", m.port, parents.join(", "))
             });
+            // Marked on the record itself, so the copy drawn under the device and the
+            // one an agent reads both say where they belong.
+            i.attached = true;
+            moving.push((hits[0], i.clone()));
         }
     }
+
+    if moving.is_empty() {
+        return;
+    }
+
+    // Each claimed interface stays in its group, marked as attached, so an agent reading
+    // the network still sees every interface; the app draws an attached one only under
+    // the device row that presents it.
+    for (n, i) in &moving {
+        let m = &matches[*n];
+        let Some(p) = snap.ports.iter_mut().find(|p| pname(p) == m.port) else { continue };
+        let node: &mut crate::scan::Device = match m.at.split_first() {
+            Some((&first, rest)) => {
+                let Some(d) = p.devices.get_mut(first) else { continue };
+                match rest.iter().try_fold(d, |acc, &k| acc.children.get_mut(k)) {
+                    Some(d) => d,
+                    None => continue,
+                }
+            }
+            None => continue,
+        };
+        node.interfaces.get_or_insert_with(Vec::new).push(i.clone());
+    }
+}
+
+/// One place in the device tree that could own an interface.
+struct Match {
+    port: String,
+    /// Child indices from the port down to the device.
+    at: Vec<usize>,
+    /// Every device name from the port's top device down to this one.
+    trail: Vec<String>,
+    vid: i64,
+    pid: i64,
 }
 
 pub fn snapshot() -> Network {

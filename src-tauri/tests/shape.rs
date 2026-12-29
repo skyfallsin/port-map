@@ -1249,6 +1249,7 @@ fn hub_on_usbc1() -> Vec<Port> {
         firmware: String::new(),
         speed: String::new(),
         storage: None,
+        apple: None,
     };
     let mk = |name: &str, vendor: &str, kind: &str, bps: i64,
               usb_id: &str, serial: &str, children: Vec<Device>| Device {
@@ -1276,6 +1277,7 @@ fn hub_on_usbc1() -> Vec<Port> {
         link_bps: bps,
         seen_max_bps: bps,
         placement: None,
+        interfaces: None,
     };
     let hub = mk(
         "Anker USB-C Hub Device", "Anker", "hub", 5_000_000_000,
@@ -1418,6 +1420,7 @@ fn explain_link_returns_an_unplaceable_device_as_unplaced_not_disconnected() {
             firmware: String::new(),
             speed: String::new(),
             storage: None,
+            apple: None,
         }),
         ..Default::default()
     }];
@@ -1450,6 +1453,7 @@ fn explain_link_does_not_call_an_unplaceable_device_missing() {
             firmware: String::new(),
             speed: String::new(),
             storage: None,
+            apple: None,
         }),
         ..Default::default()
     }];
@@ -1857,14 +1861,30 @@ fn the_demo_network_has_every_group_and_names_no_invented_peer_count() {
     assert_eq!(wifi.port, None);
     assert!(wifi.peers.is_none(), "a demo peer count would be an invented number");
 
-    // The wired group keeps only interfaces proven to be on a port. A saved service
-    // whose interface does not exist is not a row.
-    let wired = &net.groups[1];
-    let names: Vec<&str> = wired.interfaces.iter().filter_map(|i| i.name.as_deref()).collect();
-    assert_eq!(names, vec!["Studio Display", "RNDIS_Ethernet Gadget"]);
+    // A wired interface that names a device in the tree is marked as belonging to that
+    // device's row. It stays in the group so an agent reading the network sees it, and
+    // the app draws it once, under the device.
+    let wired: Vec<&port_map::network::NetIface> = net
+        .groups
+        .iter()
+        .filter(|g| g.group == "netwired")
+        .flat_map(|g| g.interfaces.iter())
+        .collect();
+    assert_eq!(wired.len(), 1);
+    assert!(wired[0].attached, "the display's interface belongs to the display row");
+    let usbc1 = snap.ports.iter().find(|p| p.kind == "USB-C" && p.number == 1).unwrap();
+    let display = &usbc1.devices[0];
+    let claimed: Vec<&str> = display
+        .interfaces
+        .as_ref()
+        .unwrap()
+        .iter()
+        .map(|i| i.iface.as_str())
+        .collect();
+    assert_eq!(claimed, vec!["anri0"]);
 
     // A virtual adapter says what it is attached to, so "Link up" is not the whole story.
-    let other = &net.groups[3];
+    let other = net.groups.iter().find(|g| g.group == "netother").unwrap();
     assert_eq!(other.sub.as_deref(), Some("Virtual adapters and peer-to-peer radios"));
     for i in &other.interfaces {
         assert!(i.sub.is_some(), "{} says nothing about what it carries", i.iface);
@@ -1926,4 +1946,85 @@ fn two_connected_vpns_never_share_one_tunnel_interface() {
         assert!(!seen.contains(&i.iface.as_str()), "interface {} claimed by two VPNs", i.iface);
         seen.push(&i.iface);
     }
+}
+
+// ---------- interfaces a device presents ----------
+
+/// An iPhone on the display's rear port that presents two Ethernet gadgets of its own.
+fn iphone_on_the_display() -> (Vec<Port>, port_map::network::Network) {
+    use port_map::network::{NetGroup, NetIface, NetTraffic, Network};
+    let mut ports = hub_on_usbc1();
+    let p1 = ports.iter().position(|p| p.kind == "USB-C" && p.number == 1).unwrap();
+    // The iPhone sits under the display, beside the hub.
+    ports[p1].devices[0].children.push(port_map::scan::Device {
+        name: "iPhone".into(),
+        vendor: "Apple Inc.".into(),
+        kind: "phone".into(),
+        link_bps: 480_000_000,
+        vid: 0x05ac,
+        pid: 0x12a8,
+        state: "powered".into(),
+        ..Default::default()
+    });
+    let gadget = |iface: &str, ipv4: Vec<String>| NetIface {
+        iface: iface.into(),
+        kind: "ethernet".into(),
+        state: "active".into(),
+        state_word: "Link up".into(),
+        icon: Some("ethernet".into()),
+        group: Some("netwired".into()),
+        ipv4,
+        product: Some("iPhone".into()),
+        vid: Some(1452),
+        pid: Some(4776),
+        carrier: Some(true),
+        max_mbps: Some(10000),
+        traffic: Some(NetTraffic { rx_bps: 920.0, tx_bps: 858.0 }),
+        ..Default::default()
+    };
+    let net = Network {
+        groups: vec![NetGroup {
+            group: "netwired".into(),
+            title: "Ethernet".into(),
+            sub: None,
+            icon: Some("ethernet".into()),
+            link: None,
+            interfaces: vec![gadget("anri1", vec![]), gadget("en25", vec!["169.254.8.30".into()])],
+        }],
+    };
+    (ports, net)
+}
+
+#[test]
+fn an_interface_the_phone_presents_hangs_off_the_phone_row() {
+    let (ports, mut net) = iphone_on_the_display();
+    let mut snap = snap_of(ports);
+    snap.network = Some(net.clone());
+    port_map::network::annotate(&mut net, &mut snap);
+
+    // Both interfaces are marked as belonging to the iPhone's own row, so the app draws
+    // them there and not as loose Ethernet rows.
+    assert!(
+        net.groups[0].interfaces.iter().all(|i| i.attached),
+        "both belong to the iPhone row: {:?}",
+        net.groups[0].interfaces
+    );
+    let p1 = snap.ports.iter().position(|p| p.kind == "USB-C" && p.number == 1).unwrap();
+    let iphone = snap.ports[p1].devices[0]
+        .children
+        .iter()
+        .find(|d| d.name == "iPhone")
+        .unwrap();
+    let got: Vec<&str> = iphone.interfaces.as_ref().unwrap().iter().map(|i| i.iface.as_str()).collect();
+    assert_eq!(got, vec!["anri1", "en25"]);
+}
+
+#[test]
+fn a_tie_is_made_by_usb_id_and_never_by_interface_number() {
+    // An interface naming a device that is not in the tree stays where it is.
+    let (ports, mut net) = iphone_on_the_display();
+    let mut snap = snap_of(ports);
+    snap.ports[1].devices[0].children.retain(|d| d.name != "iPhone");
+    port_map::network::annotate(&mut net, &mut snap);
+    assert_eq!(net.groups[0].interfaces.len(), 2, "unmatched interfaces are not moved: {:?}", net.groups);
 }

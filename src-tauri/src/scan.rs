@@ -161,6 +161,11 @@ pub struct Device {
     /// Thunderbolt link and there is only one active Thunderbolt port to put it behind.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placement: Option<String>,
+    /// Network interfaces this device itself presents to this Mac, e.g. an iPhone's USB
+    /// Ethernet gadget. Claimed only when macOS names this exact device as the interface's
+    /// USB device; never by interface number. Absent when it presents none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interfaces: Option<Vec<crate::network::NetIface>>,
 }
 
 #[derive(Serialize, Clone, Default, Debug, PartialEq)]
@@ -196,6 +201,58 @@ pub struct DeviceDetail {
     /// Storage volume stats, when this device presents a mountable disk.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub storage: Option<StorageInfo>,
+    /// Things an Apple device tells macOS about itself in the registry and in the
+    /// connect-history plist. Absent for devices that are not Apple USB devices.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub apple: Option<AppleDevice>,
+}
+
+/// What an Apple USB device says about itself, from its registry node and the
+/// per-device record macOS keeps under the device's ECID. Every field here is a
+/// reading, never an inference. `connected_at` is the plist's `Connected` time: the
+/// last time macOS recorded that device, so the app labels it as last connected.
+#[derive(Serialize, Clone, Default, Debug, PartialEq)]
+pub struct AppleDevice {
+    /// Niche model identifier, e.g. "iPhone18,2".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub product_type: Option<String>,
+    /// Marketing name resolved locally from the model identifier, e.g. "iPhone 17 Pro Max".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub marketing_name: Option<String>,
+    /// The device's own serial number, from the matched record.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub serial_number: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub imei: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub imei2: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub meid: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub firmware_version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub build_version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub region_info: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub use_count: Option<i64>,
+    /// Unix milliseconds of the plist's `Connected` time. Last connected, not now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub connected_at_ms: Option<i64>,
+    /// The ECID this record was matched by, as hex, so the match can be checked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ecid: Option<String>,
+    /// USB device release number, from the registry node (bcdDevice).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub usb_release: Option<String>,
+    /// USB spec version the device reported, from the registry node (bcdUSB).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub usb_spec: Option<String>,
+    /// Number of configurations the device advertises and the one in use.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub configurations: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub configuration: Option<i64>,
 }
 
 /// A mounted storage volume behind a USB device (Kindle, card reader, USB drive).
@@ -506,7 +563,16 @@ fn shape(nodes: &[Value], parent_limit_ma: Option<i64>) -> Vec<Device> {
             firmware: if bcd > 0 { format!("{:x}.{:02x}", bcd >> 8, bcd & 0xff) } else { String::new() },
             speed: link_label(bps).unwrap_or_default(),
             storage: None,
+            apple: apple_device(n, vid),
         });
+
+        // A device macOS has a per-device record for gets the model name a person knows
+        // it by, resolved locally from its niche identifier; the USB product string is
+        // what it called itself. Without a record the product string stays.
+        let model_name = detail
+            .as_ref()
+            .and_then(|d| d.apple.as_ref())
+            .and_then(|a| a.marketing_name.clone());
 
         let mut dev = Device {
             kind: String::new(),
@@ -547,6 +613,11 @@ fn shape(nodes: &[Value], parent_limit_ma: Option<i64>) -> Vec<Device> {
             if dev.name.to_lowercase().contains("internal storage") {
                 dev.name = "Kindle".into();
             }
+        }
+        // A USB product string like "iPhone" is all the device calls itself. When macOS
+        // has a record for it, its model name is the one a person recognises.
+        if let Some(m) = model_name {
+            dev.name = m;
         }
         dev.kind = if class == 17 {
             "billboard".into()
@@ -1512,11 +1583,14 @@ pub fn snapshot(demo: bool) -> Snapshot {
 /// where the USB device really is in the tree.
 pub fn snapshot_full(demo: bool) -> Snapshot {
     let mut snap = snapshot(demo);
-    if snap.network.is_none() {
-        let mut net = crate::network::snapshot();
-        crate::network::annotate(&mut net, &snap.ports);
-        snap.network = Some(net);
-    }
+    let mut net = match snap.network.take() {
+        Some(n) => n,
+        None => crate::network::snapshot(),
+    };
+    // Always run the claim, so the demo fixture goes through the same path as a real
+    // scan and cannot show a shape a real machine can never produce.
+    crate::network::annotate(&mut net, &mut snap);
+    snap.network = Some(net);
     snap
 }
 
@@ -1537,6 +1611,9 @@ fn demo_network() -> crate::network::Network {
             noise_dbm: Some(-95),
         }
     }
+    // The demo mirrors what a real scan can show: the wired interface the display is
+    // present is not invented here either — `annotate` claims it off the device row it
+    // belongs to, exactly as it does for a real scan.
     Network {
         groups: vec![
             NetGroup {
@@ -1580,34 +1657,15 @@ fn demo_network() -> crate::network::Network {
                         group: Some("netwired".into()),
                         mac: Some("22:c1:82:b0:1d:bc".into()),
                         service: Some("Display Ethernet".into()),
+                        product: Some("Studio Display".into()),
+                        vid: Some(1452),
+                        pid: Some(4372),
                         port: Some("USB-C 1".into()),
                         runs_through: Some("USB-C 1".into()),
                         driver: Some("com.apple.driver.usb.cdc.ncm".into()),
                         carrier: Some(true),
                         max_mbps: Some(10000),
                         traffic: Some(NetTraffic { rx_bps: 1261.0, tx_bps: 1134.0 }),
-                        ..Default::default()
-                    },
-                    NetIface {
-                        iface: "en24".into(),
-                        name: Some("RNDIS_Ethernet Gadget".into()),
-                        sub: Some("RNDIS/Ethernet Gadget".into()),
-                        kind: "ethernet".into(),
-                        state: "active".into(),
-                        state_word: "Link up".into(),
-                        icon: Some("ethernet".into()),
-                        group: Some("netwired".into()),
-                        ipv4: vec!["192.168.15.201".into()],
-                        mac: Some("ee:49:00:00:00:00".into()),
-                        service: Some("RNDIS/Ethernet Gadget".into()),
-                        port: Some("USB-C 1".into()),
-                        runs_through: Some("USB-C 1, under Studio Display".into()),
-                        driver: Some("com.apple.DriverKit.AppleUserECM".into()),
-                        carrier: Some(true),
-                        negotiated_mbps: Some(100),
-                        duplex: Some("full".into()),
-                        max_mbps: Some(480),
-                        traffic: Some(NetTraffic { rx_bps: 0.0, tx_bps: 114.0 }),
                         ..Default::default()
                     },
                 ],
@@ -1741,6 +1799,109 @@ fn audio_jack_rate(root: &serde_json::Value) -> Option<f64> {
     walk(root)
 }
 
+/// What an Apple USB device says about itself. The registry node carries the ECID, which
+/// is the same number macOS keys its per-device record by; that record is where the model
+/// identifier, the device's own serial and the last-connected time come from. A record is
+/// used only when the ECID matches exactly. Nothing is inferred from the USB serial.
+fn apple_device(n: &Value, _vid: i64) -> Option<AppleDevice> {
+    let ecid = i(n, "UsbAppleDeviceECID").filter(|e| *e > 0)?;
+    let key = format!("{:016X}", ecid as u64);
+    let mut out = AppleDevice {
+        ecid: Some(key.clone()),
+        usb_release: bcd_label(i(n, "bcdDevice")),
+        usb_spec: bcd_label(i(n, "bcdUSB")),
+        configurations: i(n, "bNumConfigurations"),
+        configuration: i(n, "kUSBCurrentConfiguration"),
+        ..Default::default()
+    };
+
+    if let Some(rec) = ipod_record(&key) {
+        out.fill_from(&rec);
+        out.marketing_name = out.product_type.as_deref().and_then(marketing_name);
+    }
+
+    // A device with a registry node but no matching record still has readings worth
+    // showing; anything the record would have supplied stays absent.
+    Some(out)
+}
+
+impl AppleDevice {
+    /// Copies the fields a per-device record holds. Only called with a record matched to
+    /// this device's own ECID, never with one found some other way.
+    fn fill_from(&mut self, rec: &Value) {
+        let txt = |k: &str| {
+            let v = s(rec, k);
+            (!v.is_empty()).then_some(v)
+        };
+        self.product_type = txt("Product Type");
+        self.serial_number = txt("Serial Number");
+        self.imei = txt("IMEI");
+        self.imei2 = txt("IMEI2");
+        self.meid = txt("MEID");
+        // Older records keep the version under a different key than newer ones.
+        self.firmware_version = txt("Firmware Version String").or_else(|| txt("Software Version"));
+        self.build_version = txt("Build Version");
+        self.region_info = txt("Region Info");
+        self.use_count = i(rec, "Use Count");
+        // `Connected` is the only time a record holds, and it is a history entry: the
+        // last time macOS recorded this device. Nothing newer exists here.
+        self.connected_at_ms = get(rec, "Connected")
+            .and_then(|d| d.as_date())
+            .map(SystemTime::from)
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as i64);
+    }
+}
+
+/// "1.20" style version from a USB BCD number: 0x0120 is 1.20, 0x0200 is 2.00.
+fn bcd_label(v: Option<i64>) -> Option<String> {
+    let v = v.filter(|v| *v > 0)?;
+    Some(format!("{}.{:02x}", v >> 8, v & 0xff))
+}
+
+/// The per-device record macOS keeps for a connected Apple device, keyed by the
+/// 16-hex ECID. Only ever read, never written, and only when the file is there.
+fn ipod_record(ecid_hex: &str) -> Option<Value> {
+    ipod_record_in(&ipod_plist_path(), ecid_hex)
+}
+
+fn ipod_plist_path() -> String {
+    let home = std::env::var("HOME").unwrap_or_default();
+    format!("{}/Library/Preferences/com.apple.iPod.plist", home)
+}
+
+/// The same read, from a named file: so the match can be tested without depending on
+/// whatever this Mac currently has plugged in.
+fn ipod_record_in(path: &str, ecid_hex: &str) -> Option<Value> {
+    let bytes = std::fs::read(path).ok()?;
+    let root = Value::from_reader(Cursor::new(bytes)).ok()?;
+    let devs = get(&root, "Devices")?;
+    get(devs, ecid_hex).cloned()
+}
+
+/// Resolves a niche model identifier like "iPhone18,2" to the marketing name this Mac
+/// already knows locally, from the CoreSimulator device-type bundles. Returns `None`
+/// when the table has no entry, so the raw identifier is shown instead.
+fn marketing_name(product_type: &str) -> Option<String> {
+    let dir = "/Library/Developer/CoreSimulator/Profiles/DeviceTypes";
+    let entries = std::fs::read_dir(dir).ok()?;
+    for e in entries.flatten() {
+        let path = e.path().join("Contents/Resources/capabilities.plist");
+        let Ok(bytes) = std::fs::read(&path) else { continue };
+        let Ok(pl) = Value::from_reader(Cursor::new(bytes)) else { continue };
+        let Some(caps) = get(&pl, "capabilities") else { continue };
+        if s(caps, "modelIdentifier") != product_type {
+            continue;
+        }
+        // The bundle's own name is the marketing name; the plist carries it too.
+        let name = s(caps, "marketing-name");
+        if !name.is_empty() {
+            return Some(name);
+        }
+    }
+    None
+}
+
 /// A fixed example for looking at the window without anything plugged in.
 pub fn demo_snapshot() -> Snapshot {
     let dev = |name: &str, vendor: &str, kind: &str, link: &str, offered: Option<f64>, state: &str| Device {
@@ -1845,5 +2006,82 @@ pub fn demo_snapshot() -> Snapshot {
         demo: true,
         network: Some(demo_network()),
         taken_at_ms: 0,
+    }
+}
+
+#[cfg(test)]
+mod apple_tests {
+    use super::*;
+
+    fn record(entries: &[(&str, plist::Value)]) -> plist::Value {
+        let mut d = plist::Dictionary::new();
+        for (k, v) in entries {
+            d.insert((*k).to_string(), v.clone());
+        }
+        plist::Value::Dictionary(d)
+    }
+
+    #[test]
+    fn a_record_is_used_only_when_its_ecid_matches_exactly() {
+        let rec = record(&[
+            ("Product Type", plist::Value::String("iPhone18,2".into())),
+            ("Serial Number", plist::Value::String("K4CJYJ76MD".into())),
+            ("IMEI", plist::Value::String("351046979364237".into())),
+            ("Firmware Version String", plist::Value::String("27.3".into())),
+            ("Build Version", plist::Value::String("24C5049f".into())),
+            ("Region Info", plist::Value::String("LL/A".into())),
+            ("Use Count", plist::Value::Integer(224.into())),
+            ("Connected", plist::Value::Date(
+                plist::Date::from_xml_format("2026-12-29T06:55:00Z").unwrap(),
+            )),
+        ]);
+        let mut root = plist::Dictionary::new();
+        let mut devs = plist::Dictionary::new();
+        devs.insert("001A35263640401C".into(), rec);
+        root.insert("Devices".into(), plist::Value::Dictionary(devs));
+        let path = std::env::temp_dir().join(format!("pm-ipod-{}.plist", std::process::id()));
+        plist::to_file_xml(&path, &plist::Value::Dictionary(root)).unwrap();
+
+        // The live device's own ECID finds its record.
+        let hit = ipod_record_in(path.to_str().unwrap(), "001A35263640401C").expect("record");
+        let mut a = AppleDevice::default();
+        a.fill_from(&hit);
+        assert_eq!(a.product_type.as_deref(), Some("iPhone18,2"));
+        assert_eq!(a.serial_number.as_deref(), Some("K4CJYJ76MD"));
+        assert_eq!(a.imei.as_deref(), Some("351046979364237"));
+        assert_eq!(a.firmware_version.as_deref(), Some("27.3"));
+        assert_eq!(a.build_version.as_deref(), Some("24C5049f"));
+        assert_eq!(a.region_info.as_deref(), Some("LL/A"));
+        assert_eq!(a.use_count, Some(224));
+        // The plist's one time is a history entry, so it is the last connection.
+        assert_eq!(a.connected_at_ms, Some(1798527300000));
+
+        // A neighbour's ECID must not pick up somebody else's identity.
+        assert!(ipod_record_in(path.to_str().unwrap(), "00096C8136E9801E").is_none());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_device_with_no_record_keeps_its_registry_readings_and_invents_nothing() {
+        let mut root = plist::Dictionary::new();
+        root.insert("Devices".into(), plist::Value::Dictionary(plist::Dictionary::new()));
+        let path = std::env::temp_dir().join(format!("pm-ipod-empty-{}.plist", std::process::id()));
+        plist::to_file_xml(&path, &plist::Value::Dictionary(root)).unwrap();
+        assert!(ipod_record_in(path.to_str().unwrap(), "001A35263640401C").is_none());
+        let _ = std::fs::remove_file(&path);
+
+        // A missing file is not an error either.
+        assert!(ipod_record_in("/nonexistent/ipod.plist", "001A35263640401C").is_none());
+    }
+
+    #[test]
+    fn a_model_identifier_resolves_locally_or_stays_raw() {
+        // The local table is only present with Xcode installed. When it is, a known
+        // identifier resolves; when it is not, nothing is invented.
+        match marketing_name("iPhone18,2") {
+            Some(n) => assert_eq!(n, "iPhone 17 Pro Max"),
+            None => eprintln!("no CoreSimulator device table on this machine; skipped"),
+        }
+        assert_eq!(marketing_name("NoSuchDevice9,9"), None);
     }
 }

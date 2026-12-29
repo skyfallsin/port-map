@@ -114,6 +114,9 @@ function bottleneck(d, ceil) {
 function deviceRow(d, port, where, role, maxBps) {
   const ceil = maxBps != null ? maxBps : (port ? maxBpsOfPort(port) : 0);
   const speed = (d.link_bps > 0 && ceil > 0) ? { got: d.link_bps, max: ceil, why: bottleneck(d, ceil) } : null;
+  // The network interfaces this device presents are its own children: the device is
+  // what offers them, so they hang off its row instead of floating beside it.
+  const ifaces = (d.interfaces || []).map((i) => netRow(i, ""));
   return node({
     icon: ICONS[d.kind] ? d.kind : "device",
     role: role || "twig",
@@ -126,7 +129,10 @@ function deviceRow(d, port, where, role, maxBps) {
     power: powerOf(d, port),
     battery: batteryOf(d),
     raw: { device: d, where: where || "" },
-  }, (d.children || []).map((c) => deviceRow(c, null, "", "twig", d.link_bps || ceil)));
+  }, [
+    ...(d.children || []).map((c) => deviceRow(c, null, "", "twig", d.link_bps || ceil)),
+    ...ifaces,
+  ]);
 }
 
 function macBat(b) {
@@ -240,7 +246,14 @@ function buildNested(snap) {
     link: source.link === "Thunderbolt" ? "Thunderbolt" : source.link || "",
     power: { w: feed.power_in.watts, sub: "to Mac", frac: 1, solid: true },
     battery: null,
-  }, [macNode(feed), ...(source.children || []).map((c) => deviceRow(c, null, "On the display's rear port", "twig", pathBps)), ...feed.devices.slice(1).map((d) => deviceRow(d, null, "", "twig", pathBps))]);
+  }, [
+    // What the display itself offers comes first, before the Mac it is powering: an
+    // interface the display presents is the display's, not something behind it.
+    ...(source.interfaces || []).map((i) => netRow(i, "")),
+    macNode(feed),
+    ...(source.children || []).map((c) => deviceRow(c, null, "On the display's rear port", "twig", pathBps)),
+    ...feed.devices.slice(1).map((d) => deviceRow(d, null, "", "twig", pathBps)),
+  ]);
 
   return [node({ icon: "wall", role: "trunk", state: "powered", quiet: true, name: "Wall outlet", detail: "Assumed. This Mac can't see power cords." }, [sourceNode])];
 }
@@ -273,6 +286,59 @@ const section = (title, kvs) => { const c = kvs.filter(Boolean); return c.length
 const stateWord = { charging: "Charging", holding: "Holding", draining: "Draining", full: "Full", supplying: "Supplying", powered: "Powered", on_battery: "On battery" };
 const colourOf = (st) => (st === "draining" ? "red" : st === "charging" || st === "full" ? "green" : null);
 
+// What an Apple device says about itself, from its registry node and the per-device
+// record macOS keeps under its ECID. The record is a connect history, so the one time it
+// holds is labelled as the last connection, never as now.
+function appleDetail(d) {
+  const a = (d.detail || {}).apple;
+  if (!a) return null;
+  // The registry alone gives a USB version, which the Device section already implies.
+  // Only a record matched to this device's own ECID has an identity worth its own section.
+  if (!a.serial_number && !a.product_type) return null;
+  const model = a.marketing_name || a.product_type;
+  return section("Apple device", [
+    kv("Model", model),
+    kv("Identifier", a.marketing_name && a.product_type ? a.product_type : null, { copy: true }),
+    kv("Device serial", a.serial_number, { copy: true }),
+    kv("IMEI", a.imei, { copy: true }),
+    kv("IMEI 2", a.imei2, { copy: true }),
+    kv("MEID", a.meid, { copy: true }),
+    kv("iOS version", a.firmware_version),
+    kv("Build", a.build_version, { copy: true }),
+    kv("Region", a.region_info),
+    kv("Last connected", a.connected_at_ms != null ? new Date(a.connected_at_ms).toLocaleString() : null),
+    kv("Times seen", a.use_count != null ? String(a.use_count) : null),
+    kv("USB release", a.usb_release),
+    kv("USB spec", a.usb_spec),
+    kv("Configurations", a.configurations != null ? (a.configuration != null ? `${a.configuration} of ${a.configurations} in use` : String(a.configurations)) : null),
+  ]);
+}
+
+// The network interfaces a device presents, as their own sections, so a phone's USB
+// Ethernet gadgets are readable in its detail panel as well as its row.
+function deviceNetDetail(d) {
+  const list = d.interfaces || [];
+  if (!list.length) return [];
+  const secs = [];
+  for (const i of list) {
+    const l = netLink(i);
+    secs.push(section(`Network \u00b7 ${i.iface}`, [
+      kv("Interface", i.iface, { copy: true }),
+      kv("Service", i.service),
+      kv("Address", i.mac, { copy: true }),
+      kv("IPv4", (i.ipv4 || []).join(", ") || null, { copy: true }),
+      kv("IPv6", (i.ipv6 || []).join(", ") || null, { copy: true }),
+      kv("Link", l.link),
+      kv("Duplex", i.duplex ? `${i.duplex} duplex` : null),
+      kv("Port can do", i.max_mbps ? bpsLabel(i.max_mbps * 1e6) : null),
+      kv("Driver", i.driver),
+      i.traffic && kv("Received", BYTE_RATE(i.traffic.rx_bps)),
+      i.traffic && kv("Sent", BYTE_RATE(i.traffic.tx_bps)),
+    ]));
+  }
+  return secs;
+}
+
 function deviceDetailBlocks(d, where, speed) {
   const det = d.detail || {};
   const b = d.battery;
@@ -294,6 +360,7 @@ function deviceDetailBlocks(d, where, speed) {
         : kv("Link speed", det.speed || d.link),
       kv("Fastest seen", d.seen_max_bps ? bpsLabel(d.seen_max_bps) : null),
     ]),
+    appleDetail(d),
     section("Power", [
       kv("Port offers", d.offered_w != null ? watts(d.offered_w) : null),
       kv("Negotiated", b && b.negotiated_w != null ? watts(b.negotiated_w) : null),
@@ -314,6 +381,7 @@ function deviceDetailBlocks(d, where, speed) {
       kv("Mount point", det.storage.mount, { copy: true, open: det.storage.mount }),
       kv("Disk", det.storage.node, { copy: true }),
     ]),
+    ...deviceNetDetail(d),
     chipOf(d) && { type: "pnote", props: { title: "USB debugging", text: "Port Map can read this device's battery and model over USB, but only after you turn on USB debugging. On an Android phone, enable Developer options and then USB debugging; on a Meta Quest, enable Developer Mode. Until then its details stay limited." }, children: [] },
     speed && speed.why && { type: "pnote", props: { title: "Link limit", text: `This device has negotiated ${bpsLabel(d.seen_max_bps)} before, but only got ${bpsLabel(d.link_bps)} here. That points at the cable or the port it is running through, not the device.` }, children: [] },
   ];
@@ -385,14 +453,21 @@ function netRow(i, where) {
   // A VPN's tunnel name is both its sub and its interface; say it once. And when the
   // row's own name is the BSD name, printing it again in the detail says nothing.
   const parts = [i.sub, (i.ipv4 || [])[0], i.iface && i.iface !== i.name ? i.iface : null].filter(Boolean);
-  const detail = parts.filter((p, n) => parts.indexOf(p) === n).join(" \u00b7 ");
   const up = i.state === "active" || i.connected;
+  // An interface drawn under the device that presents it is named after the device
+  // again otherwise, which says nothing. Its own link is what it has to offer, so the
+  // row says Ethernet for a wired one and what it is for the rest.
+  const own = i.attached ? (i.kind === "ethernet" ? "Ethernet" : i.kind === "wifi" ? "Wi-Fi" : i.name) : i.name;
+  // The BSD name belongs on the row that has no other identifier of its own; under a
+  // device it is the one thing that names the interface, so it stays in the detail.
+  const detailParts = i.attached ? [i.iface, (i.ipv4 || [])[0], i.sub].filter(Boolean) : parts;
+  const detail = detailParts.filter((p, n) => detailParts.indexOf(p) === n).join(" \u00b7 ");
   return node({
     icon: i.icon || "ethernet",
     role: i.role || "twig",
     quiet: !!i.quiet,
     group: i.group,
-    name: i.name,
+    name: own,
     detail,
     link: l.link,
     speed: l.speed,
@@ -407,15 +482,26 @@ function netRow(i, where) {
   });
 }
 
+// An interface that holds no address and has moved no traffic tells a person nothing:
+// it is a leftover the system keeps, not a link this Mac is using. Zero traffic is a
+// reading; counters macOS did not report are not the same as silence, so those stay.
+function netWorthShowing(i) {
+  // An interface the app draws under the device that presents it is not drawn again here.
+  if (i.attached) return false;
+  if ((i.ipv4 || []).length || (i.ipv6 || []).length) return true;
+  if (i.wifi) return true;
+  const t = i.traffic;
+  if (!t) return true;
+  return (t.rx_bps || 0) > 0 || (t.tx_bps || 0) > 0;
+}
+
 // What macOS knows about the network, as rows. Wi-Fi, wired Ethernet, VPNs and
 // port-less interfaces are kept as separate groups, and nothing here invents a port.
 function buildNetwork(net) {
   if (!net || !net.groups) return [];
   const out = [];
   const make = (g) => {
-    // A saved network service whose interface does not exist right now is a leftover
-    // configuration, not something the Mac has, so it is not shown.
-    const all = (g.interfaces || []).map((i) => netRow(i, g.title || ""));
+    const all = (g.interfaces || []).filter(netWorthShowing).map((i) => netRow(i, g.title || ""));
     if (!all.length) return;
     out.push(node({
       icon: g.icon || "ethernet", role: "limb", state: "none", quiet: true,
@@ -478,7 +564,11 @@ function netDetailBlocks(i, where) {
     ]),
     i.peers != null && { type: "pnote", props: { title: "Peers", text: `${i.peers} address${i.peers === 1 ? " is" : "es are"} in macOS's neighbour table on this interface. That is what macOS already knows; it does not mean any of them answered.` }, children: [] },
   ];
-  return { type: "ppanel", props: { icon: i.icon || "ethernet", name: i.name, sub, state: i.state === "active" || i.connected ? "on" : "none", status, hasBattery: false }, children: secs.filter(Boolean) };
+  // The drawer says the same name the row does. Under a device that name is what the
+  // interface is; the device it belongs to goes in the sub line.
+  const title = i.attached ? (i.kind === "ethernet" ? "Ethernet" : i.name) : i.name;
+  const subt = i.attached ? [i.name, i.iface].filter(Boolean).join(" \u00b7 ") : sub;
+  return { type: "ppanel", props: { icon: i.icon || "ethernet", name: title, sub: subt, state: i.state === "active" || i.connected ? "on" : "none", status, hasBattery: false }, children: secs.filter(Boolean) };
 }
 
 // Everything the app and the studio adapter both need.

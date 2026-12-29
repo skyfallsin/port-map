@@ -57,6 +57,65 @@
             {
               "type": "prow",
               "props": {
+                "icon": "ethernet",
+                "role": "twig",
+                "quiet": false,
+                "group": "netwired",
+                "name": "Ethernet",
+                "detail": "anri0",
+                "link": "Link up",
+                "speed": null,
+                "lsub": "up to 10 Gb/s",
+                "traffic": {
+                  "rx": "495 B/s",
+                  "tx": "443 B/s"
+                },
+                "state": "on",
+                "stateWord": "Link up",
+                "chip": "",
+                "raw": {
+                  "net": {
+                    "iface": "anri0",
+                    "kind": "ethernet",
+                    "state": "active",
+                    "state_word": "Link up",
+                    "name": "Studio Display",
+                    "port": "USB-C 1",
+                    "attached": true,
+                    "icon": "ethernet",
+                    "group": "netwired",
+                    "runs_through": "USB-C 1",
+                    "driver": "com.apple.driver.usb.cdc.ncm",
+                    "product": "Studio Display",
+                    "vid": 1452,
+                    "pid": 4372,
+                    "carrier": true,
+                    "max_mbps": 10000,
+                    "traffic": {
+                      "rx_bps": 495.0649164689083,
+                      "tx_bps": 443.0895971545872
+                    }
+                  },
+                  "where": ""
+                },
+                "depth": 2,
+                "guides": [
+                  {
+                    "kind": "blank"
+                  },
+                  {
+                    "kind": "mid",
+                    "w": 1
+                  }
+                ],
+                "collapsible": false,
+                "collapsed": false
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
                 "icon": "laptop",
                 "role": "trunk",
                 "state": "full",
@@ -88,7 +147,7 @@
                         "minutes_remaining": null,
                         "cycle_count": 929,
                         "health_pct": 82,
-                        "full_mah": 7068,
+                        "full_mah": 7062,
                         "design_mah": 8579,
                         "temp_c": null,
                         "condition": "Normal"
@@ -102,7 +161,7 @@
                       "minutes_remaining": null,
                       "cycle_count": 929,
                       "health_pct": 82,
-                      "full_mah": 7068,
+                      "full_mah": 7062,
                       "design_mah": 8579,
                       "temp_c": null,
                       "condition": "Normal"
@@ -144,10 +203,10 @@
                   "why": null
                 },
                 "power": {
-                  "w": 0.886,
+                  "w": 0.838,
                   "max": 15,
                   "sub": "of 15 W",
-                  "frac": 0.05906666666666667
+                  "frac": 0.05586666666666666
                 },
                 "battery": {
                   "percent": 100,
@@ -267,7 +326,7 @@
                 "detail": "Pradeep’s Magic Keyboard",
                 "link": "Bluetooth",
                 "battery": {
-                  "percent": 96,
+                  "percent": 94,
                   "label": ""
                 },
                 "raw": {
@@ -283,7 +342,7 @@
                       "vendor_id": "0x004C"
                     },
                     "battery": {
-                      "percent": 96
+                      "percent": 94
                     }
                   }
                 },
@@ -318,7 +377,7 @@
                 "detail": "Pradeep’s Magic Trackpad",
                 "link": "Bluetooth",
                 "battery": {
-                  "percent": 85,
+                  "percent": 84,
                   "label": ""
                 },
                 "raw": {
@@ -334,7 +393,7 @@
                       "vendor_id": "0x004C"
                     },
                     "battery": {
-                      "percent": 85
+                      "percent": 84
                     }
                   }
                 },
@@ -397,12 +456,12 @@
                 "group": "netwifi",
                 "name": "Wi-Fi",
                 "detail": "supermonkeys22 · 192.168.4.109 · en0",
-                "link": "468 Mb/s",
+                "link": "390 Mb/s",
                 "speed": null,
-                "lsub": "5 GHz · 802.11ac · ch 64 · 80 MHz",
+                "lsub": "5 GHz · ch 64",
                 "traffic": {
-                  "rx": "1.2 MB/s",
-                  "tx": "4.6 kB/s"
+                  "rx": "1.8 MB/s",
+                  "tx": "24.7 kB/s"
                 },
                 "state": "on",
                 "stateWord": "Default route",
@@ -427,115 +486,22 @@
                     "service": "Wi-Fi",
                     "wifi": {
                       "ssid": "supermonkeys22",
-                      "rate_mbps": 468,
+                      "rate_mbps": 390,
                       "band": "5 GHz",
                       "phy": "802.11ac",
                       "channel": 64,
                       "width_mhz": 80,
-                      "mcs": 5,
+                      "mcs": 8,
                       "security": "WPA2 Personal",
-                      "signal_dbm": -63,
+                      "signal_dbm": -61,
                       "noise_dbm": -94
                     },
                     "traffic": {
-                      "rx_bps": 1269814.5758693863,
-                      "tx_bps": 4729.288340366835
+                      "rx_bps": 1934557.7676025506,
+                      "tx_bps": 25339.267548714386
                     }
                   },
                   "where": "Wi-Fi"
-                },
-                "depth": 4,
-                "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "last",
-                    "w": 1
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "prow",
-              "props": {
-                "icon": "ethernet",
-                "role": "limb",
-                "state": "none",
-                "quiet": true,
-                "group": "netwired",
-                "name": "Ethernet",
-                "detail": "Wired interfaces macOS knows about",
-                "link": "",
-                "depth": 3,
-                "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "mid",
-                    "w": 2
-                  }
-                ],
-                "collapsible": true,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "prow",
-              "props": {
-                "icon": "ethernet",
-                "role": "twig",
-                "quiet": false,
-                "group": "netwired",
-                "name": "Studio Display",
-                "detail": "anri0",
-                "link": "Link up",
-                "speed": null,
-                "lsub": "up to 10 Gb/s",
-                "traffic": {
-                  "rx": "500 B/s",
-                  "tx": "445 B/s"
-                },
-                "state": "on",
-                "stateWord": "Link up",
-                "chip": "",
-                "raw": {
-                  "net": {
-                    "iface": "anri0",
-                    "kind": "ethernet",
-                    "state": "active",
-                    "state_word": "Link up",
-                    "name": "Studio Display",
-                    "port": "USB-C 1",
-                    "icon": "ethernet",
-                    "group": "netwired",
-                    "runs_through": "USB-C 1",
-                    "driver": "com.apple.driver.usb.cdc.ncm",
-                    "product": "Studio Display",
-                    "vid": 1452,
-                    "pid": 4372,
-                    "carrier": true,
-                    "max_mbps": 10000,
-                    "traffic": {
-                      "rx_bps": 500.23843911153915,
-                      "tx_bps": 445.0940442488498
-                    }
-                  },
-                  "where": "Ethernet"
                 },
                 "depth": 4,
                 "guides": [
@@ -984,11 +950,11 @@
         {
           "type": "ppanel",
           "props": {
-            "icon": "vpn",
-            "name": "Tailscale",
-            "sub": "VPNs · utun6",
+            "icon": "ethernet",
+            "name": "Ethernet",
+            "sub": "Studio Display · anri0",
             "state": "on",
-            "status": "Connected",
+            "status": "Link up",
             "hasBattery": false
           },
           "children": [
@@ -1002,7 +968,7 @@
                   "type": "pkv",
                   "props": {
                     "label": "BSD name",
-                    "value": "utun6",
+                    "value": "anri0",
                     "copy": true,
                     "open": null
                   },
@@ -1011,29 +977,9 @@
                 {
                   "type": "pkv",
                   "props": {
-                    "label": "Service",
-                    "value": "Tailscale",
+                    "label": "Runs through",
+                    "value": "USB-C 1",
                     "copy": false,
-                    "open": null
-                  },
-                  "children": []
-                },
-                {
-                  "type": "pkv",
-                  "props": {
-                    "label": "IPv4",
-                    "value": "100.72.97.27",
-                    "copy": true,
-                    "open": null
-                  },
-                  "children": []
-                },
-                {
-                  "type": "pkv",
-                  "props": {
-                    "label": "IPv6",
-                    "value": "fd7a:115c:a1e0::8201:6130",
-                    "copy": true,
                     "open": null
                   },
                   "children": []
@@ -1053,6 +999,54 @@
             {
               "type": "psection",
               "props": {
+                "title": "Link"
+              },
+              "children": [
+                {
+                  "type": "pkv",
+                  "props": {
+                    "label": "Link state",
+                    "value": "Carrier present",
+                    "copy": false,
+                    "open": null
+                  },
+                  "children": []
+                },
+                {
+                  "type": "pkv",
+                  "props": {
+                    "label": "Negotiated",
+                    "value": "Not reported",
+                    "copy": false,
+                    "open": null
+                  },
+                  "children": []
+                },
+                {
+                  "type": "pkv",
+                  "props": {
+                    "label": "Port can do",
+                    "value": "10 Gb/s",
+                    "copy": false,
+                    "open": null
+                  },
+                  "children": []
+                },
+                {
+                  "type": "pkv",
+                  "props": {
+                    "label": "Driver",
+                    "value": "com.apple.driver.usb.cdc.ncm",
+                    "copy": false,
+                    "open": null
+                  },
+                  "children": []
+                }
+              ]
+            },
+            {
+              "type": "psection",
+              "props": {
                 "title": "Traffic observed"
               },
               "children": [
@@ -1060,7 +1054,7 @@
                   "type": "pkv",
                   "props": {
                     "label": "Received",
-                    "value": "0 B/s",
+                    "value": "495 B/s",
                     "copy": false,
                     "open": null
                   },
@@ -1070,7 +1064,7 @@
                   "type": "pkv",
                   "props": {
                     "label": "Sent",
-                    "value": "0 B/s",
+                    "value": "443 B/s",
                     "copy": false,
                     "open": null
                   },
