@@ -12,9 +12,16 @@ import {
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
 function openDrawer(r) {
-  const block = r.raw.net
-    ? netDetailBlocks(r.raw.net, r.raw.where || "")
-    : r.raw.mac ? macDetailBlocks(r.raw.mac) : deviceDetailBlocks(r.raw.device, r.raw.where, r.speed);
+  // A group row carries no detail of its own; only a row that is itself one thing opens
+  // a panel. Clicking a group toggles it instead, so nothing here can throw on a row
+  // that has nothing to describe.
+  const raw = r.raw || {};
+  const block = raw.net
+    ? netDetailBlocks(raw.net, raw.where || "")
+    : raw.mac ? macDetailBlocks(raw.mac)
+    : raw.device ? deviceDetailBlocks(raw.device, raw.where, r.speed)
+    : null;
+  if (!block) return;
   const body = document.querySelector("#drawer .drawer-body");
   body.replaceChildren(renderNode(block, adapter, { data: {} }));
   document.getElementById("drawer").hidden = false;

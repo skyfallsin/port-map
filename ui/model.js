@@ -246,6 +246,8 @@ function buildNested(snap) {
     link: source.link === "Thunderbolt" ? "Thunderbolt" : source.link || "",
     power: { w: feed.power_in.watts, sub: "to Mac", frac: 1, solid: true },
     battery: null,
+    // The display is a device like any other, so its row opens its own detail panel.
+    raw: { device: source, where: "" },
   }, [
     // What the display itself offers comes first, before the Mac it is powering: an
     // interface the display presents is the display's, not something behind it.
@@ -357,7 +359,10 @@ function deviceDetailBlocks(d, where, speed) {
       kv("Firmware", det.firmware),
       d.guessed
         ? kv("Link speed", "Unknown until it identifies itself")
-        : kv("Link speed", det.speed || d.link),
+        // The row says the link this Mac negotiated; a USB function's own speed is only
+        // the wire it runs on, and naming it here would contradict the row.
+        : kv("Link speed", d.link_bps > 0 ? (det.speed || d.link) : d.link),
+      d.link_bps === 0 && det.speed ? kv("USB function speed", det.speed) : null,
       kv("Fastest seen", d.seen_max_bps ? bpsLabel(d.seen_max_bps) : null),
     ]),
     appleDetail(d),
