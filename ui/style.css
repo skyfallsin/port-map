@@ -132,6 +132,7 @@ main { flex: 1; }
 
 /* quiet rows (wall, empty ports) */
 /* ----- network table: Interface | Link | Traffic | State ----- */
+.net[hidden] { display: none; }
 .net .prow { grid-template-columns: minmax(0, 1fr) 210px 180px 190px; }
 .netrow .cell.traffic { flex-wrap: wrap; align-items: baseline; gap: 0 8px; align-content: center; }
 .netrow .cell.traffic .pw { font-weight: 550; font-size: var(--font-size-small); color: var(--ink); }

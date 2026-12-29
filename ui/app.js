@@ -67,15 +67,15 @@ function render(snap) {
   }
 }
 
-// The network table sits under the port table and only exists once network facts have
-// been read, so a snapshot without them renders exactly as before.
+// The network table is its own section under the port table, outside the node the port
+// refresh replaces — so redrawing the ports never wipes it. It stays hidden until
+// network facts have been read, which leaves a snapshot without them looking as before.
 function paintNetwork(snap) {
-  const app = document.getElementById("app");
+  const host = document.getElementById("net");
   const net = snap.network;
-  let host = document.getElementById("net");
-  if (!net || !net.groups || !net.groups.length) { if (host) host.remove(); return; }
-  if (!host) { host = el("section", "net"); host.id = "net"; app.append(host); }
+  if (!net || !net.groups || !net.groups.length) { host.hidden = true; host.replaceChildren(); return; }
   host.replaceChildren(renderNode(netTableFor({ network: net }, { collapsed: netCollapsed }), adapter, { data: {} }));
+  host.hidden = false;
 }
 
 async function read() {
