@@ -427,7 +427,7 @@ function netDetailBlocks(i, where) {
   const sub = [where, i.iface].filter(Boolean).join(" \u00b7 ");
   const status = i.connected === false ? "Disconnected" : i.connected === true ? "Connected" : (i.carrier ? "Link up" : i.state === "down" ? "Link down" : "No interface");
   const secs = [
-    section("Interface", [
+    section("Network", [
       kv("BSD name", i.iface, { copy: true }),
       kv("Service", i.service),
       kv("Address", i.mac ? i.mac : null, { copy: true }),

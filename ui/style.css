@@ -131,8 +131,9 @@ main { flex: 1; }
 .cell.battery.endcaret { justify-content: flex-end; }
 
 /* quiet rows (wall, empty ports) */
-/* ----- network table: Interface | Link | Traffic | State ----- */
+/* ----- network table: Network | Link | Traffic | State ----- */
 .net[hidden] { display: none; }
+.net { margin-top: var(--space-6); }
 .net .prow { grid-template-columns: minmax(0, 1fr) 210px 180px 190px; }
 .netrow .cell.traffic { flex-wrap: wrap; align-items: baseline; gap: 0 8px; align-content: center; }
 .netrow .cell.traffic .pw { font-weight: 550; font-size: var(--font-size-small); color: var(--ink); }

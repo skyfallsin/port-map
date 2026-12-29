@@ -73,7 +73,7 @@ function rowEl(r) {
   return row;
 }
 const header = () => { const h = el("div", "prow head"); ["Device", "Link", "Power", "Battery"].forEach((t) => h.append(el("div", "cell", t))); return h; };
-const netHeader = () => { const h = el("div", "prow netrow head"); ["Interface", "Link", "Traffic", "State"].forEach((t) => h.append(el("div", "cell", t))); return h; };
+const netHeader = () => { const h = el("div", "prow netrow head"); ["Network", "Link", "Traffic", "State"].forEach((t) => h.append(el("div", "cell", t))); return h; };
 
 // Traffic is bytes actually seen moving. An interface with no counters stays quiet.
 function cellTraffic(t) {
