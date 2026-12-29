@@ -357,7 +357,7 @@ function netLink(i) {
     return {
       link: `${w.rate_mbps} Mb/s`,
       speed: null,
-      lsub: [w.band, w.phy, w.channel ? `ch ${w.channel}` : "", w.width_mhz ? `${w.width_mhz} MHz` : ""].filter(Boolean).join(" \u00b7 "),
+      lsub: [w.band, w.channel ? `ch ${w.channel}` : ""].filter(Boolean).join(" \u00b7 "),
     };
   }
   if (i.negotiated_mbps) {
