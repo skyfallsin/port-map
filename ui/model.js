@@ -202,6 +202,7 @@ function buildNested(snap) {
         name: label(p), detail: portNuance(p),
       }))));
     }
+    if (snap.disks && snap.disks.length) kids.push(buildStorage(snap.disks));
     if (snap.bluetooth && snap.bluetooth.length) {
       kids.push(node({ icon: "bluetooth", role: "limb", state: "none", name: "Bluetooth", detail: "Wireless", link: "Bluetooth" },
         snap.bluetooth.map((bt) => {
@@ -455,18 +456,24 @@ function netLink(i) {
 
 function netRow(i, where) {
   const l = netLink(i);
-  // A VPN's tunnel name is both its sub and its interface; say it once. And when the
-  // row's own name is the BSD name, printing it again in the detail says nothing.
-  const parts = [i.sub, (i.ipv4 || [])[0], i.iface && i.iface !== i.name ? i.iface : null].filter(Boolean);
+  const isWifi = i.kind === "wifi" || !!i.wifi;
+  const ssid = (i.wifi && i.wifi.ssid) || i.sub || "";
   const up = i.state === "active" || i.connected;
   // An interface drawn under the device that presents it is named after the device
   // again otherwise, which says nothing. Its own link is what it has to offer, so the
-  // row says Ethernet for a wired one and what it is for the rest.
-  const own = i.attached ? (i.kind === "ethernet" ? "Ethernet" : i.kind === "wifi" ? "Wi-Fi" : i.name) : i.name;
+  // row says Ethernet for a wired one and what it is for the rest. A Wi-Fi row that is
+  // the Mac's own radio is named by the network it joined, since that is what a person
+  // looks for; the band and channel live beside the link speed.
+  const own = i.attached
+    ? (i.kind === "ethernet" ? "Ethernet" : isWifi ? "Wi-Fi" : i.name)
+    : (isWifi && ssid ? ssid : i.name);
   // The BSD name belongs on the row that has no other identifier of its own; under a
-  // device it is the one thing that names the interface, so it stays in the detail.
-  const detailParts = i.attached ? [i.iface, (i.ipv4 || [])[0], i.sub].filter(Boolean) : parts;
-  const detail = detailParts.filter((p, n) => detailParts.indexOf(p) === n).join(" \u00b7 ");
+  // device it is the one thing that names the interface, so it stays in the detail. A
+  // Wi-Fi row that took the network as its name drops it from the detail.
+  const detailParts = i.attached
+    ? [i.iface, (i.ipv4 || [])[0], i.sub]
+    : [isWifi && ssid ? null : i.sub, (i.ipv4 || [])[0], i.iface && i.iface !== own ? i.iface : null];
+  const detail = detailParts.filter(Boolean).filter((p, n, a) => a.indexOf(p) === n).join(" \u00b7 ");
   return node({
     icon: i.icon || "ethernet",
     role: i.role || "twig",
@@ -500,16 +507,74 @@ function netWorthShowing(i) {
   return (t.rx_bps || 0) > 0 || (t.tx_bps || 0) > 0;
 }
 
+// Bytes to a decimal size the way diskutil counts (1 TB = 1e12 bytes), trimmed.
+function fmtSize(bytes) {
+  const b = bytes || 0;
+  const trim = (n) => (n >= 100 ? Math.round(n) : n.toFixed(n >= 10 ? 0 : 1)).toString().replace(/\.0$/, "");
+  if (b >= 1e12) return `${trim(b / 1e12)} TB`;
+  if (b >= 1e9) return `${trim(b / 1e9)} GB`;
+  if (b >= 1e6) return `${trim(b / 1e6)} MB`;
+  return `${b} B`;
+}
+
+function diskDetail(d) {
+  const parts = [];
+  parts.push(d.internal ? "Internal" : "External");
+  if (d.solid_state) parts.push("SSD");
+  // Show the hardware model only when the row is named after a volume, not the model.
+  if (d.model && d.name !== d.model) parts.push(d.model);
+  return parts.join(" \u00b7 ");
+}
+
+// The Mac's real physical disks, as one group under the Mac. The heading carries the
+// combined capacity; each disk is a row whose value column is its own capacity. Only
+// real whole disks reach here — the scan drops synthesized APFS containers.
+function buildStorage(disks) {
+  const total = disks.reduce((s, d) => s + (d.size || 0), 0);
+  return node({
+    icon: "storage", role: "limb", state: "none", group: "storage",
+    name: "Storage", detail: `${disks.length} ${disks.length === 1 ? "disk" : "disks"}`,
+    value: fmtSize(total),
+  }, disks.map((d) => node({
+    icon: "storage", role: "twig", state: "none",
+    name: d.name || d.model || d.node,
+    detail: diskDetail(d),
+    link: d.bus || "",
+    value: fmtSize(d.size),
+    raw: { disk: d },
+  })));
+}
+
+// What one disk shows in the detail drawer.
+function diskDetailBlocks(d) {
+  return {
+    type: "ppanel",
+    props: { icon: "storage", name: d.name || d.model || d.node, sub: diskDetail(d) },
+    children: [section("Disk", [
+      kv("Capacity", fmtSize(d.size), { copy: true }),
+      kv("Media", d.model, { copy: true }),
+      kv("Location", d.internal ? "Internal" : "External"),
+      kv("Bus", d.bus),
+      kv("Type", d.solid_state ? "Solid state" : "Rotational"),
+      kv("Device", `/dev/${d.node}`, { copy: true }),
+    ])].filter(Boolean),
+  };
+}
+
 // What macOS knows about the network, as rows. Wi-Fi, wired Ethernet, VPNs and
 // port-less interfaces are kept as separate groups, and nothing here invents a port.
 function buildNetwork(net) {
   if (!net || !net.groups) return [];
   const out = [];
   const make = (g) => {
-    const all = (g.interfaces || []).filter(netWorthShowing).map((i) => netRow(i, g.title || ""));
+    const shown = (g.interfaces || []).filter(netWorthShowing);
+    const all = shown.map((i) => netRow(i, g.title || ""));
     if (!all.length) return;
+    // A group heading is muted only when nothing in it is live. Wi-Fi and VPNs that
+    // carry an active connection read as plainly as the device groups above them.
+    const live = shown.some((i) => i.state === "active" || i.connected);
     out.push(node({
-      icon: g.icon || "ethernet", role: "limb", state: "none", quiet: true,
+      icon: g.icon || "ethernet", role: "limb", state: live ? "on" : "none", quiet: !live,
       group: g.group, name: g.title, detail: g.sub || "",
       link: g.link || "",
     }, all));
@@ -583,6 +648,7 @@ export {
   portIcon, portCaps, portNuance, buildNested, WEIGHT, flatten,
   kv, section, stateWord, colourOf, deviceDetailBlocks, macDetailBlocks,
   BYTE_RATE, netLink, buildNetwork, netTableFor, netDetailBlocks,
+  fmtSize, buildStorage, diskDetailBlocks,
 };
 
 // The whole screen as one tree: a table of flattened rows. Both the app and the

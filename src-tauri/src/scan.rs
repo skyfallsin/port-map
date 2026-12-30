@@ -33,6 +33,9 @@ pub struct Snapshot {
     /// Network interfaces, read from macOS. Separate from the port tree: nothing
     /// here invents a port assignment.
     pub network: Option<crate::network::Network>,
+    /// Real physical disks on this Mac (internal and external), never the synthesized
+    /// APFS containers or recovery slices. Read by `snapshot_full` only.
+    pub disks: Vec<Disk>,
 }
 
 #[derive(Serialize, Clone, Default, Debug)]
@@ -458,6 +461,86 @@ fn attach_storage(devs: &mut [Device], disks: &HashMap<String, (String, i64)>) {
         }
         attach_storage(&mut d.children, disks);
     }
+}
+
+/// A real physical disk on this Mac: whole-media only, never an APFS synthesized
+/// container or a recovery slice. Capacity and bus come from `diskutil info`; the
+/// name prefers a volume mounted directly on the disk, else the hardware media name.
+#[derive(Serialize, Clone, Default, Debug)]
+pub struct Disk {
+    /// BSD whole-disk node, e.g. "disk0".
+    pub node: String,
+    /// Friendly name: a mounted volume on this disk, else the media name.
+    pub name: String,
+    /// Hardware media name, e.g. "APPLE SSD AP2048Z".
+    pub model: String,
+    /// Capacity in bytes.
+    pub size: i64,
+    pub internal: bool,
+    /// Bus it is on, e.g. "Apple Fabric", "USB", "Thunderbolt".
+    pub bus: String,
+    pub solid_state: bool,
+}
+
+/// The whole-disk node of a partition node, e.g. "disk62s6" -> "disk62". Splitting on
+/// 's' is wrong because "disk" itself contains one, so take the leading run of digits.
+fn whole_disk_of(dev: &str) -> String {
+    let digits: String = dev
+        .trim_start_matches("disk")
+        .chars()
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
+    format!("disk{}", digits)
+}
+
+/// Enumerates the Mac's real physical disks. `diskutil list -plist physical` already
+/// filters out synthesized APFS containers and recovery media; one `diskutil info`
+/// per disk fills capacity, bus and whether it is internal. Reads no file content.
+fn disks_list() -> Vec<Disk> {
+    let Some(list) = run_plist("diskutil", &["list", "-plist", "physical"]) else { return vec![] };
+    let wholes = list
+        .as_dictionary()
+        .and_then(|d| d.get("WholeDisks"))
+        .and_then(|w| w.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let mounts = run_text("mount", &[], Duration::from_secs(3)).unwrap_or_default();
+    let mut out = Vec::new();
+    for node in wholes {
+        let Some(node) = node.as_string() else { continue };
+        let Some(info) = run_plist("diskutil", &["info", "-plist", node]) else { continue };
+        let Some(dict) = info.as_dictionary() else { continue };
+        let gs = |k: &str| dict.get(k).and_then(|x| x.as_string()).unwrap_or("").to_string();
+        let gb = |k: &str| dict.get(k).and_then(|x| x.as_boolean()).unwrap_or(false);
+        let size = dict.get("TotalSize").and_then(|x| x.as_signed_integer()).unwrap_or(0);
+        if size == 0 { continue; }
+        let model = gs("MediaName");
+        // A volume mounted directly on a partition of this disk gives the best name.
+        let vol = mounts.lines().find_map(|l| {
+            let dev = l.strip_prefix("/dev/")?;
+            let (devnode, rest) = dev.split_once(" on ")?;
+            if whole_disk_of(devnode) != node { return None; }
+            let mount = rest.split(" (").next()?.trim();
+            if mount == "/" { return None; }
+            let name = std::path::Path::new(mount).file_name()?.to_str()?.to_string();
+            (!name.is_empty()).then_some(name)
+        });
+        out.push(Disk {
+            node: node.to_string(),
+            name: vol.unwrap_or_else(|| model.clone()),
+            model,
+            size,
+            internal: gb("Internal"),
+            bus: gs("BusProtocol"),
+            solid_state: gb("SolidState"),
+        });
+    }
+    out
+}
+
+/// Public entry for the window's disks command: the demo fixture's disks, or a live read.
+pub fn read_disks(demo: bool) -> Vec<Disk> {
+    if demo { demo_snapshot().disks } else { disks_list() }
 }
 
 pub fn guess_kind(name: &str, vendor: &str, is_hub: bool) -> &'static str {
@@ -1372,6 +1455,18 @@ pub fn device_key(d: &Device) -> Option<String> {
     (d.vid > 0).then(|| format!("usb:{:04x}:{:04x}:{}", d.vid, d.pid, d.serial))
 }
 
+/// The key findings are stored under: the USB key when the device has one, else an
+/// Apple device's ECID. A device with neither cannot be stably annotated.
+pub fn effective_key(d: &Device) -> Option<String> {
+    device_key(d).or_else(|| {
+        d.detail
+            .as_ref()
+            .and_then(|x| x.apple.as_ref())
+            .and_then(|a| a.ecid.clone())
+            .map(|e| format!("ecid:{}", e))
+    })
+}
+
 pub fn memory_path() -> std::path::PathBuf {
     let home = std::env::var("HOME").unwrap_or_default();
     std::path::PathBuf::from(home).join("Library/Application Support/Port Map/devices.json")
@@ -1636,7 +1731,7 @@ pub fn snapshot(demo: bool) -> Snapshot {
     // The port tree alone. Network facts cost several seconds (the airport profiler is
     // slow), so they are read by `snapshot_full` only: a watch that polls every 250 ms
     // must not pay for them.
-    Snapshot { machine, ports, unplaced, bluetooth, demo: false, taken_at_ms, network: None }
+    Snapshot { machine, ports, unplaced, bluetooth, demo: false, taken_at_ms, network: None, disks: Vec::new() }
 }
 
 /// The same scan with the network added. Used by the window, `--json`, and the tools
@@ -1652,6 +1747,11 @@ pub fn snapshot_full(demo: bool) -> Snapshot {
     // scan and cannot show a shape a real machine can never produce.
     crate::network::annotate(&mut net, &mut snap);
     snap.network = Some(net);
+    // Real disks are read here, not in snapshot(): one diskutil info per disk costs
+    // too much for the 250 ms port watch. The demo fixture already carries its own.
+    if !demo {
+        snap.disks = disks_list();
+    }
     snap
 }
 
@@ -2067,6 +2167,10 @@ pub fn demo_snapshot() -> Snapshot {
         demo: true,
         network: Some(demo_network()),
         taken_at_ms: 0,
+        disks: vec![
+            Disk { node: "disk0".into(), name: "APPLE SSD AP2048Z".into(), model: "APPLE SSD AP2048Z".into(), size: 2_001_111_162_880, internal: true, bus: "Apple Fabric".into(), solid_state: true },
+            Disk { node: "disk4".into(), name: "Backup".into(), model: "Samsung T7".into(), size: 2_000_398_934_016, internal: false, bus: "USB".into(), solid_state: true },
+        ],
     }
 }
 

@@ -38,10 +38,66 @@ async fn network() -> Result<serde_json::Value, String> {
     .map_err(|e| e.to_string())
 }
 
+/// Real physical disks. Like the network read, one `diskutil info` per disk is too
+/// slow for the fast port refresh, so the window asks for it on its own slow tick.
+#[tauri::command]
+async fn disks() -> Result<serde_json::Value, String> {
+    let demo = DEMO.load(Ordering::Relaxed);
+    tauri::async_runtime::spawn_blocking(move || {
+        serde_json::to_value(scan::read_disks(demo)).unwrap_or(serde_json::Value::Null)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// A device's findings for the drawer, keyed the same way the MCP tools key them.
+#[tauri::command]
+fn device_findings(usb_id: Option<String>, serial: Option<String>, ecid: Option<String>) -> serde_json::Value {
+    let key = port_map::findings::key_from_parts(usb_id.as_deref(), serial.as_deref(), ecid.as_deref());
+    let store = port_map::findings::Findings::load(&port_map::findings::path());
+    match key.as_deref() {
+        Some(k) => serde_json::json!({ "key": k, "findings": port_map::findings::view(store.get(k)) }),
+        None => serde_json::json!({ "key": serde_json::Value::Null, "findings": port_map::findings::view(None) }),
+    }
+}
+
+/// Record a finding from the drawer. Same store and shape as the MCP write tool.
+#[tauri::command]
+fn record_device_finding(
+    usb_id: Option<String>,
+    serial: Option<String>,
+    ecid: Option<String>,
+    field: Option<String>,
+    value: String,
+    source: Option<String>,
+) -> Result<serde_json::Value, String> {
+    if value.trim().is_empty() {
+        return Err("A finding needs a non-empty value.".to_string());
+    }
+    let key = port_map::findings::key_from_parts(usb_id.as_deref(), serial.as_deref(), ecid.as_deref())
+        .ok_or_else(|| "This device has no stable identity to record a finding against.".to_string())?;
+    let fpath = port_map::findings::path();
+    let mut store = port_map::findings::Findings::load(&fpath);
+    store.record(&key, field.as_deref().unwrap_or("note"), &value, source.as_deref().unwrap_or("you"));
+    store.save(&fpath);
+    Ok(serde_json::json!({ "key": key, "findings": port_map::findings::view(store.get(&key)) }))
+}
+
+/// Drop every finding recorded against one device.
+#[tauri::command]
+fn clear_device_findings(usb_id: Option<String>, serial: Option<String>, ecid: Option<String>) -> Result<serde_json::Value, String> {
+    let key = port_map::findings::key_from_parts(usb_id.as_deref(), serial.as_deref(), ecid.as_deref())
+        .ok_or_else(|| "This device has no stable identity.".to_string())?;
+    let fpath = port_map::findings::path();
+    let mut store = port_map::findings::Findings::load(&fpath);
+    store.clear(&key);
+    store.save(&fpath);
+    Ok(serde_json::json!({ "key": key, "findings": port_map::findings::view(store.get(&key)) }))
+}
+
 /// The MCP server switch as the UI shows it: on/off plus when an agent last used it.
 #[tauri::command]
-fn mcp_state() -> serde_json::Value {
-    port_map::mcp::switch_state()
+fn mcp_state() -> serde_json::Value {    port_map::mcp::switch_state()
 }
 
 /// Turn the MCP server on or off from the top-right control.
@@ -167,6 +223,10 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             snapshot,
             network,
+            disks,
+            device_findings,
+            record_device_finding,
+            clear_device_findings,
             reveal,
             mcp_state,
             mcp_set,

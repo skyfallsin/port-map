@@ -129,6 +129,7 @@ main { flex: 1; }
 .blabel { color: var(--state); font-weight: 550; }
 .bmuted { color: var(--muted); }
 .cell.battery.endcaret { justify-content: flex-end; }
+.cell.battery .caret { margin-left: auto; }
 /* A network row puts its observed traffic in the Power column and its state word in
    the Battery column, so the tree has one row shape. */
 .cell.power .psub, .cell.power .pw { white-space: nowrap; }
@@ -194,3 +195,21 @@ footer { display: grid; gap: 10px; }
 .kv-copy:hover { color: var(--ink); border-color: var(--muted); }
 .kv-open { flex: 0 0 auto; border: 1px solid var(--rule); background: var(--panel); color: var(--muted); font-size: 11px; padding: 2px 8px; border-radius: 5px; cursor: pointer; }
 .kv-open:hover { color: var(--ink); border-color: var(--muted); }
+
+/* Findings: the agent/user note store shown under a device's hardware detail. */
+.findings { margin-top: var(--space-5); border-top: 1px solid var(--rule); padding-top: var(--space-4); }
+.findings-head { font-size: var(--font-size-small); color: var(--muted); font-weight: 600; margin-bottom: var(--space-3); }
+.findings-empty { font-size: var(--font-size-small); color: var(--muted); margin-bottom: var(--space-3); }
+.finding { display: grid; grid-template-columns: 9rem 1fr auto; gap: var(--space-3); align-items: baseline; padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); }
+.finding-field { color: var(--muted); font-size: var(--font-size-small); }
+.finding-value { color: var(--ink); }
+.finding-src { color: var(--muted); font-size: var(--font-size-small); white-space: nowrap; }
+.findings-add { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
+.finding-in { font: inherit; font-size: var(--font-size-small); padding: 6px 9px; border: 1px solid var(--rule); border-radius: 7px; background: var(--paper); color: var(--ink); }
+.finding-in.field { flex: 0 0 9rem; }
+.finding-in.value { flex: 1 1 auto; }
+.finding-in:focus { outline: none; border-color: var(--muted); }
+.finding-add-btn { font: inherit; font-size: var(--font-size-small); padding: 6px 14px; border: 1px solid var(--rule); border-radius: 7px; background: var(--panel); color: var(--ink); cursor: pointer; }
+.finding-add-btn:hover { border-color: var(--muted); }
+.finding-clear { margin-top: var(--space-3); font: inherit; font-size: var(--font-size-small); border: none; background: none; color: var(--muted); cursor: pointer; padding: 0; }
+.finding-clear:hover { color: var(--draining); }

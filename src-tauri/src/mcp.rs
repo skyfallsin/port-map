@@ -1141,6 +1141,28 @@ fn tools() -> Value {
                 },
                 "additionalProperties": false
             }
+        },
+        {
+            "name": "portmap_record_finding",
+            "description": "Record a finding about one device: a named field and its value, kept in a local notes store so it survives restarts and the device being unplugged. This is the only tool that writes; everything else is read-only, and it touches no hardware, volume or setting. The latest write of a field is that field's current value and every write is kept in the device's history with who wrote it and when, so an override never erases the earlier claim. Target the device by its `key` from portmap_devices (works even when the device is not plugged in now), or by a selector (`usb_id` with optional `serial`, or `port`, or `name`) resolved against a fresh scan; if a selector matches more than one device the write is refused and the candidates are returned so you can narrow it. Use fields like `note`, `purpose`, `release_year`, or a corrected `name`; pass `source` so the note says who recorded it.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string",
+                        "description": "The device key from portmap_devices (\"usb:05ac:1114:SERIAL\" or \"ecid:...\"). When given, the finding is recorded against it directly, with no scan, so a device that is not currently plugged in can still be annotated."
+                    },
+                    "usb_id": { "type": "string", "description": "Selector: the device's USB id, e.g. \"2833:5013\". Resolved against a fresh scan." },
+                    "serial": { "type": "string", "description": "Selector: narrow a usb_id that matches more than one device." },
+                    "port": { "type": "string", "description": "Selector: the port a device sits on, e.g. \"USB-C 3\"." },
+                    "name": { "type": "string", "description": "Selector: a substring of the device name." },
+                    "field": { "type": "string", "description": "What the note is about. Defaults to \"note\". Writing the same field again overrides its current value and keeps the old one in history." },
+                    "value": { "type": "string", "description": "The finding itself." },
+                    "source": { "type": "string", "description": "Who is recording it (an agent or model name). Defaults to \"agent\"." }
+                },
+                "required": ["value"],
+                "additionalProperties": false
+            }
         }
     ])
 }
@@ -1198,9 +1220,12 @@ pub fn network_view(net: &crate::network::Network, selector: &str, taken_at_ms: 
 
 /// Flatten the device tree into one row per device, keeping the port it came from.
 fn flat_devices(snap: &scan::Snapshot) -> Vec<Value> {
+    let found = crate::findings::Findings::load(&crate::findings::path());
     let mut out = Vec::new();
-    fn walk(dev: &scan::Device, port: &str, parent: &str, out: &mut Vec<Value>) {
+    fn walk(dev: &scan::Device, port: &str, parent: &str, found: &crate::findings::Findings, out: &mut Vec<Value>) {
         let detail = dev.detail.as_ref();
+        let key = scan::effective_key(dev);
+        let findings = key.as_deref().map(|k| crate::findings::view(found.get(k)));
         out.push(json!({
             "name": dev.name,
             "vendor": dev.vendor,
@@ -1253,21 +1278,139 @@ fn flat_devices(snap: &scan::Snapshot) -> Vec<Value> {
                 // A history entry from the per-device record: the last time macOS saw it.
                 "last_connected_ms": a.connected_at_ms,
             })),
+            // The stable key to record a finding against, and anything agents have
+            // already written about this exact device (current values plus history).
+            "key": key,
+            "findings": findings,
         }));
         for c in &dev.children {
-            walk(c, port, &dev.name, out);
+            walk(c, port, &dev.name, found, out);
         }
     }
     for p in &snap.ports {
         let port = format!("{} {}", p.kind, p.number);
         for d in &p.devices {
-            walk(d, &port, "", &mut out);
+            walk(d, &port, "", &found, &mut out);
         }
     }
     for d in &snap.unplaced {
-        walk(d, "unplaced", "", &mut out);
+        walk(d, "unplaced", "", &found, &mut out);
     }
     out
+}
+
+/// One device as a candidate for a finding: enough to identify it when a selector is
+/// ambiguous, plus the key a note would be recorded against.
+fn candidate(dev: &scan::Device, port: &str) -> Value {
+    let detail = dev.detail.as_ref();
+    json!({
+        "name": dev.name,
+        "port": port,
+        "usb_id": detail.map(|d| d.usb_id.clone()).filter(|s| !s.is_empty()),
+        "serial": detail.map(|d| d.serial.clone()).filter(|s| !s.is_empty()),
+        "key": scan::effective_key(dev),
+    })
+}
+
+/// Record a finding. Target a device by its `key` directly, or by a selector resolved
+/// against a fresh scan. A selector that matches more than one device refuses the write
+/// and returns the candidates. A `key` is taken as given, because a device may be
+/// annotated while unplugged.
+fn record_finding(args: &Value) -> Result<Value, String> {
+    let value = args.get("value").and_then(|v| v.as_str()).unwrap_or("");
+    if value.trim().is_empty() {
+        return Err("portmap_record_finding needs a non-empty `value`.".to_string());
+    }
+    let field = args.get("field").and_then(|v| v.as_str()).unwrap_or("note");
+    let source = args.get("source").and_then(|v| v.as_str()).unwrap_or("agent");
+
+    let key = if let Some(k) = args.get("key").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()) {
+        k.to_string()
+    } else {
+        let usb_id = args.get("usb_id").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty());
+        let serial = args.get("serial").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty());
+        let port_sel = args.get("port").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty());
+        let name_sel = args.get("name").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty());
+        if usb_id.is_none() && port_sel.is_none() && name_sel.is_none() {
+            return Err("portmap_record_finding needs a `key`, or a selector (`usb_id`, `port`, or `name`) to find the device.".to_string());
+        }
+        let norm = |s: &str| s.trim().to_lowercase().replace('-', " ");
+        let snap = scan::snapshot(false);
+
+        let mut matches: Vec<Value> = Vec::new();
+        let mut matched_key: Option<String> = None;
+        #[allow(clippy::too_many_arguments)]
+        fn walk(
+            dev: &scan::Device,
+            port: &str,
+            usb_id: Option<&str>,
+            serial: Option<&str>,
+            port_sel: &Option<&str>,
+            name_sel: Option<&str>,
+            norm: &dyn Fn(&str) -> String,
+            matches: &mut Vec<Value>,
+            matched_key: &mut Option<String>,
+        ) {
+            let detail = dev.detail.as_ref();
+            let mut ok = true;
+            if let Some(id) = usb_id {
+                ok &= detail.map(|d| d.usb_id.eq_ignore_ascii_case(id)).unwrap_or(false);
+            }
+            if let Some(s) = serial {
+                ok &= detail.map(|d| d.serial.eq_ignore_ascii_case(s)).unwrap_or(false);
+            }
+            if let Some(p) = port_sel {
+                let np = norm(port);
+                ok &= np == norm(p) || np.starts_with(&norm(p));
+            }
+            if let Some(n) = name_sel {
+                ok &= dev.name.to_lowercase().contains(&n.to_lowercase());
+            }
+            if ok {
+                matches.push(candidate(dev, port));
+                if let Some(k) = scan::effective_key(dev) {
+                    *matched_key = Some(k);
+                }
+            }
+            for c in &dev.children {
+                walk(c, port, usb_id, serial, port_sel, name_sel, norm, matches, matched_key);
+            }
+        }
+        for p in &snap.ports {
+            let port = format!("{} {}", p.kind, p.number);
+            for d in &p.devices {
+                walk(d, &port, usb_id, serial, &port_sel, name_sel, &norm, &mut matches, &mut matched_key);
+            }
+        }
+        for d in &snap.unplaced {
+            walk(d, "unplaced", usb_id, serial, &port_sel, name_sel, &norm, &mut matches, &mut matched_key);
+        }
+
+        match matches.len() {
+            0 => return Err("No device matches that selector. Read portmap_devices and pass a device's `key`, or a `usb_id`/`port`/`name` that is actually present.".to_string()),
+            1 => matched_key
+                .ok_or_else(|| "That device has no stable identity to record a finding against (no USB id or serial and no Apple ECID).".to_string())?,
+            _ => {
+                return Ok(json!({
+                    "ok": false,
+                    "reason": "ambiguous",
+                    "message": "The selector matched more than one device. Pass one of these keys, or narrow with serial.",
+                    "candidates": matches,
+                }));
+            }
+        }
+    };
+
+    let fpath = crate::findings::path();
+    let mut store = crate::findings::Findings::load(&fpath);
+    let entry = store.record(&key, field, value, source);
+    store.save(&fpath);
+    Ok(json!({
+        "ok": true,
+        "key": key,
+        "recorded": { "field": entry.field, "value": entry.value, "source": entry.source, "at_ms": entry.at_ms },
+        "findings": crate::findings::view(store.get(&key)),
+    }))
 }
 
 /// What this exact device has negotiated before. Matching is by USB id and serial only:
@@ -1731,6 +1874,7 @@ fn run_tool(name: &str, args: &Value) -> Result<Value, String> {
             let memory = scan::Memory::load(&path);
             explain_link_where(&snap, &memory, selector, usb_id, serial)
         }
+        "portmap_record_finding" => record_finding(args),
         other => Err(format!("unknown tool: {other}")),
     }
 }
@@ -1760,7 +1904,7 @@ pub fn handle(msg: &Value) -> Option<Value> {
             "protocolVersion": PROTOCOL,
             "capabilities": { "tools": { "listChanged": false } },
             "serverInfo": { "name": "port-map", "version": "0.1.0" },
-            "instructions": "Read-only view of this Mac's physical ports, the USB devices on each, their link speeds, and power. Call portmap_snapshot for the whole map, portmap_ports for ports only, portmap_devices for a flat device list, portmap_wait_for_change to wait for a device to attach, detach, enumerate or change link speed, portmap_link_history to ask whether this exact device has ever negotiated a faster link on this Mac and when and on which port, or portmap_explain_link to ask why a device is at the link speed it is without guessing at the cable."
+            "instructions": "A view of this Mac's physical ports, the USB devices on each, their link speeds, and power. Reading is read-only: portmap_snapshot for the whole map, portmap_ports for ports only, portmap_devices for a flat device list (each device carries a stable `key` and any `findings` already recorded), portmap_wait_for_change to wait for a device to attach, detach, enumerate or change link speed, portmap_link_history and portmap_explain_link for link speed. portmap_record_finding is the only tool that writes: it records a note about a device in a local store, keyed by that device, so you can add colour the hardware does not report; it still touches no hardware or setting."
         })),
         "ping" => reply(&id, json!({})),
         "tools/list" => reply(&id, json!({ "tools": tools() })),

@@ -4,14 +4,14 @@
     "model": "Mac15,9",
     "model_name": "MacBook Pro",
     "battery": {
-      "percent": 100,
-      "state": "full",
-      "net_w": 0.0,
-      "external": true,
-      "minutes_remaining": null,
-      "cycle_count": 929,
-      "health_pct": 82,
-      "full_mah": 7061,
+      "percent": 48,
+      "state": "on_battery",
+      "net_w": -39.063852,
+      "external": false,
+      "minutes_remaining": 52,
+      "cycle_count": 930,
+      "health_pct": 81,
+      "full_mah": 6942,
       "design_mah": 8579,
       "temp_c": null,
       "condition": "Normal"
@@ -32,11 +32,8 @@
     {
       "kind": "USB-C",
       "number": 1,
-      "connected": true,
-      "transports": [
-        "CC",
-        "CIO"
-      ],
+      "connected": false,
+      "transports": [],
       "transports_supported": [
         "CC",
         "USB2",
@@ -44,139 +41,10 @@
         "CIO",
         "DisplayPort"
       ],
-      "power_in": {
-        "watts": 94.0,
-        "volts": 20.0,
-        "amps": 4.7
-      },
+      "power_in": null,
       "offers_w": 15.0,
       "draw_w": null,
-      "devices": [
-        {
-          "name": "Studio Display",
-          "vendor": "Apple Inc.",
-          "kind": "display",
-          "link": "Thunderbolt",
-          "offered_w": null,
-          "supplies_w": 94.0,
-          "battery": null,
-          "note": null,
-          "guessed": false,
-          "last_known_on_port": null,
-          "state": "supplying",
-          "children": [
-            {
-              "name": "Anker USB-C Hub Device",
-              "vendor": "Anker Innovations Limit",
-              "kind": "hub",
-              "link": "5 Gb/s",
-              "offered_w": 7.5,
-              "supplies_w": null,
-              "battery": null,
-              "note": null,
-              "guessed": false,
-              "last_known_on_port": null,
-              "state": "powered",
-              "children": [
-                {
-                  "name": "USB3.0 Card Reader",
-                  "vendor": "Generic",
-                  "kind": "card",
-                  "link": "5 Gb/s",
-                  "offered_w": null,
-                  "supplies_w": null,
-                  "battery": null,
-                  "note": null,
-                  "guessed": false,
-                  "last_known_on_port": null,
-                  "state": "powered",
-                  "children": [],
-                  "detail": {
-                    "serial": "000000001539",
-                    "usb_id": "05e3:0749",
-                    "firmware": "15.39",
-                    "speed": "5 Gb/s"
-                  },
-                  "link_bps": 5000000000,
-                  "seen_max_bps": 5000000000,
-                  "placement": "single_thunderbolt_port"
-                },
-                {
-                  "name": "MPKmini2",
-                  "vendor": "AKAI",
-                  "kind": "midi",
-                  "link": "12 Mb/s",
-                  "offered_w": null,
-                  "supplies_w": null,
-                  "battery": null,
-                  "note": null,
-                  "guessed": false,
-                  "last_known_on_port": null,
-                  "state": "powered",
-                  "children": [],
-                  "detail": {
-                    "serial": "0001",
-                    "usb_id": "2011:0715",
-                    "firmware": "",
-                    "speed": "12 Mb/s"
-                  },
-                  "link_bps": 12000000,
-                  "seen_max_bps": 12000000,
-                  "placement": "single_thunderbolt_port"
-                }
-              ],
-              "detail": {
-                "serial": "",
-                "usb_id": "2109:0817",
-                "firmware": "a.04",
-                "speed": "5 Gb/s"
-              },
-              "link_bps": 5000000000,
-              "seen_max_bps": 5000000000,
-              "placement": "single_thunderbolt_port"
-            }
-          ],
-          "detail": {
-            "serial": "00008030-000874560EBA802E",
-            "usb_id": "05ac:1114",
-            "firmware": "2.01",
-            "speed": "480 Mb/s",
-            "apple": {
-              "ecid": "000874560EBA802E",
-              "usb_release": "2.01",
-              "usb_spec": "2.10",
-              "configurations": 3,
-              "configuration": 3
-            }
-          },
-          "link_bps": 0,
-          "seen_max_bps": 0,
-          "interfaces": [
-            {
-              "iface": "anri0",
-              "kind": "ethernet",
-              "state": "active",
-              "state_word": "Link up",
-              "name": "Studio Display",
-              "port": "USB-C 1",
-              "attached": true,
-              "icon": "ethernet",
-              "group": "netwired",
-              "runs_through": "USB-C 1",
-              "driver": "com.apple.driver.usb.cdc.ncm",
-              "product": "Studio Display",
-              "vid": 1452,
-              "pid": 4372,
-              "carrier": true,
-              "max_mbps": 10000,
-              "traffic": {
-                "rx_bps": 384.9833963675674,
-                "tx_bps": 345.8325424996792
-              }
-            }
-          ]
-        }
-      ]
+      "devices": []
     },
     {
       "kind": "USB-C",
@@ -198,11 +66,8 @@
     {
       "kind": "USB-C",
       "number": 3,
-      "connected": true,
-      "transports": [
-        "CC",
-        "USB2"
-      ],
+      "connected": false,
+      "transports": [],
       "transports_supported": [
         "CC",
         "USB2",
@@ -212,38 +77,8 @@
       ],
       "power_in": null,
       "offers_w": 15.0,
-      "draw_w": 1.561,
-      "devices": [
-        {
-          "name": "Quest 3",
-          "vendor": "Oculus",
-          "kind": "headset",
-          "link": "480 Mb/s",
-          "offered_w": 15.0,
-          "supplies_w": null,
-          "battery": {
-            "percent": 100,
-            "negotiated_w": 15.0,
-            "weak": false,
-            "net_ma": null,
-            "trend_secs": null,
-            "temp_c": 27.0
-          },
-          "note": null,
-          "guessed": false,
-          "last_known_on_port": null,
-          "state": "full",
-          "children": [],
-          "detail": {
-            "serial": "2G0YC1ZF9M0GJM",
-            "usb_id": "2833:5013",
-            "firmware": "5.10",
-            "speed": "480 Mb/s"
-          },
-          "link_bps": 480000000,
-          "seen_max_bps": 480000000
-        }
-      ]
+      "draw_w": null,
+      "devices": []
     },
     {
       "kind": "HDMI",
@@ -288,7 +123,7 @@
     {
       "name": "Pradeep’s Magic Keyboard",
       "kind": "keyboard",
-      "percent": 94,
+      "percent": 91,
       "detail": "Keyboard",
       "address": "38:09:FB:00:6D:44",
       "product_id": "0x0322",
@@ -297,7 +132,7 @@
     {
       "name": "Pradeep’s Magic Trackpad",
       "kind": "trackpad",
-      "percent": 84,
+      "percent": 80,
       "detail": "Magic Trackpad",
       "address": "D0:C0:50:C7:FF:0F",
       "product_id": "0x0324",
@@ -305,7 +140,7 @@
     }
   ],
   "demo": false,
-  "taken_at_ms": 1798542254597,
+  "taken_at_ms": 1798664560927,
   "network": {
     "groups": [
       {
@@ -333,49 +168,19 @@
             "service": "Wi-Fi",
             "wifi": {
               "ssid": "supermonkeys22",
-              "rate_mbps": 351.0,
+              "rate_mbps": 866.0,
               "band": "5 GHz",
               "phy": "802.11ac",
               "channel": 64,
               "width_mhz": 80,
-              "mcs": 4,
+              "mcs": 9,
               "security": "WPA2 Personal",
-              "signal_dbm": -61,
+              "signal_dbm": -48,
               "noise_dbm": -94
             },
             "traffic": {
-              "rx_bps": 11786489.187145893,
-              "tx_bps": 30519.395618481125
-            }
-          }
-        ]
-      },
-      {
-        "group": "netwired",
-        "title": "Ethernet",
-        "sub": "Wired interfaces macOS knows about",
-        "icon": "ethernet",
-        "interfaces": [
-          {
-            "iface": "anri0",
-            "kind": "ethernet",
-            "state": "active",
-            "state_word": "Link up",
-            "name": "Studio Display",
-            "port": "USB-C 1",
-            "attached": true,
-            "icon": "ethernet",
-            "group": "netwired",
-            "runs_through": "USB-C 1",
-            "driver": "com.apple.driver.usb.cdc.ncm",
-            "product": "Studio Display",
-            "vid": 1452,
-            "pid": 4372,
-            "carrier": true,
-            "max_mbps": 10000,
-            "traffic": {
-              "rx_bps": 384.9833963675674,
-              "tx_bps": 345.8325424996792
+              "rx_bps": 29340.996426996364,
+              "tx_bps": 140152.23817754223
             }
           }
         ]
@@ -387,12 +192,12 @@
         "icon": "vpn",
         "interfaces": [
           {
-            "iface": "utun6",
+            "iface": "utun4",
             "kind": "vpn",
             "state": "active",
             "state_word": "Connected",
             "name": "Tailscale",
-            "sub": "utun6",
+            "sub": "utun4",
             "icon": "vpn",
             "group": "netvpn",
             "ipv4": [
@@ -409,23 +214,16 @@
             }
           },
           {
-            "iface": "utun8",
+            "iface": "",
             "kind": "vpn",
-            "state": "active",
-            "state_word": "Connected",
+            "state": "none",
+            "state_word": "Disconnected",
             "name": "fly-wireguard",
-            "sub": "utun8",
             "icon": "vpn",
             "group": "netvpn",
-            "ipv6": [
-              "fdaa:2:6755:a7b:910f:0:a:4a02"
-            ],
             "service": "fly-wireguard",
-            "connected": true,
-            "traffic": {
-              "rx_bps": 0.0,
-              "tx_bps": 138.3330169998717
-            }
+            "connected": false,
+            "quiet": true
           }
         ]
       },
@@ -452,106 +250,14 @@
             "quiet": true
           },
           {
-            "iface": "vmenet0",
-            "kind": "vmenet",
-            "state": "active",
-            "state_word": "Link up",
-            "name": "vmenet0",
-            "sub": "Bridged under bridge100",
-            "icon": "tunnel",
-            "group": "netother",
-            "carrier": true,
-            "traffic": {
-              "rx_bps": 0.0,
-              "tx_bps": 0.0
-            },
-            "quiet": true
-          },
-          {
-            "iface": "bridge100",
+            "iface": "llw0",
             "kind": "bridge",
             "state": "active",
             "state_word": "Link up",
-            "name": "bridge100",
-            "sub": "Carries vmenet0",
+            "name": "llw0",
+            "sub": "AirDrop and Continuity peer-to-peer radio",
             "icon": "bridge",
             "group": "netother",
-            "ipv4": [
-              "192.168.139.3"
-            ],
-            "ipv6": [
-              "fd07:b51a:cc66:0:a617:db5e:ab7:e9f1"
-            ],
-            "carrier": true,
-            "traffic": {
-              "rx_bps": 0.0,
-              "tx_bps": 0.0
-            },
-            "quiet": true
-          },
-          {
-            "iface": "vmenet1",
-            "kind": "vmenet",
-            "state": "active",
-            "state_word": "Link up",
-            "name": "vmenet1",
-            "sub": "Bridged under bridge101",
-            "icon": "tunnel",
-            "group": "netother",
-            "carrier": true,
-            "traffic": {
-              "rx_bps": 0.0,
-              "tx_bps": 0.0
-            },
-            "quiet": true
-          },
-          {
-            "iface": "bridge101",
-            "kind": "bridge",
-            "state": "active",
-            "state_word": "Link up",
-            "name": "bridge101",
-            "sub": "Carries vmenet1",
-            "icon": "bridge",
-            "group": "netother",
-            "ipv4": [
-              "192.168.215.1"
-            ],
-            "carrier": true,
-            "traffic": {
-              "rx_bps": 0.0,
-              "tx_bps": 0.0
-            },
-            "quiet": true
-          },
-          {
-            "iface": "vmenet2",
-            "kind": "vmenet",
-            "state": "active",
-            "state_word": "Link up",
-            "name": "vmenet2",
-            "sub": "Bridged under bridge102",
-            "icon": "tunnel",
-            "group": "netother",
-            "carrier": true,
-            "traffic": {
-              "rx_bps": 0.0,
-              "tx_bps": 0.0
-            },
-            "quiet": true
-          },
-          {
-            "iface": "bridge102",
-            "kind": "bridge",
-            "state": "active",
-            "state_word": "Link up",
-            "name": "bridge102",
-            "sub": "Carries vmenet2",
-            "icon": "bridge",
-            "group": "netother",
-            "ipv4": [
-              "172.19.0.1"
-            ],
             "carrier": true,
             "traffic": {
               "rx_bps": 0.0,
@@ -562,5 +268,16 @@
         ]
       }
     ]
-  }
+  },
+  "disks": [
+    {
+      "node": "disk0",
+      "name": "APPLE SSD AP2048Z",
+      "model": "APPLE SSD AP2048Z",
+      "size": 2001111162880,
+      "internal": true,
+      "bus": "Apple Fabric",
+      "solid_state": true
+    }
+  ]
 }

@@ -29,11 +29,16 @@ function cellPower(p) {
 function cellBattery(b) {
   const c = el("div", "cell battery");
   if (!b) return c;
+  // A plain data value (a disk's capacity) reads in full ink, left-aligned at the
+  // column origin like every other row's leading content.
+  if (b.plainValue != null) { c.append(el("span", "pct", b.plainValue)); return c; }
+  // The column has one left edge: a row's first element (swatch when there is a live
+  // state marker, otherwise the text itself) starts at the column origin, so the
+  // coloured tag sits exactly where every other row's text begins.
   if (b.word != null) {
     // A network interface has a state word, not a charge. When the word only repeats
     // what the Link column already says, the cell stays empty rather than echoing it.
     if (!b.word) return c;
-    if (b.state === "on") c.append(el("span", "swatch"));
     c.append(el("span", b.state === "on" ? "blabel" : "bmuted", b.word));
     return c;
   }
@@ -77,9 +82,9 @@ function rowEl(r) {
   nameRow.append(el("span", "name", r.name)); if (r.chip) nameRow.append(el("span", "chip", r.chip)); txt.append(nameRow);
   if (r.detail) txt.append(el("div", "detail", r.detail));
   dev.append(txt);
-  const batteryCell = cellBattery(r.battery);
+  const batteryCell = r.value != null ? cellBattery({ plainValue: r.value }) : cellBattery(r.battery);
   if (r.collapsible) {
-    batteryCell.classList.add("endcaret");
+    if (r.value == null) batteryCell.classList.add("endcaret");
     batteryCell.append(el("span", `caret ${r.collapsed ? "closed" : "open"}`, r.collapsed ? "\u25b8" : "\u25be"));
   }
   row.append(dev, cellLink(r),
@@ -88,7 +93,7 @@ function rowEl(r) {
       ? cellBattery({ word: r.stateWord === r.link ? "" : r.stateWord, state: r.state })
       : batteryCell);
   if (r.collapsible) { row.classList.add("clickable"); row.addEventListener("click", () => hooks.toggleGroup(r.group)); }
-  else if (r.raw && (r.raw.device || r.raw.mac || r.raw.net)) { row.classList.add("clickable"); row.addEventListener("click", () => hooks.openDrawer(r)); }
+  else if (r.raw && (r.raw.device || r.raw.mac || r.raw.net || r.raw.disk)) { row.classList.add("clickable"); row.addEventListener("click", () => hooks.openDrawer(r)); }
   return row;
 }
 const header = () => { const h = el("div", "prow head"); ["Device", "Link", "Power", "Battery"].forEach((t) => h.append(el("div", "cell", t))); return h; };

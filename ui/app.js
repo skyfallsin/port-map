@@ -6,7 +6,7 @@ import {
   num, watts, amps, supplierState, batteryOf, powerOf, chipOf, node, cleanVendor, formalName,
   maxBpsOfPort, bpsLabel, bottleneck, deviceRow, macBat, portIcon, portCaps, portNuance,
   buildNested, flatten, tableFor, deviceDetailBlocks, macDetailBlocks,
-  netDetailBlocks,
+  netDetailBlocks, diskDetailBlocks,
 } from "./model.js";
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -18,14 +18,105 @@ function openDrawer(r) {
   const raw = r.raw || {};
   const block = raw.net
     ? netDetailBlocks(raw.net, raw.where || "")
+    : raw.disk ? diskDetailBlocks(raw.disk)
     : raw.mac ? macDetailBlocks(raw.mac)
     : raw.device ? deviceDetailBlocks(raw.device, raw.where, r.speed)
     : null;
   if (!block) return;
   const body = document.querySelector("#drawer .drawer-body");
   body.replaceChildren(renderNode(block, adapter, { data: {} }));
+  if (raw.device) mountFindings(body, raw.device);
   document.getElementById("drawer").hidden = false;
   document.getElementById("scrim").hidden = false;
+}
+
+// Agent- and user-authored findings about a device, shown under the hardware detail and
+// editable here. The hardware read never changes; these are a separate local note store
+// keyed by the same device identity the MCP tools use. The panel only appears when the
+// device has a stable identity to key against.
+function idParts(device) {
+  const d = device.detail || {};
+  const a = d.apple || {};
+  return { usb_id: d.usb_id || null, serial: d.serial || null, ecid: a.ecid || null };
+}
+function hasIdentity(p) { return !!(p.usb_id || p.ecid); }
+
+async function mountFindings(body, device) {
+  if (!window.__TAURI__) return;
+  const parts = idParts(device);
+  const panel = document.createElement("div");
+  panel.className = "findings";
+  body.appendChild(panel);
+
+  const invoke = window.__TAURI__.core.invoke;
+  const render = (data) => {
+    panel.replaceChildren();
+    const head = document.createElement("div");
+    head.className = "findings-head";
+    head.textContent = "Findings";
+    panel.appendChild(head);
+
+    if (!hasIdentity(parts)) {
+      const note = document.createElement("div");
+      note.className = "findings-empty";
+      note.textContent = "No stable identity to attach findings to.";
+      panel.appendChild(note);
+      return;
+    }
+
+    const current = (data && data.findings && data.findings.current) || [];
+    if (current.length === 0) {
+      const note = document.createElement("div");
+      note.className = "findings-empty";
+      note.textContent = "Nothing recorded yet.";
+      panel.appendChild(note);
+    }
+    for (const e of current) {
+      const row = document.createElement("div");
+      row.className = "finding";
+      const f = document.createElement("span"); f.className = "finding-field"; f.textContent = e.field;
+      const v = document.createElement("span"); v.className = "finding-value"; v.textContent = e.value;
+      const who = document.createElement("span"); who.className = "finding-src";
+      who.textContent = e.source + " \u00b7 " + new Date(e.at_ms).toLocaleDateString();
+      row.append(f, v, who);
+      panel.appendChild(row);
+    }
+
+    const form = document.createElement("div");
+    form.className = "findings-add";
+    const field = document.createElement("input");
+    field.placeholder = "field (note)"; field.className = "finding-in field";
+    const value = document.createElement("input");
+    value.placeholder = "what you know about this device"; value.className = "finding-in value";
+    const add = document.createElement("button"); add.className = "finding-add-btn"; add.textContent = "Add";
+    const save = async () => {
+      if (!value.value.trim()) return;
+      const out = await invoke("record_device_finding", {
+        usbId: parts.usb_id, serial: parts.serial, ecid: parts.ecid,
+        field: field.value.trim() || "note", value: value.value.trim(), source: "you",
+      });
+      render(out);
+    };
+    add.addEventListener("click", save);
+    value.addEventListener("keydown", (ev) => { if (ev.key === "Enter") save(); });
+    form.append(field, value, add);
+    panel.appendChild(form);
+
+    if (current.length) {
+      const clear = document.createElement("button");
+      clear.className = "finding-clear"; clear.textContent = "Clear all findings";
+      clear.addEventListener("click", async () => {
+        const out = await invoke("clear_device_findings", { usbId: parts.usb_id, serial: parts.serial, ecid: parts.ecid });
+        render(out);
+      });
+      panel.appendChild(clear);
+    }
+  };
+
+  if (!hasIdentity(parts)) { render(null); return; }
+  try {
+    render(await invoke("device_findings", { usbId: parts.usb_id, serial: parts.serial, ecid: parts.ecid }));
+  } catch { render(null); }
 }
 function closeDrawer() {
   document.getElementById("drawer").hidden = true;
@@ -39,6 +130,7 @@ const collapsed = new Set(["unused", "netother"]);
 if (new URLSearchParams(location.search).has("expand")) collapsed.clear();
 let lastSnap = null;
 let lastNet = null;
+let lastDisks = null;
 
 function toggleGroup(id) {
   if (collapsed.has(id)) collapsed.delete(id);
@@ -52,7 +144,9 @@ hooks.toggleGroup = toggleGroup;
 // few seconds, network far less often. paint() joins whatever each has.
 function paint() {
   if (!lastSnap) return;
-  const snap = lastNet ? { ...lastSnap, network: lastNet } : lastSnap;
+  const snap = { ...lastSnap };
+  if (lastNet) snap.network = lastNet;
+  if (lastDisks) snap.disks = lastDisks;
   document.getElementById("sample-note").hidden = !snap.demo;
   const table = tableFor(snap, { collapsed });
   const rows = table.children.map((c) => c.props);
@@ -63,6 +157,7 @@ function paint() {
 function render(snap) {
   lastSnap = snap;
   if (snap.network) lastNet = snap.network;
+  if (snap.disks && snap.disks.length) lastDisks = snap.disks;
   const rows = paint() || [];
   const q = new URLSearchParams(location.search);
   if (q.has("drawer") && !window.__drawn) {
@@ -96,6 +191,24 @@ async function netTick() {
 }
 setInterval(netTick, 15000);
 netTick();
+
+// Disks, like the network, cost a few seconds to read, so they are asked for on their
+// own slow tick and never block the port refresh.
+async function readDisks() {
+  if (!window.__TAURI__) return null;
+  try {
+    const d = await window.__TAURI__.core.invoke("disks");
+    return Array.isArray(d) ? d : null;
+  } catch { return null; }
+}
+async function disksTick() {
+  const d = await readDisks();
+  if (!d) return;
+  lastDisks = d;
+  paint();
+}
+setInterval(disksTick, 30000);
+disksTick();
 
 let lastGood = 0;
 async function tick() {

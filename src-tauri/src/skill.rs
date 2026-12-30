@@ -70,13 +70,21 @@ Run it fresh each time: the scan reflects what is plugged in right now.
 
 ## As a tool over MCP
 
-Port Map can also run as an MCP server over stdio with seven read-only tools:
-`portmap_snapshot` (the whole map), `portmap_ports` (ports only), `portmap_devices`
-(a flat list, with port, link speed, fastest seen, power and battery),
+Port Map can also run as an MCP server over stdio. Reading is read-only: seven
+tools - `portmap_snapshot` (the whole map), `portmap_ports` (ports only),
+`portmap_devices` (a flat list, with port, link speed, fastest seen, power, battery,
+each device's stable `key` and any `findings` already recorded),
 `portmap_wait_for_change` (a bounded wait for something to change on a port),
 `portmap_link_history` (what this exact device has negotiated before),
 `portmap_explain_link` (why a device is at the link speed it is) and
-`portmap_network` (the Mac's network interfaces).
+`portmap_network` (the Mac's network interfaces). One tool writes:
+`portmap_record_finding` records a note about a device in a local store - what it is
+for, its release year, a corrected name - keyed by that device so it survives restarts
+and the device being unplugged. The latest write of a field is current and every write
+is kept in history with who wrote it and when, so an override never erases the earlier
+claim. Target a device by its `key` from `portmap_devices`, or by a `usb_id`/`port`/`name`
+selector (ambiguous selectors are refused with the candidates listed). Writing touches no
+hardware, volume or setting.
 
 The wait tool takes `port` ("USB-C 3", a kind like "USB-C", or "all"), `timeout_secs`
 (1..120, default 20) and an optional `baseline` from an earlier call. It returns when a
