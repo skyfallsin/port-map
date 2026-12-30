@@ -11,7 +11,9 @@ device is gaining charge, holding level, or losing charge while plugged in.
     target/debug/port-map --demo    # open the window on sample data
     target/debug/port-map --mcp     # run an MCP server on stdio for an agent
 
-Everything is read-only: `ioreg`, `system_profiler`, and `adb` when it is installed.
+Reading is read-only: `ioreg`, `system_profiler`, `diskutil`, and `adb` when it is installed.
+The one thing the app writes is agent/user *findings* — notes about a device — to a local
+store; that never touches hardware, volumes, or settings.
 Battery readings exist only for the Mac itself and for Android devices (a Quest included) with
 USB debugging turned on. Other devices show what the port offers, not what they draw.
 
@@ -21,13 +23,17 @@ How USB devices are tied to a physical port is a rule of thumb for Apple silicon
 ## Agent access
 
 An agent can read the map over MCP. Point it at the binary with `--mcp`; it speaks JSON-RPC
-over stdio and offers four read-only tools:
+over stdio. Reading is read-only; one tool writes findings.
 
 - `portmap_snapshot` — the machine and its battery, every port with its devices, plus Bluetooth
 - `portmap_ports` — the ports only
-- `portmap_devices` — a flat list of every device, with its port, link speed, fastest speed seen, power and battery. Each device also carries `guessed`, `note`, and `last_known_on_port`: when something is attached but has not enumerated, the name is only what was identified on that port before, so it reads as last seen there and the USB id and link speed stay unknown
+- `portmap_devices` — a flat list of every device, with its port, link speed, fastest speed seen, power and battery, plus each device's stable `key` and any `findings` already recorded. Each device also carries `guessed`, `note`, and `last_known_on_port`: when something is attached but has not enumerated, the name is only what was identified on that port before, so it reads as last seen there and the USB id and link speed stay unknown
 - `portmap_wait_for_change` — a bounded wait for a port's devices to attach, detach, enumerate or
   change link speed, returning the before and after plus a plain list of what changed
+- `portmap_link_history` — what this exact device has negotiated before, by USB id and serial
+- `portmap_explain_link` — why a device is at the link speed it is, without guessing at the cable
+- `portmap_network` — the Mac's network interfaces, read-only, with no scanning or probing
+- `portmap_record_finding` — **the only tool that writes.** Records a note about a device (what it is for, its release year, a corrected name) in a local store, keyed by the device so it survives restarts and the device being unplugged. The latest write of a field is its current value; every write is kept in history with who wrote it and when, so an override never erases the earlier claim. Target a device by its `key` from `portmap_devices`, or by a `usb_id`/`port`/`name` selector — an ambiguous selector is refused with the candidates listed. It touches no hardware, volume, or setting.
 
 The wait tool takes `port`, `timeout_secs` (1 to 120, default 20) and an optional `baseline`
 from an earlier call. It ignores timestamps and battery percentages and always returns within
@@ -45,7 +51,7 @@ registers the server: **1 agent connected**, **2 agents connected**, or **MCP se
 when the switch is on but no runtime lists it yet. Its menu has two items:
 
 - **Copy prompt** copies instructions to paste to any agent. The prompt tells the agent to run
-  `--skill-install` (step 1), register the read-only MCP server (step 2), and call
+  `--skill-install` (step 1), register the MCP server (step 2), and call
   `portmap_snapshot` once to confirm (step 3). That first call turns the server on by itself, so
   the button goes green with no further clicks. Copying toasts **Prompt copied. Paste it into
   your AI agent.**

@@ -989,7 +989,7 @@ pub fn prompt() -> String {
         .ok()
         .and_then(|p| p.to_str().map(|s| s.to_string()))
         .unwrap_or_else(|| "port-map".into());
-    format!(r#"Port Map is a macOS app on this machine that reads the Mac's physical ports, the USB devices on each, their negotiated link speeds, and how each is powered. It exposes that as a read-only MCP server over stdio.
+    format!(r#"Port Map is a macOS app on this machine that reads the Mac's physical ports, the USB devices on each, their negotiated link speeds, how each is powered, its disks and its network interfaces. It exposes that as an MCP server over stdio: reading is read-only, and one tool records notes (findings) about a device in a local store.
 
 Do these three things:
 
@@ -997,7 +997,7 @@ Do these three things:
 
      {exe} --skill-install
 
-2. Add the read-only MCP server, named "port-map", as a stdio server:
+2. Add the MCP server, named "port-map", as a stdio server:
 
      command: {exe}
      args:    --mcp
@@ -1017,16 +1017,18 @@ Do these three things:
 3. Call portmap_snapshot once to confirm it works. That first call also switches Port Map's
    agent connection on, so the app shows "AI agent connected" from then on.
 
-It offers six read-only tools:
+It offers these tools. All read-only except the last one, which writes:
 
 - portmap_snapshot         - the whole map: the Mac's battery, every port and its devices, plus Bluetooth
 - portmap_ports            - the ports only
-- portmap_devices          - a flat list of every device with its port, link speed, fastest speed seen, power and battery, plus whether its name is only remembered from that port
+- portmap_devices          - a flat list of every device with its port, link speed, fastest speed seen, power and battery, each device's stable key, and any findings already recorded
 - portmap_wait_for_change  - a bounded wait for a port's devices to change, with before and after
 - portmap_link_history     - what this exact device has negotiated before: which port, how fast, when
 - portmap_explain_link     - why a device is at the link speed it is: each protocol the port supports, negotiated speed, and what is provable
+- portmap_network          - the Mac's network interfaces, with no scanning or probing
+- portmap_record_finding   - the only tool that writes: record a note about a device (its purpose, release year, a corrected name), keyed by the device so it survives restarts and unplugging; latest write of a field is current and every write is kept in history
 
-Use it to answer questions about ports, cables, link speeds and charging. Do not try to change any hardware or settings: it is read-only."#)
+Use it to answer questions about ports, cables, link speeds, charging and the network, and to record what you learn about a device with portmap_record_finding. Do not try to change any hardware or settings: reading is read-only, and the one write touches only a local notes store."#)
 }
 
 fn tools() -> Value {
