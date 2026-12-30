@@ -95,6 +95,18 @@ fn names(devs: &[Device]) -> Vec<&str> {
     devs.iter().map(|d| d.name.as_str()).collect()
 }
 
+fn flat(devs: &[Device]) -> Vec<&str> {
+    let mut out = Vec::new();
+    fn go<'a>(ds: &'a [Device], out: &mut Vec<&'a str>) {
+        for d in ds {
+            out.push(d.name.as_str());
+            go(&d.children, out);
+        }
+    }
+    go(devs, &mut out);
+    out
+}
+
 #[test]
 fn devices_land_on_the_port_they_are_plugged_into() {
     let mut ports = parse_ports(&ports_fixture());
@@ -216,6 +228,65 @@ fn two_thunderbolt_ports_leave_tunnelled_devices_unplaced() {
     assert_eq!(ports[0].devices[0].name, "Thunderbolt device");
     assert!(ports[0].devices[0].children.is_empty());
     assert!(!unplaced.is_empty());
+}
+
+#[test]
+fn two_thunderbolt_docks_each_nest_under_the_port_their_device_names() {
+    // Two active Thunderbolt ports, each with a named dock. A tunnelled controller is
+    // tied to the port whose device name turns up in its own tree, so nothing falls into
+    // a flat "port unknown" list.
+    let ports_plist = plist(
+        "<array>\
+         <dict><key>PortTypeDescription</key><string>USB-C</string><key>PortNumber</key><integer>1</integer>\
+         <key>ConnectionActive</key><true/><key>TransportsActive</key><array><string>CIO</string></array></dict>\
+         <dict><key>PortTypeDescription</key><string>USB-C</string><key>PortNumber</key><integer>3</integer>\
+         <key>ConnectionActive</key><true/><key>TransportsActive</key><array><string>CIO</string></array></dict>\
+         </array>",
+    );
+    // Behind port 1: the Studio Display and a card reader inside an Apple hub.
+    let reader = node("USB3.0 Card Reader", "Generic", 0, 0x21313000, 5_000_000_000, None, "", "");
+    let hub1 = node("USB2 Hub", "Apple", 9, 0x21100000, 480_000_000, Some(1500), "",
+        &format!("{}{reader}", node("Studio Display", "Apple Inc.", 0, 0x21140000, 480_000_000, None, "", "")));
+    // Behind port 3: the OWC dock's own device and a card reader inside its hub.
+    let owc_card = node("OWC Card Reader", "Other World Computing", 0, 0x20320000, 5_000_000_000, None, "", "");
+    let owc_dev = node("OWC GEMINI IND", "Other World Computing", 0, 0x20310000, 10_000_000_000, None, "", "");
+    let hub3 = node("USB3.1 Hub", "Other World Computing", 9, 0x20300000, 10_000_000_000, Some(1500), "",
+        &format!("{owc_dev}{owc_card}"));
+    let usb = plist(&format!(
+        "<dict><key>IORegistryEntryChildren</key><array>{}{}</array></dict>",
+        controller("AppleUSBXHCITR", 0x21000000, &hub1),
+        controller("AppleUSBXHCITR", 0x20000000, &hub3),
+    ));
+
+    let mut ports = parse_ports(&ports_plist);
+    let tb: HashMap<i64, (String, String)> = [
+        (1, ("Studio Display".to_string(), "Apple Inc.".to_string())),
+        (3, ("GEMINI".to_string(), "Other World Computing".to_string())),
+    ]
+    .into();
+    let unplaced = place(&mut ports, parse_usb(&usb), &tb);
+    assert!(unplaced.is_empty(), "everything is placed: {unplaced:?}");
+
+    // Port 1 carries the display; the card reader hangs under it.
+    let p1 = ports.iter().find(|p| p.number == 1 && p.kind == "USB-C").unwrap();
+    assert_eq!(names(&p1.devices), ["Studio Display"]);
+    let under1 = flat(&p1.devices);
+    assert!(under1.contains(&"USB3.0 Card Reader"), "{under1:?}");
+    assert!(!under1.contains(&"OWC Card Reader"), "the OWC dock is not under the display: {under1:?}");
+
+    // Port 3 carries the OWC dock; its card reader hangs under it, not the Anker's.
+    let p3 = ports.iter().find(|p| p.number == 3 && p.kind == "USB-C").unwrap();
+    assert_eq!(names(&p3.devices), ["GEMINI"]);
+    let under3 = flat(&p3.devices);
+    assert!(under3.contains(&"OWC Card Reader"), "{under3:?}");
+    assert!(!under3.contains(&"USB3.0 Card Reader"), "the Apple reader is not under the OWC dock: {under3:?}");
+
+    // The placement is tied to the device the bus names, not to there being one port.
+    let reader_row = p1.devices[0].children.iter().flat_map(|h| h.children.iter())
+        .find(|d| d.name == "USB3.0 Card Reader")
+        .or_else(|| p1.devices[0].children.iter().find(|d| d.name == "USB3.0 Card Reader"))
+        .expect("the reader is somewhere under the display");
+    assert_eq!(reader_row.placement.as_deref(), Some("matched_thunderbolt_device"));
 }
 
 #[test]

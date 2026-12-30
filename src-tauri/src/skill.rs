@@ -124,8 +124,10 @@ speed rather than the hub's. When several devices share the id, every candidate 
 back; pass `serial` to pick one.
 
 A row also carries `placement`: absent when the port came from the device's own location,
-and `single_thunderbolt_port` when the port was inferred because the device sits behind a
-Thunderbolt link and only one Thunderbolt port is active. `placement_note` says so in
+`single_thunderbolt_port` when the port was inferred because the device sits behind a
+Thunderbolt link and only one Thunderbolt port is active, and `matched_thunderbolt_device`
+when several Thunderbolt ports are active and the device was tied to a port by the device
+the Thunderbolt bus names there. `placement_note` says so in
 plain words: the negotiated speed is read from the device, only the port was worked out.
 A device this Mac cannot put on any port comes back with verdict `unplaced` and a null
 port, never dropped and never called disconnected. `faster_seen` means a faster link happened here before; it

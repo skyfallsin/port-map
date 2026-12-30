@@ -897,17 +897,48 @@ pub fn place(
 
     for c in controllers {
         if c.tunnelled {
-            let target = (tb_ports.len() == 1)
-                .then(|| ports.iter_mut().find(|p| p.kind == "USB-C" && p.number == tb_ports[0]))
-                .flatten();
-            let Some(port) = target else {
+            // Which Thunderbolt port is this controller behind? Each active TB port already
+            // carries a stub named for the device the bus reports there; a controller
+            // belongs to the port whose device name turns up in the controller's own tree.
+            // With a single TB port and no name match, it can only be that one.
+            fn collect_names(ds: &[Device], out: &mut Vec<String>) {
+                for d in ds {
+                    out.push(d.name.to_lowercase());
+                    collect_names(&d.children, out);
+                }
+            }
+            let mut names = Vec::new();
+            collect_names(&c.devices, &mut names);
+            let matched = tb_ports.iter().copied().find(|n| {
+                ports
+                    .iter()
+                    .find(|p| p.kind == "USB-C" && p.number == *n)
+                    .and_then(|p| p.devices.first())
+                    .map(|host| {
+                        let hn = host.name.to_lowercase();
+                        hn != "thunderbolt device"
+                            && names.iter().any(|dn| dn.contains(&hn) || hn.contains(dn.as_str()))
+                    })
+                    .unwrap_or(false)
+            });
+            let (target_num, how) = match (matched, tb_ports.as_slice()) {
+                // Tied to the port whose device the bus names, so the placement is
+                // grounded in the device, not in there being only one port.
+                (Some(n), _) => (Some(n), "matched_thunderbolt_device"),
+                // The old fallback: a single active TB port is the only place it can be.
+                (None, [one]) => (Some(*one), "single_thunderbolt_port"),
+                _ => (None, ""),
+            };
+            let Some(num) = target_num else {
                 unplaced.extend(c.devices);
                 continue;
             };
+            let port = ports
+                .iter_mut()
+                .find(|p| p.kind == "USB-C" && p.number == num)
+                .expect("the matched port exists");
             let host = port.devices.first_mut().expect("thunderbolt device was added above");
-            // The devices behind a tunnelled link are put on this port because it is the
-            // only active Thunderbolt port, not because the device reported a location.
-            let inferred = Some("single_thunderbolt_port".to_string());
+            let inferred = Some(how.to_string());
             // Everything behind this link is on the inferred port, all the way down a hub.
             fn tag(d: &mut Device, how: &str) {
                 d.placement = Some(how.to_string());

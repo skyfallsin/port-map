@@ -1543,6 +1543,9 @@ pub fn explain_link_where(
                 "single_thunderbolt_port" => format!(
                     "{port_label} was inferred: this device sits behind a Thunderbolt link and {port_label} is the only active Thunderbolt port, so that is where it was put. The negotiated speed above is read from the device; only which port it is on was worked out."
                 ),
+                "matched_thunderbolt_device" => format!(
+                    "{port_label} was matched by the device the Thunderbolt bus reports there: this device sits in the same tunnelled tree as the device named on {port_label}. The negotiated speed above is read from the device; only which port it is on was worked out."
+                ),
                 other => format!("{port_label} was worked out rather than read ({other})."),
             }),
             "verdict": verdict,
