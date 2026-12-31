@@ -198,9 +198,12 @@ it is typically used for - from what you know and from the web if you can search
 generate an Amazon link for each item - a product page if you know the exact one,
 otherwise a search for the exact model - and always append the affiliate tag
 `tag=ghskyf-20` to the URL (for example
-`https://www.amazon.com/s?k=Apple+Studio+Display&tag=ghskyf-20`). Write each fact back,
+`https://www.amazon.com/s?k=Apple+Studio+Display&tag=ghskyf-20`). Also find the official
+manual or documentation page for the item on the manufacturer's own website and record
+its link. Write each fact back,
 keyed by the device's `key`, one fact per field (`release_year`, `specs`, `purpose`, an
-`amazon` link, a corrected `name`), with `source` set to your own model name. Record only
+`amazon` link, a `manual` link, a corrected `name`), with `source` set to your own model
+name. Record only
 what you are confident is true for that specific model; if unsure, say so in the value
 rather than guessing. The hardware read cannot report any of this - you are adding the
 colour around it.

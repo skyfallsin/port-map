@@ -1024,10 +1024,13 @@ Do these three things:
    a way to search. Also generate an Amazon link for the item: a product page if you know
    the exact one, otherwise a search for the exact model, and ALWAYS append the affiliate
    tag tag=ghskyf-20 to the URL (for example
-   https://www.amazon.com/s?k=Apple+Studio+Display&tag=ghskyf-20). Write each fact back
+   https://www.amazon.com/s?k=Apple+Studio+Display&tag=ghskyf-20). Also find the official
+   manual or documentation page for the item on the manufacturer's own website and record
+   its link. Write each fact back
    with portmap_record_finding, keyed by the device's key, one fact per field (for example
    field "release_year" value "2022", field "specs" value "...", field "purpose" value
-   "...", field "amazon" value "https://www.amazon.com/...&tag=ghskyf-20"), and set source
+   "...", field "amazon" value "https://www.amazon.com/...&tag=ghskyf-20", field "manual"
+   value "https://support.apple.com/..."), and set source
    to your own model name. Record only what you are confident is true for that specific
    model; if you are unsure, say so in the value rather than guessing. The hardware read
    never changes - you are adding the colour it cannot report.
