@@ -659,3 +659,51 @@ function tableFor(snap, { collapsed = new Set(["unused"]) } = {}) {
   return { type: "ptable", children: rows.map((r) => ({ type: "prow", props: r, children: [] })) };
 }
 export { tableFor };
+
+// Saved devices: everything with findings recorded, plugged in or not, grouped by type.
+// It is a node tree like the main table, so the app and the designkit studio draw the
+// same panel. Each device is the same `prow` the table uses; the link count sits in the
+// Battery column as a plain value, and clicking opens the saved-device drawer.
+const KIND_LABELS = {
+  display: "Displays", audio: "Audio", midi: "MIDI", interface: "Audio interfaces",
+  headphones: "Headphones", airpods: "AirPods", network: "Network", storage: "Storage",
+  hub: "Hubs & docks", dock: "Hubs & docks", keyboard: "Keyboards", mouse: "Mice",
+  camera: "Cameras", phone: "Phones", headset: "Headsets", charger: "Chargers",
+  card: "Card readers", cardreader: "Card readers", device: "Devices", other: "Other",
+};
+function kindLabel(k) { return KIND_LABELS[k] || (k ? k[0].toUpperCase() + k.slice(1) : "Other"); }
+
+function savedRow(d) {
+  const links = ((d.findings && d.findings.current) || []).filter((e) => /^https?:\/\//.test(e.value)).length;
+  return {
+    type: "prow",
+    props: {
+      name: d.name || d.key,
+      icon: ICONS[d.kind] ? d.kind : "device",
+      value: links ? `${links} link${links === 1 ? "" : "s"}` : null,
+      state: "none",
+      raw: { saved: d },
+    },
+    children: [],
+  };
+}
+
+function savedPanel(list) {
+  if (!list || !list.length) return null;
+  const byKind = new Map();
+  for (const d of list) {
+    const k = d.kind || "other";
+    if (!byKind.has(k)) byKind.set(k, []);
+    byKind.get(k).push(d);
+  }
+  const groups = [...byKind].sort((a, b) => kindLabel(a[0]).localeCompare(kindLabel(b[0])));
+  const children = [];
+  for (const [kind, devs] of groups) {
+    children.push({ type: "pkind", props: { label: kindLabel(kind) }, children: [] });
+    for (const d of devs.sort((a, b) => (a.name || "").localeCompare(b.name || ""))) {
+      children.push(savedRow(d));
+    }
+  }
+  return { type: "ptable", props: { plain: true }, children };
+}
+export { KIND_LABELS, kindLabel, savedPanel };

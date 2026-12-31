@@ -13,252 +13,17 @@
             {
               "type": "prow",
               "props": {
-                "icon": "wall",
-                "role": "trunk",
-                "state": "powered",
-                "quiet": true,
-                "name": "Wall outlet",
-                "detail": "Assumed. This Mac can't see power cords.",
-                "depth": 0,
-                "guides": [],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "prow",
-              "props": {
-                "icon": "display",
-                "role": "trunk",
-                "state": "charging",
-                "name": "Apple Studio Display",
-                "detail": "Powers this Mac over one cable",
-                "link": "Thunderbolt",
-                "power": {
-                  "w": 94,
-                  "sub": "to Mac",
-                  "frac": 1,
-                  "solid": true
-                },
-                "battery": null,
-                "raw": {
-                  "device": {
-                    "name": "Studio Display",
-                    "vendor": "Apple Inc.",
-                    "kind": "display",
-                    "link": "Thunderbolt",
-                    "offered_w": null,
-                    "supplies_w": 94,
-                    "battery": null,
-                    "note": null,
-                    "guessed": false,
-                    "last_known_on_port": null,
-                    "state": "supplying",
-                    "children": [
-                      {
-                        "name": "Anker USB-C Hub Device",
-                        "vendor": "Anker Innovations Limit",
-                        "kind": "hub",
-                        "link": "5 Gb/s",
-                        "offered_w": 7.5,
-                        "supplies_w": null,
-                        "battery": null,
-                        "note": null,
-                        "guessed": false,
-                        "last_known_on_port": null,
-                        "state": "powered",
-                        "children": [
-                          {
-                            "name": "USB3.0 Card Reader",
-                            "vendor": "Generic",
-                            "kind": "card",
-                            "link": "5 Gb/s",
-                            "offered_w": null,
-                            "supplies_w": null,
-                            "battery": null,
-                            "note": null,
-                            "guessed": false,
-                            "last_known_on_port": null,
-                            "state": "powered",
-                            "children": [],
-                            "detail": {
-                              "serial": "000000001539",
-                              "usb_id": "05e3:0749",
-                              "firmware": "15.39",
-                              "speed": "5 Gb/s"
-                            },
-                            "link_bps": 5000000000,
-                            "seen_max_bps": 5000000000,
-                            "placement": "matched_thunderbolt_device"
-                          },
-                          {
-                            "name": "MPKmini2",
-                            "vendor": "AKAI",
-                            "kind": "midi",
-                            "link": "12 Mb/s",
-                            "offered_w": null,
-                            "supplies_w": null,
-                            "battery": null,
-                            "note": null,
-                            "guessed": false,
-                            "last_known_on_port": null,
-                            "state": "powered",
-                            "children": [],
-                            "detail": {
-                              "serial": "0001",
-                              "usb_id": "2011:0715",
-                              "firmware": "",
-                              "speed": "12 Mb/s"
-                            },
-                            "link_bps": 12000000,
-                            "seen_max_bps": 12000000,
-                            "placement": "matched_thunderbolt_device"
-                          }
-                        ],
-                        "detail": {
-                          "serial": "",
-                          "usb_id": "2109:0817",
-                          "firmware": "a.04",
-                          "speed": "5 Gb/s"
-                        },
-                        "link_bps": 5000000000,
-                        "seen_max_bps": 5000000000,
-                        "placement": "matched_thunderbolt_device"
-                      }
-                    ],
-                    "detail": {
-                      "serial": "00008030-000874560EBA802E",
-                      "usb_id": "05ac:1114",
-                      "firmware": "2.01",
-                      "speed": "480 Mb/s",
-                      "apple": {
-                        "ecid": "000874560EBA802E",
-                        "usb_release": "2.01",
-                        "usb_spec": "2.10",
-                        "configurations": 3,
-                        "configuration": 3
-                      }
-                    },
-                    "link_bps": 0,
-                    "seen_max_bps": 0,
-                    "interfaces": [
-                      {
-                        "iface": "anri0",
-                        "kind": "ethernet",
-                        "state": "active",
-                        "state_word": "Link up",
-                        "name": "Studio Display",
-                        "port": "USB-C 1",
-                        "attached": true,
-                        "icon": "ethernet",
-                        "group": "netwired",
-                        "runs_through": "USB-C 1",
-                        "driver": "com.apple.driver.usb.cdc.ncm",
-                        "product": "Studio Display",
-                        "vid": 1452,
-                        "pid": 4372,
-                        "carrier": true,
-                        "max_mbps": 10000,
-                        "traffic": {
-                          "rx_bps": 386.86107228504903,
-                          "tx_bps": 347.5192683238576
-                        }
-                      }
-                    ]
-                  },
-                  "where": ""
-                },
-                "depth": 1,
-                "guides": [
-                  {
-                    "kind": "last",
-                    "w": 3
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "prow",
-              "props": {
-                "icon": "ethernet",
-                "role": "twig",
-                "quiet": false,
-                "group": "netwired",
-                "name": "Ethernet",
-                "detail": "anri0",
-                "link": "Link up",
-                "speed": null,
-                "lsub": "up to 10 Gb/s",
-                "traffic": {
-                  "rx": "387 B/s",
-                  "tx": "348 B/s"
-                },
-                "state": "on",
-                "stateWord": "Link up",
-                "chip": "",
-                "raw": {
-                  "net": {
-                    "iface": "anri0",
-                    "kind": "ethernet",
-                    "state": "active",
-                    "state_word": "Link up",
-                    "name": "Studio Display",
-                    "port": "USB-C 1",
-                    "attached": true,
-                    "icon": "ethernet",
-                    "group": "netwired",
-                    "runs_through": "USB-C 1",
-                    "driver": "com.apple.driver.usb.cdc.ncm",
-                    "product": "Studio Display",
-                    "vid": 1452,
-                    "pid": 4372,
-                    "carrier": true,
-                    "max_mbps": 10000,
-                    "traffic": {
-                      "rx_bps": 386.86107228504903,
-                      "tx_bps": 347.5192683238576
-                    }
-                  },
-                  "where": ""
-                },
-                "depth": 2,
-                "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "mid",
-                    "w": 1
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "prow",
-              "props": {
                 "icon": "laptop",
                 "role": "trunk",
-                "state": "full",
+                "state": "on_battery",
                 "name": "Apple MacBook Pro",
                 "detail": "Pradeep’s M3 MacBook Pro",
-                "link": "Thunderbolt",
-                "power": {
-                  "w": 94,
-                  "sub": "in",
-                  "frac": 1,
-                  "solid": true
-                },
+                "link": "",
+                "power": null,
                 "battery": {
-                  "percent": 100,
-                  "state": "full",
-                  "label": "Full"
+                  "percent": 48,
+                  "state": "on_battery",
+                  "label": "On battery"
                 },
                 "raw": {
                   "mac": {
@@ -267,283 +32,37 @@
                       "model": "Mac15,9",
                       "model_name": "MacBook Pro",
                       "battery": {
-                        "percent": 100,
-                        "state": "full",
-                        "net_w": 0,
-                        "external": true,
-                        "minutes_remaining": null,
-                        "cycle_count": 929,
-                        "health_pct": 84,
-                        "full_mah": 7243,
+                        "percent": 48,
+                        "state": "on_battery",
+                        "net_w": -39.063852,
+                        "external": false,
+                        "minutes_remaining": 52,
+                        "cycle_count": 930,
+                        "health_pct": 81,
+                        "full_mah": 6942,
                         "design_mah": 8579,
                         "temp_c": null,
                         "condition": "Normal"
                       }
                     },
                     "battery": {
-                      "percent": 100,
-                      "state": "full",
-                      "net_w": 0,
-                      "external": true,
-                      "minutes_remaining": null,
-                      "cycle_count": 929,
-                      "health_pct": 84,
-                      "full_mah": 7243,
+                      "percent": 48,
+                      "state": "on_battery",
+                      "net_w": -39.063852,
+                      "external": false,
+                      "minutes_remaining": 52,
+                      "cycle_count": 930,
+                      "health_pct": 81,
+                      "full_mah": 6942,
                       "design_mah": 8579,
                       "temp_c": null,
                       "condition": "Normal"
                     },
-                    "charger": {
-                      "name": "Studio Display",
-                      "watts": 94
-                    }
+                    "charger": null
                   }
                 },
-                "depth": 2,
-                "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "mid",
-                    "w": 3
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "prow",
-              "props": {
-                "icon": "device",
-                "role": "limb",
-                "state": "powered",
-                "name": "Other World Computing GEMINI",
-                "chip": null,
-                "detail": "On USB-C 3",
-                "link": "Thunderbolt",
-                "speed": null,
-                "power": null,
-                "battery": {
-                  "muted": true,
-                  "label": "Wired"
-                },
-                "raw": {
-                  "device": {
-                    "name": "GEMINI",
-                    "vendor": "Other World Computing",
-                    "kind": "device",
-                    "link": "Thunderbolt",
-                    "offered_w": null,
-                    "supplies_w": null,
-                    "battery": null,
-                    "note": null,
-                    "guessed": false,
-                    "last_known_on_port": null,
-                    "state": "powered",
-                    "children": [
-                      {
-                        "name": "OWC Card Reader",
-                        "vendor": "Other World Computing",
-                        "kind": "card",
-                        "link": "5 Gb/s",
-                        "offered_w": null,
-                        "supplies_w": null,
-                        "battery": null,
-                        "note": null,
-                        "guessed": false,
-                        "last_known_on_port": null,
-                        "state": "powered",
-                        "children": [],
-                        "detail": {
-                          "serial": "00000000000870",
-                          "usb_id": "1e91:d002",
-                          "firmware": "29.59",
-                          "speed": "5 Gb/s"
-                        },
-                        "link_bps": 5000000000,
-                        "seen_max_bps": 5000000000,
-                        "placement": "matched_thunderbolt_device"
-                      },
-                      {
-                        "name": "OWC GEMINI IND",
-                        "vendor": "Other World Computing",
-                        "kind": "device",
-                        "link": "10 Gb/s",
-                        "offered_w": null,
-                        "supplies_w": null,
-                        "battery": null,
-                        "note": null,
-                        "guessed": false,
-                        "last_known_on_port": null,
-                        "state": "powered",
-                        "children": [],
-                        "detail": {
-                          "serial": "AAAABBBB0011",
-                          "usb_id": "1e91:de68",
-                          "firmware": "0.01",
-                          "speed": "10 Gb/s"
-                        },
-                        "link_bps": 10000000000,
-                        "seen_max_bps": 10000000000,
-                        "placement": "matched_thunderbolt_device"
-                      }
-                    ],
-                    "detail": null,
-                    "link_bps": 0,
-                    "seen_max_bps": 0
-                  },
-                  "where": "On USB-C 3"
-                },
-                "depth": 3,
-                "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "mid",
-                    "w": 2
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "prow",
-              "props": {
-                "icon": "card",
-                "role": "twig",
-                "state": "powered",
-                "name": "Other World Computing OWC Card Reader",
-                "chip": null,
-                "detail": "",
-                "link": "5 Gb/s",
-                "speed": {
-                  "got": 5000000000,
-                  "max": 40000000000,
-                  "why": null
-                },
-                "power": null,
-                "battery": {
-                  "muted": true,
-                  "label": "Wired"
-                },
-                "raw": {
-                  "device": {
-                    "name": "OWC Card Reader",
-                    "vendor": "Other World Computing",
-                    "kind": "card",
-                    "link": "5 Gb/s",
-                    "offered_w": null,
-                    "supplies_w": null,
-                    "battery": null,
-                    "note": null,
-                    "guessed": false,
-                    "last_known_on_port": null,
-                    "state": "powered",
-                    "children": [],
-                    "detail": {
-                      "serial": "00000000000870",
-                      "usb_id": "1e91:d002",
-                      "firmware": "29.59",
-                      "speed": "5 Gb/s"
-                    },
-                    "link_bps": 5000000000,
-                    "seen_max_bps": 5000000000,
-                    "placement": "matched_thunderbolt_device"
-                  },
-                  "where": ""
-                },
-                "depth": 4,
-                "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "mid",
-                    "w": 1
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "prow",
-              "props": {
-                "icon": "device",
-                "role": "twig",
-                "state": "powered",
-                "name": "Other World Computing OWC GEMINI IND",
-                "chip": null,
-                "detail": "",
-                "link": "10 Gb/s",
-                "speed": {
-                  "got": 10000000000,
-                  "max": 40000000000,
-                  "why": null
-                },
-                "power": null,
-                "battery": {
-                  "muted": true,
-                  "label": "Wired"
-                },
-                "raw": {
-                  "device": {
-                    "name": "OWC GEMINI IND",
-                    "vendor": "Other World Computing",
-                    "kind": "device",
-                    "link": "10 Gb/s",
-                    "offered_w": null,
-                    "supplies_w": null,
-                    "battery": null,
-                    "note": null,
-                    "guessed": false,
-                    "last_known_on_port": null,
-                    "state": "powered",
-                    "children": [],
-                    "detail": {
-                      "serial": "AAAABBBB0011",
-                      "usb_id": "1e91:de68",
-                      "firmware": "0.01",
-                      "speed": "10 Gb/s"
-                    },
-                    "link_bps": 10000000000,
-                    "seen_max_bps": 10000000000,
-                    "placement": "matched_thunderbolt_device"
-                  },
-                  "where": ""
-                },
-                "depth": 4,
-                "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "last",
-                    "w": 1
-                  }
-                ],
+                "depth": 0,
+                "guides": [],
                 "collapsible": false,
                 "collapsed": false
               },
@@ -556,15 +75,9 @@
                 "role": "limb",
                 "quiet": true,
                 "group": "unused",
-                "name": "Unused ports (5)",
-                "depth": 3,
+                "name": "Unused ports (7)",
+                "depth": 1,
                 "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
                   {
                     "kind": "mid",
                     "w": 2
@@ -583,16 +96,10 @@
                 "state": "none",
                 "group": "storage",
                 "name": "Storage",
-                "detail": "3 disks",
-                "value": "5 TB",
-                "depth": 3,
+                "detail": "1 disk",
+                "value": "2 TB",
+                "depth": 1,
                 "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
                   {
                     "kind": "mid",
                     "w": 2
@@ -624,98 +131,8 @@
                     "solid_state": true
                   }
                 },
-                "depth": 4,
+                "depth": 2,
                 "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "mid",
-                    "w": 1
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "prow",
-              "props": {
-                "icon": "storage",
-                "role": "twig",
-                "state": "none",
-                "name": "GEMINI IND",
-                "detail": "External",
-                "link": "USB",
-                "value": "2 TB",
-                "raw": {
-                  "disk": {
-                    "node": "disk4",
-                    "name": "GEMINI IND",
-                    "model": "GEMINI IND",
-                    "size": 2000398934016,
-                    "internal": false,
-                    "bus": "USB",
-                    "solid_state": false
-                  }
-                },
-                "depth": 4,
-                "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "mid",
-                    "w": 1
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "prow",
-              "props": {
-                "icon": "storage",
-                "role": "twig",
-                "state": "none",
-                "name": "Disky-2TB-2008",
-                "detail": "External · GEMINI IND",
-                "link": "USB",
-                "value": "1 TB",
-                "raw": {
-                  "disk": {
-                    "node": "disk62",
-                    "name": "Disky-2TB-2008",
-                    "model": "GEMINI IND",
-                    "size": 1000204886016,
-                    "internal": false,
-                    "bus": "USB",
-                    "solid_state": false
-                  }
-                },
-                "depth": 4,
-                "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
                   {
                     "kind": "pass"
                   },
@@ -738,14 +155,8 @@
                 "name": "Bluetooth",
                 "detail": "Wireless",
                 "link": "Bluetooth",
-                "depth": 3,
+                "depth": 1,
                 "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
                   {
                     "kind": "mid",
                     "w": 2
@@ -766,7 +177,7 @@
                 "detail": "Pradeep’s Magic Keyboard",
                 "link": "Bluetooth",
                 "battery": {
-                  "percent": 93,
+                  "percent": 91,
                   "label": ""
                 },
                 "raw": {
@@ -782,18 +193,12 @@
                       "vendor_id": "0x004C"
                     },
                     "battery": {
-                      "percent": 93
+                      "percent": 91
                     }
                   }
                 },
-                "depth": 4,
+                "depth": 2,
                 "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
                   {
                     "kind": "pass"
                   },
@@ -817,7 +222,7 @@
                 "detail": "Pradeep’s Magic Trackpad",
                 "link": "Bluetooth",
                 "battery": {
-                  "percent": 84,
+                  "percent": 80,
                   "label": ""
                 },
                 "raw": {
@@ -833,18 +238,12 @@
                       "vendor_id": "0x004C"
                     },
                     "battery": {
-                      "percent": 84
+                      "percent": 80
                     }
                   }
                 },
-                "depth": 4,
+                "depth": 2,
                 "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
                   {
                     "kind": "pass"
                   },
@@ -869,14 +268,8 @@
                 "name": "Wi-Fi",
                 "detail": "Built-in, on en0",
                 "link": "",
-                "depth": 3,
+                "depth": 1,
                 "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
                   {
                     "kind": "mid",
                     "w": 2
@@ -896,12 +289,12 @@
                 "group": "netwifi",
                 "name": "supermonkeys22",
                 "detail": "192.168.4.109 · en0",
-                "link": "780 Mb/s",
+                "link": "866 Mb/s",
                 "speed": null,
                 "lsub": "5 GHz · ch 64",
                 "traffic": {
-                  "rx": "117 kB/s",
-                  "tx": "344.5 kB/s"
+                  "rx": "28.7 kB/s",
+                  "tx": "136.9 kB/s"
                 },
                 "state": "on",
                 "stateWord": "Default route",
@@ -926,31 +319,25 @@
                     "service": "Wi-Fi",
                     "wifi": {
                       "ssid": "supermonkeys22",
-                      "rate_mbps": 780,
+                      "rate_mbps": 866,
                       "band": "5 GHz",
                       "phy": "802.11ac",
                       "channel": 64,
                       "width_mhz": 80,
-                      "mcs": 8,
+                      "mcs": 9,
                       "security": "WPA2 Personal",
-                      "signal_dbm": -54,
-                      "noise_dbm": -93
+                      "signal_dbm": -48,
+                      "noise_dbm": -94
                     },
                     "traffic": {
-                      "rx_bps": 119791.20318469909,
-                      "tx_bps": 352732.7130454482
+                      "rx_bps": 29340.996426996364,
+                      "tx_bps": 140152.23817754223
                     }
                   },
                   "where": "Wi-Fi"
                 },
-                "depth": 4,
+                "depth": 2,
                 "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
                   {
                     "kind": "pass"
                   },
@@ -975,16 +362,10 @@
                 "name": "VPNs",
                 "detail": "Tunnels macOS reports",
                 "link": "",
-                "depth": 3,
+                "depth": 1,
                 "guides": [
                   {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "mid",
+                    "kind": "last",
                     "w": 2
                   }
                 ],
@@ -1006,8 +387,8 @@
                 "speed": null,
                 "lsub": "",
                 "traffic": {
-                  "rx": "103 B/s",
-                  "tx": "55 B/s"
+                  "rx": "0 B/s",
+                  "tx": "0 B/s"
                 },
                 "state": "on",
                 "stateWord": "Connected",
@@ -1031,22 +412,16 @@
                     "service": "Tailscale",
                     "connected": true,
                     "traffic": {
-                      "rx_bps": 102.94438703178423,
-                      "tx_bps": 55.078525545668
+                      "rx_bps": 0,
+                      "tx_bps": 0
                     }
                   },
                   "where": "VPNs"
                 },
-                "depth": 4,
+                "depth": 2,
                 "guides": [
                   {
                     "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "pass"
                   },
                   {
                     "kind": "mid",
@@ -1089,149 +464,6 @@
                   },
                   "where": "VPNs"
                 },
-                "depth": 4,
-                "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "last",
-                    "w": 1
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
-              },
-              "children": []
-            },
-            {
-              "type": "prow",
-              "props": {
-                "icon": "bridge",
-                "role": "limb",
-                "state": "on",
-                "quiet": false,
-                "group": "netother",
-                "name": "Other interfaces",
-                "detail": "Virtual adapters and peer-to-peer radios",
-                "link": "",
-                "depth": 3,
-                "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "pass"
-                  },
-                  {
-                    "kind": "last",
-                    "w": 2
-                  }
-                ],
-                "collapsible": true,
-                "collapsed": true
-              },
-              "children": []
-            },
-            {
-              "type": "prow",
-              "props": {
-                "icon": "hub",
-                "role": "twig",
-                "state": "powered",
-                "name": "Anker USB-C Hub Device",
-                "chip": null,
-                "detail": "On the display's rear port",
-                "link": "5 Gb/s",
-                "speed": {
-                  "got": 5000000000,
-                  "max": 40000000000,
-                  "why": null
-                },
-                "power": null,
-                "battery": {
-                  "muted": true,
-                  "label": "Wired"
-                },
-                "raw": {
-                  "device": {
-                    "name": "Anker USB-C Hub Device",
-                    "vendor": "Anker Innovations Limit",
-                    "kind": "hub",
-                    "link": "5 Gb/s",
-                    "offered_w": 7.5,
-                    "supplies_w": null,
-                    "battery": null,
-                    "note": null,
-                    "guessed": false,
-                    "last_known_on_port": null,
-                    "state": "powered",
-                    "children": [
-                      {
-                        "name": "USB3.0 Card Reader",
-                        "vendor": "Generic",
-                        "kind": "card",
-                        "link": "5 Gb/s",
-                        "offered_w": null,
-                        "supplies_w": null,
-                        "battery": null,
-                        "note": null,
-                        "guessed": false,
-                        "last_known_on_port": null,
-                        "state": "powered",
-                        "children": [],
-                        "detail": {
-                          "serial": "000000001539",
-                          "usb_id": "05e3:0749",
-                          "firmware": "15.39",
-                          "speed": "5 Gb/s"
-                        },
-                        "link_bps": 5000000000,
-                        "seen_max_bps": 5000000000,
-                        "placement": "matched_thunderbolt_device"
-                      },
-                      {
-                        "name": "MPKmini2",
-                        "vendor": "AKAI",
-                        "kind": "midi",
-                        "link": "12 Mb/s",
-                        "offered_w": null,
-                        "supplies_w": null,
-                        "battery": null,
-                        "note": null,
-                        "guessed": false,
-                        "last_known_on_port": null,
-                        "state": "powered",
-                        "children": [],
-                        "detail": {
-                          "serial": "0001",
-                          "usb_id": "2011:0715",
-                          "firmware": "",
-                          "speed": "12 Mb/s"
-                        },
-                        "link_bps": 12000000,
-                        "seen_max_bps": 12000000,
-                        "placement": "matched_thunderbolt_device"
-                      }
-                    ],
-                    "detail": {
-                      "serial": "",
-                      "usb_id": "2109:0817",
-                      "firmware": "a.04",
-                      "speed": "5 Gb/s"
-                    },
-                    "link_bps": 5000000000,
-                    "seen_max_bps": 5000000000,
-                    "placement": "matched_thunderbolt_device"
-                  },
-                  "where": "On the display's rear port"
-                },
                 "depth": 2,
                 "guides": [
                   {
@@ -1246,132 +478,1146 @@
                 "collapsed": false
               },
               "children": []
-            },
+            }
+          ]
+        },
+        {
+          "type": "ptable",
+          "props": {
+            "plain": true
+          },
+          "children": [
             {
-              "type": "prow",
+              "type": "pkind",
               "props": {
-                "icon": "card",
-                "role": "twig",
-                "state": "powered",
-                "name": "Generic USB3.0 Card Reader",
-                "chip": null,
-                "detail": "",
-                "link": "5 Gb/s",
-                "speed": {
-                  "got": 5000000000,
-                  "max": 5000000000,
-                  "why": null
-                },
-                "power": null,
-                "battery": {
-                  "muted": true,
-                  "label": "Wired"
-                },
-                "raw": {
-                  "device": {
-                    "name": "USB3.0 Card Reader",
-                    "vendor": "Generic",
-                    "kind": "card",
-                    "link": "5 Gb/s",
-                    "offered_w": null,
-                    "supplies_w": null,
-                    "battery": null,
-                    "note": null,
-                    "guessed": false,
-                    "last_known_on_port": null,
-                    "state": "powered",
-                    "children": [],
-                    "detail": {
-                      "serial": "000000001539",
-                      "usb_id": "05e3:0749",
-                      "firmware": "15.39",
-                      "speed": "5 Gb/s"
-                    },
-                    "link_bps": 5000000000,
-                    "seen_max_bps": 5000000000,
-                    "placement": "matched_thunderbolt_device"
-                  },
-                  "where": ""
-                },
-                "depth": 3,
-                "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "mid",
-                    "w": 1
-                  }
-                ],
-                "collapsible": false,
-                "collapsed": false
+                "label": "Card readers"
               },
               "children": []
             },
             {
               "type": "prow",
               "props": {
-                "icon": "midi",
-                "role": "twig",
-                "state": "powered",
-                "name": "AKAI MPKmini2",
-                "chip": null,
-                "detail": "",
-                "link": "12 Mb/s",
-                "speed": {
-                  "got": 12000000,
-                  "max": 5000000000,
-                  "why": null
-                },
-                "power": null,
-                "battery": {
-                  "muted": true,
-                  "label": "Wired"
-                },
+                "name": "OWC Card Reader",
+                "icon": "card",
+                "value": "1 link",
+                "state": "none",
                 "raw": {
-                  "device": {
+                  "saved": {
+                    "key": "usb:1e91:d002:00000000000870",
+                    "name": "OWC Card Reader",
+                    "vendor": "Other World Computing",
+                    "kind": "card",
+                    "findings": {
+                      "current": [
+                        {
+                          "field": "maker",
+                          "value": "Other World Computing (OWC)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158857
+                        },
+                        {
+                          "field": "specs",
+                          "value": "OWC USB-C memory card reader, vendor ID 0x1e91; 5 Gbps (USB 3.2 Gen 1) link. OWC's current USB-C card readers are the Atlas family, e.g. Atlas Dual SD UHS-II and Atlas single-slot readers, bus-powered, up to ~300 MB/s per SD card.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158857
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Offloads SD/microSD (UHS-II) camera cards to the Mac at 5 Gbps; used for photo and video ingest.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158858
+                        },
+                        {
+                          "field": "note",
+                          "value": "OWC vendor and 5 Gbps link are certain; the exact model is unknown because OWC does not publish PID 0xd002. The name 'OWC Card Reader' and its co-appearance with the Gemini suggest either a Gemini-internal reader or an attached OWC Atlas reader.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158859
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=OWC+USB-C+card+reader+Atlas&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500526
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "unknown - OWC vendor is certain from VID 0x1e91, but OWC does not publish PID 0xd002, so the exact reader model and year are unconfirmed",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703506181
+                        },
+                        {
+                          "field": "manual",
+                          "value": "unconfirmed - OWC does not publish PID 0xd002, so the exact reader model and its manual PDF are unmatched. OWC indexes its manuals at https://www.owc.com/support; if this is the reader built into the Gemini dock it is covered by https://www.owc.com/solutions/gemini",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945389
+                        }
+                      ],
+                      "history": [
+                        {
+                          "field": "maker",
+                          "value": "Other World Computing (OWC)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158857
+                        },
+                        {
+                          "field": "specs",
+                          "value": "OWC USB-C memory card reader, vendor ID 0x1e91; 5 Gbps (USB 3.2 Gen 1) link. OWC's current USB-C card readers are the Atlas family, e.g. Atlas Dual SD UHS-II and Atlas single-slot readers, bus-powered, up to ~300 MB/s per SD card.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158857
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Offloads SD/microSD (UHS-II) camera cards to the Mac at 5 Gbps; used for photo and video ingest.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158858
+                        },
+                        {
+                          "field": "note",
+                          "value": "OWC vendor and 5 Gbps link are certain; the exact model is unknown because OWC does not publish PID 0xd002. The name 'OWC Card Reader' and its co-appearance with the Gemini suggest either a Gemini-internal reader or an attached OWC Atlas reader.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158859
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=OWC+USB-C+card+reader+Atlas&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500526
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "unknown - OWC vendor is certain from VID 0x1e91, but OWC does not publish PID 0xd002, so the exact reader model and year are unconfirmed",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703506181
+                        },
+                        {
+                          "field": "manual",
+                          "value": "unconfirmed - OWC does not publish PID 0xd002, so the exact reader model and its manual PDF are unmatched. OWC indexes its manuals at https://www.owc.com/support; if this is the reader built into the Gemini dock it is covered by https://www.owc.com/solutions/gemini",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945389
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "name": "USB3.0 Card Reader",
+                "icon": "card",
+                "value": "1 link",
+                "state": "none",
+                "raw": {
+                  "saved": {
+                    "key": "usb:05e3:0749:000000001539",
+                    "name": "USB3.0 Card Reader",
+                    "vendor": "Generic",
+                    "kind": "card",
+                    "findings": {
+                      "current": [
+                        {
+                          "field": "maker",
+                          "value": "Generic / no brand; controller chip by Genesys Logic (VID 0x05e3)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158852
+                        },
+                        {
+                          "field": "specs",
+                          "value": "USB 3.0 card reader built on a Genesys Logic GL3224-class controller (PID 0x0749 in the Genesys Multi-Card Reader / USB3.0 Card Reader driver family). One card slot (SD/TF family), bus-powered, up to 5 Gbps link (USB 3.2 Gen 1). Reported as 5 Gbps on USB-C 1 and USB-C 2.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158852
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Reads camera memory cards (SD/microSD) from a USB-C Mac; commonly a cheap pocket or dock-integrated reader for offloading photos.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158853
+                        },
+                        {
+                          "field": "note",
+                          "value": "No manufacturer or model string beyond the Genesys Logic chip ID, so exact product and year are unknown; the chip family is USB 3.0 (5 Gbps) era.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158853
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=Genesys+Logic+USB+3.0+card+reader+GL3224&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500523
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "unknown - the USB IDs only identify a Genesys Logic USB 3.0 card-reader chip (PID 0x0749), not a branded product, so no release year can be given",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703506176
+                        },
+                        {
+                          "field": "manual",
+                          "value": "unconfirmed - generic unbranded reader on a Genesys Logic GL3224-class controller, so there is no per-product manual. Controller vendor: https://www.genesyslogic.com.tw/",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945391
+                        }
+                      ],
+                      "history": [
+                        {
+                          "field": "maker",
+                          "value": "Generic / no brand; controller chip by Genesys Logic (VID 0x05e3)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158852
+                        },
+                        {
+                          "field": "specs",
+                          "value": "USB 3.0 card reader built on a Genesys Logic GL3224-class controller (PID 0x0749 in the Genesys Multi-Card Reader / USB3.0 Card Reader driver family). One card slot (SD/TF family), bus-powered, up to 5 Gbps link (USB 3.2 Gen 1). Reported as 5 Gbps on USB-C 1 and USB-C 2.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158852
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Reads camera memory cards (SD/microSD) from a USB-C Mac; commonly a cheap pocket or dock-integrated reader for offloading photos.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158853
+                        },
+                        {
+                          "field": "note",
+                          "value": "No manufacturer or model string beyond the Genesys Logic chip ID, so exact product and year are unknown; the chip family is USB 3.0 (5 Gbps) era.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158853
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=Genesys+Logic+USB+3.0+card+reader+GL3224&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500523
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "unknown - the USB IDs only identify a Genesys Logic USB 3.0 card-reader chip (PID 0x0749), not a branded product, so no release year can be given",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703506176
+                        },
+                        {
+                          "field": "manual",
+                          "value": "unconfirmed - generic unbranded reader on a Genesys Logic GL3224-class controller, so there is no per-product manual. Controller vendor: https://www.genesyslogic.com.tw/",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945391
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "children": []
+            },
+            {
+              "type": "pkind",
+              "props": {
+                "label": "Devices"
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "name": "OWC GEMINI IND",
+                "icon": "device",
+                "value": "2 links",
+                "state": "none",
+                "raw": {
+                  "saved": {
+                    "key": "usb:1e91:de68:AAAABBBB0011",
+                    "name": "OWC GEMINI IND",
+                    "vendor": "Other World Computing",
+                    "kind": "device",
+                    "findings": {
+                      "current": [
+                        {
+                          "field": "maker",
+                          "value": "Other World Computing (OWC)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158859
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "2021 (Gemini announced and reviewed from mid-2021; a 1GbE revision and a Gemini Ultra followed)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158860
+                        },
+                        {
+                          "field": "specs",
+                          "value": "OWC Gemini Thunderbolt 3 (USB-C) dock and dual-bay RAID enclosure. Two drive bays for 2.5/3.5-inch SATA SSDs or HDDs (up to 48TB), hardware RAID 0/1/Span/independent, up to ~956 MB/s with dual SSDs; two Thunderbolt 3 ports at 40Gb/s with 27W power delivery, two USB 3.2 Gen 2 (10Gb/s) USB-A ports, 2.5GbE Ethernet, HDMI 2.1 (8K) or DisplayPort, and a front SD UHS-II card reader. The USB device here (reported serial AAAABBBB0011) ships the dock's USB hub and card reader.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693161468
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Single-cable desktop dock and external storage: adds 40Gb/s Thunderbolt, 10Gb/s USB-A, Ethernet, display output and a UHS-II SD reader while holding two internal drives.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158861
+                        },
+                        {
+                          "field": "note",
+                          "value": "Vendor ID 0x1e91 is OWC and the name 'OWC GEMINI IND' matches the Gemini enclosure; the serial AAAABBBB0011 looks like a placeholder, and the 10 Gbps USB identity is the dock's USB part, not its Thunderbolt link.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158862
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=OWC+Gemini+Thunderbolt+3+dock+dual-bay+RAID&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500528
+                        },
+                        {
+                          "field": "manual",
+                          "value": "https://www.owc.com/solutions/gemini - OWC's official Gemini dock page linking the support manual. OWC publishes separate manuals for the 1GbE and 2.5GbE revisions and the revision is not readable over USB, so the exact PDF is unconfirmed",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945386
+                        }
+                      ],
+                      "history": [
+                        {
+                          "field": "maker",
+                          "value": "Other World Computing (OWC)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158859
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "2021 (Gemini announced and reviewed from mid-2021; a 1GbE revision and a Gemini Ultra followed)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158860
+                        },
+                        {
+                          "field": "specs",
+                          "value": "OWC Gemini Thunderbolt 3 (USB-C) dock and dual-bay RAID enclosure. Two drive bays for 2.5/3.5-inch SATA SSDs or HDDs (up to 48TB), hardware RAID 0/1/Span/independent, up to ~956 MB/s with dual SSDs; two Thunderbolt 3 ports at 40Gb/s with 27W power delivery, two USB 3.2 Gen 2 (10Gb/s) USB-A ports, 2.5GbE Ethernet, HDMI 2.1 (8K) or DisplayPort, and a front SD UHS-II card reader. The USB device here (Ã¦reported serial AAAABBBB0011) ships the dock's USB hub and card reader.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158861
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Single-cable desktop dock and external storage: adds 40Gb/s Thunderbolt, 10Gb/s USB-A, Ethernet, display output and a UHS-II SD reader while holding two internal drives.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158861
+                        },
+                        {
+                          "field": "note",
+                          "value": "Vendor ID 0x1e91 is OWC and the name 'OWC GEMINI IND' matches the Gemini enclosure; the serial AAAABBBB0011 looks like a placeholder, and the 10 Gbps USB identity is the dock's USB part, not its Thunderbolt link.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158862
+                        },
+                        {
+                          "field": "specs",
+                          "value": "OWC Gemini Thunderbolt 3 (USB-C) dock and dual-bay RAID enclosure. Two drive bays for 2.5/3.5-inch SATA SSDs or HDDs (up to 48TB), hardware RAID 0/1/Span/independent, up to ~956 MB/s with dual SSDs; two Thunderbolt 3 ports at 40Gb/s with 27W power delivery, two USB 3.2 Gen 2 (10Gb/s) USB-A ports, 2.5GbE Ethernet, HDMI 2.1 (8K) or DisplayPort, and a front SD UHS-II card reader. The USB device here (reported serial AAAABBBB0011) ships the dock's USB hub and card reader.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693161468
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=OWC+Gemini+Thunderbolt+3+dock+dual-bay+RAID&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500528
+                        },
+                        {
+                          "field": "manual",
+                          "value": "https://www.owc.com/solutions/gemini - OWC's official Gemini dock page linking the support manual. OWC publishes separate manuals for the 1GbE and 2.5GbE revisions and the revision is not readable over USB, so the exact PDF is unconfirmed",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945386
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "children": []
+            },
+            {
+              "type": "pkind",
+              "props": {
+                "label": "Displays"
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "name": "Studio Display",
+                "icon": "display",
+                "value": "2 links",
+                "state": "none",
+                "raw": {
+                  "saved": {
+                    "key": "usb:05ac:1114:00008030-000874560EBA802E",
+                    "name": "Studio Display",
+                    "vendor": "Apple Inc.",
+                    "kind": "display",
+                    "findings": {
+                      "current": [
+                        {
+                          "field": "maker",
+                          "value": "Apple",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158848
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "2022",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158849
+                        },
+                        {
+                          "field": "specs",
+                          "value": "Studio Display (A2525): 27-inch 5K Retina panel 5120x2880 at 218 ppi, 600 nits, P3; Apple A13 Bionic chip; 12MP Ultra Wide camera with Center Stage; six-speaker system; one upstream Thunderbolt 3 port (96W host charging) and three downstream USB-C ports at up to 10Gb/s. Composite USB device (UVC video, USB audio, HID) seen here as PID 0x1114.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158849
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Desktop 5K monitor and Thunderbolt dock: drives the display plus camera, speakers and mic, and adds three USB-C peripheral ports over a single cable to the Mac.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158850
+                        },
+                        {
+                          "field": "note",
+                          "value": "PID 0x1114 is documented as the Apple Studio Display composite device; the negotiated 480 Mbps link is the USB 2.0 control plane, not the data path.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158851
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=Apple+Studio+Display+A2525+27-inch+5K&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500521
+                        },
+                        {
+                          "field": "manual",
+                          "value": "https://support.apple.com/guide/studio-display/welcome/mac - Apple's official Studio Display Getting Started Guide; setup article at https://support.apple.com/en-us/102286",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945382
+                        }
+                      ],
+                      "history": [
+                        {
+                          "field": "maker",
+                          "value": "Apple",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158848
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "2022",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158849
+                        },
+                        {
+                          "field": "specs",
+                          "value": "Studio Display (A2525): 27-inch 5K Retina panel 5120x2880 at 218 ppi, 600 nits, P3; Apple A13 Bionic chip; 12MP Ultra Wide camera with Center Stage; six-speaker system; one upstream Thunderbolt 3 port (96W host charging) and three downstream USB-C ports at up to 10Gb/s. Composite USB device (UVC video, USB audio, HID) seen here as PID 0x1114.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158849
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Desktop 5K monitor and Thunderbolt dock: drives the display plus camera, speakers and mic, and adds three USB-C peripheral ports over a single cable to the Mac.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158850
+                        },
+                        {
+                          "field": "note",
+                          "value": "PID 0x1114 is documented as the Apple Studio Display composite device; the negotiated 480 Mbps link is the USB 2.0 control plane, not the data path.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158851
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=Apple+Studio+Display+A2525+27-inch+5K&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500521
+                        },
+                        {
+                          "field": "manual",
+                          "value": "https://support.apple.com/guide/studio-display/welcome/mac - Apple's official Studio Display Getting Started Guide; setup article at https://support.apple.com/en-us/102286",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945382
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "children": []
+            },
+            {
+              "type": "pkind",
+              "props": {
+                "label": "Headsets"
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "name": "Quest 3",
+                "icon": "headset",
+                "value": "2 links",
+                "state": "none",
+                "raw": {
+                  "saved": {
+                    "key": "usb:2833:5013:2G0YC1ZF9M0GJM",
+                    "name": "Quest 3",
+                    "vendor": "Oculus",
+                    "kind": "headset",
+                    "findings": {
+                      "current": [
+                        {
+                          "field": "maker",
+                          "value": "Meta (Meta Quest 3, sold under the Oculus brand; vendor ID 0x2833 = Oculus VR / Meta)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158871
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "2023 (announced 1 June 2023, released 10 October 2023)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158872
+                        },
+                        {
+                          "field": "specs",
+                          "value": "Meta Quest 3 standalone VR/MR headset: Qualcomm Snapdragon XR2 Gen 2 with Adreno 740, 12GB RAM, 128GB or 512GB storage, two 2064x2208 per-eye LCD panels with pancake lenses and colour passthrough; one USB-C 3.2 Gen 1 (5 Gbps) port used for charging and data plus 10W-class charging.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158873
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Standalone mixed-reality headset; the USB-C connection to the Mac is used for Meta Quest Link PC VR streaming, ADB/developer access and file transfer.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158874
+                        },
+                        {
+                          "field": "note",
+                          "value": "PID 0x5013 with serial 2G0YC1ZF9M0GJM identifies a Quest 3; the 480 Mbps (USB 2.0) link it negotiated is below the headset's 5 Gbps port, which usually means a USB 2.0 or charge-only cable, not a headset limit. Storage size (128 vs 512 GB) is not readable over USB.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158875
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=Meta+Quest+3+128GB&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500533
+                        },
+                        {
+                          "field": "manual",
+                          "value": "https://www.meta.com/quest/quest-3/ - Meta's official Quest 3 product and tech-specs page; safety and warranty guide at https://www.meta.com/legal/quest/health-and-safety-warnings/quest-3/",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945396
+                        }
+                      ],
+                      "history": [
+                        {
+                          "field": "maker",
+                          "value": "Meta (Meta Quest 3, sold under the Oculus brand; vendor ID 0x2833 = Oculus VR / Meta)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158871
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "2023 (announced 1 June 2023, released 10 October 2023)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158872
+                        },
+                        {
+                          "field": "specs",
+                          "value": "Meta Quest 3 standalone VR/MR headset: Qualcomm Snapdragon XR2 Gen 2 with Adreno 740, 12GB RAM, 128GB or 512GB storage, two 2064x2208 per-eye LCD panels with pancake lenses and colour passthrough; one USB-C 3.2 Gen 1 (5 Gbps) port used for charging and data plus 10W-class charging.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158873
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Standalone mixed-reality headset; the USB-C connection to the Mac is used for Meta Quest Link PC VR streaming, ADB/developer access and file transfer.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158874
+                        },
+                        {
+                          "field": "note",
+                          "value": "PID 0x5013 with serial 2G0YC1ZF9M0GJM identifies a Quest 3; the 480 Mbps (USB 2.0) link it negotiated is below the headset's 5 Gbps port, which usually means a USB 2.0 or charge-only cable, not a headset limit. Storage size (128 vs 512 GB) is not readable over USB.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158875
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=Meta+Quest+3+128GB&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500533
+                        },
+                        {
+                          "field": "manual",
+                          "value": "https://www.meta.com/quest/quest-3/ - Meta's official Quest 3 product and tech-specs page; safety and warranty guide at https://www.meta.com/legal/quest/health-and-safety-warnings/quest-3/",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945396
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "name": "Quest 3",
+                "icon": "headset",
+                "value": "2 links",
+                "state": "none",
+                "raw": {
+                  "saved": {
+                    "key": "usb:2833:5018:2G0YC1ZF9M0GJM",
+                    "name": "Quest 3",
+                    "vendor": "Oculus",
+                    "kind": "headset",
+                    "findings": {
+                      "current": [
+                        {
+                          "field": "maker",
+                          "value": "Meta (Meta Quest 3, sold under the Oculus brand; vendor ID 0x2833 = Oculus VR / Meta)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158876
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "2023 (announced 1 June 2023, released 10 October 2023)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158877
+                        },
+                        {
+                          "field": "specs",
+                          "value": "Same headset as the 0x5013 entry (identical serial 2G0YC1ZF9M0GJM): Meta Quest 3 with Snapdragon XR2 Gen 2, 12GB RAM, 128GB/512GB storage, 2064x2208 per eye, USB-C 3.2 Gen 1 (5 Gbps) port. PID 0x5018 is the alternate Quest 3 USB personality/mode (e.g. ADB/charging state).",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158877
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Standalone VR/MR headset; the USB link to the Mac serves Quest Link streaming, ADB debugging and file transfer.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158878
+                        },
+                        {
+                          "field": "note",
+                          "value": "Same serial as usb:2833:5013, so the two product IDs are the same physical Quest 3 in different USB modes; it also negotiated only 480 Mbps (USB 2.0), suggesting a USB 2.0 or charge-only cable.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158879
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=Meta+Quest+3+128GB&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500535
+                        },
+                        {
+                          "field": "manual",
+                          "value": "https://www.meta.com/quest/quest-3/ - Meta's official Quest 3 product and tech-specs page (same physical headset as the 0x5013 entry); safety and warranty guide at https://www.meta.com/legal/quest/health-and-safety-warnings/quest-3/",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945398
+                        }
+                      ],
+                      "history": [
+                        {
+                          "field": "maker",
+                          "value": "Meta (Meta Quest 3, sold under the Oculus brand; vendor ID 0x2833 = Oculus VR / Meta)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158876
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "2023 (announced 1 June 2023, released 10 October 2023)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158877
+                        },
+                        {
+                          "field": "specs",
+                          "value": "Same headset as the 0x5013 entry (identical serial 2G0YC1ZF9M0GJM): Meta Quest 3 with Snapdragon XR2 Gen 2, 12GB RAM, 128GB/512GB storage, 2064x2208 per eye, USB-C 3.2 Gen 1 (5 Gbps) port. PID 0x5018 is the alternate Quest 3 USB personality/mode (e.g. ADB/charging state).",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158877
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Standalone VR/MR headset; the USB link to the Mac serves Quest Link streaming, ADB debugging and file transfer.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158878
+                        },
+                        {
+                          "field": "note",
+                          "value": "Same serial as usb:2833:5013, so the two product IDs are the same physical Quest 3 in different USB modes; it also negotiated only 480 Mbps (USB 2.0), suggesting a USB 2.0 or charge-only cable.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158879
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=Meta+Quest+3+128GB&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500535
+                        },
+                        {
+                          "field": "manual",
+                          "value": "https://www.meta.com/quest/quest-3/ - Meta's official Quest 3 product and tech-specs page (same physical headset as the 0x5013 entry); safety and warranty guide at https://www.meta.com/legal/quest/health-and-safety-warnings/quest-3/",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945398
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "children": []
+            },
+            {
+              "type": "pkind",
+              "props": {
+                "label": "Hubs & docks"
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "name": "Anker USB-C Hub Device",
+                "icon": "hub",
+                "value": "1 link",
+                "state": "none",
+                "raw": {
+                  "saved": {
+                    "key": "usb:2109:0817:",
+                    "name": "Anker USB-C Hub Device",
+                    "vendor": "Anker Innovations Limit",
+                    "kind": "hub",
+                    "findings": {
+                      "current": [
+                        {
+                          "field": "maker",
+                          "value": "Anker Innovations (hub sold by Anker; hub controller chip is VIA Labs, VID 0x2109 / PID 0x0817)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158868
+                        },
+                        {
+                          "field": "specs",
+                          "value": "USB 3.0 hub controller: VIA Labs VL812/VL817-class USB 3.2 Gen 1 hub (PID 0x0817), 5 Gbps; the USB device shown as 'Anker USB-C Hub Device'. Anker's USB-C hubs of this class (PowerExpand 6-in-1 and similar) add USB-A/USB-C data ports, HDMI, Ethernet and SD on one USB-C cable, with the hub chip's PID shared across several Anker models.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158868
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Expands one Mac USB-C port into several USB ports (plus, on most Anker models, HDMI/Ethernet/card slots) so the Mac carries multiple devices from one port.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158869
+                        },
+                        {
+                          "field": "note",
+                          "value": "Anker as the seller is from the USB name string; VIA Labs 0x2109:0x0817 is the hub chip inside it, so several Anker models share the same IDs. The exact Anker model is not identifiable from the IDs.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158870
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=Anker+USB-C+hub+PowerExpand&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500532
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "unknown - the only USB IDs are VIA Labs hub-chip IDs (0x2109:0x0817) shared across several Anker models, so the exact hub and its year are unconfirmed",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703506183
+                        },
+                        {
+                          "field": "manual",
+                          "value": "unconfirmed - only the VIA Labs hub chip ID (0x2109:0x0817) is readable, shared across several Anker models, so no single Anker manual can be matched. Anker's manual lookup: https://service.anker.com/",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945395
+                        }
+                      ],
+                      "history": [
+                        {
+                          "field": "maker",
+                          "value": "Anker Innovations (hub sold by Anker; hub controller chip is VIA Labs, VID 0x2109 / PID 0x0817)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158868
+                        },
+                        {
+                          "field": "specs",
+                          "value": "USB 3.0 hub controller: VIA Labs VL812/VL817-class USB 3.2 Gen 1 hub (PID 0x0817), 5 Gbps; the USB device shown as 'Anker USB-C Hub Device'. Anker's USB-C hubs of this class (PowerExpand 6-in-1 and similar) add USB-A/USB-C data ports, HDMI, Ethernet and SD on one USB-C cable, with the hub chip's PID shared across several Anker models.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158868
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Expands one Mac USB-C port into several USB ports (plus, on most Anker models, HDMI/Ethernet/card slots) so the Mac carries multiple devices from one port.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158869
+                        },
+                        {
+                          "field": "note",
+                          "value": "Anker as the seller is from the USB name string; VIA Labs 0x2109:0x0817 is the hub chip inside it, so several Anker models share the same IDs. The exact Anker model is not identifiable from the IDs.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158870
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=Anker+USB-C+hub+PowerExpand&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500532
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "unknown - the only USB IDs are VIA Labs hub-chip IDs (0x2109:0x0817) shared across several Anker models, so the exact hub and its year are unconfirmed",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703506183
+                        },
+                        {
+                          "field": "manual",
+                          "value": "unconfirmed - only the VIA Labs hub chip ID (0x2109:0x0817) is readable, shared across several Anker models, so no single Anker manual can be matched. Anker's manual lookup: https://service.anker.com/",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945395
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "name": "USB3 Gen2 Hub",
+                "icon": "hub",
+                "value": "2 links",
+                "state": "none",
+                "raw": {
+                  "saved": {
+                    "key": "usb:05ac:101e:L6YHG4C5Y2",
+                    "name": "USB3 Gen2 Hub",
+                    "vendor": "Apple",
+                    "kind": "hub",
+                    "findings": {
+                      "current": [
+                        {
+                          "field": "purpose",
+                          "value": "Fans out the Studio Display's three downstream USB-C data ports for peripherals, storage and Ethernet dongles, so the Mac reaches them through the display rather than direct ports.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158847
+                        },
+                        {
+                          "field": "maker",
+                          "value": "Apple (internal component of the Apple Studio Display, not a standalone product)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158844
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "2022",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158845
+                        },
+                        {
+                          "field": "specs",
+                          "value": "USB 3.2 Gen 2 hub chip inside the 27-inch Studio Display; 10 Gbps (USB3 Gen2) on its upstream link; PID 0x101e is catalogued on the Apple Wiki as 'Studio Display - USB3 Gen2 Hub'. The display exposes three downstream USB-C ports at up to 10Gb/s from it.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158846
+                        },
+                        {
+                          "field": "note",
+                          "value": "Identified by USB product ID 0x101e documented as the Studio Display's USB3 Gen2 hub; it appears and disappears with the Studio Display (PID 0x1114).",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158847
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=Apple+Studio+Display&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500519
+                        },
+                        {
+                          "field": "manual",
+                          "value": "https://support.apple.com/guide/studio-display/welcome/mac - this is an internal hub component of the Studio Display, not a sold product, so it has no manual of its own; Apple documents the display that contains it",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945384
+                        }
+                      ],
+                      "history": [
+                        {
+                          "field": "purpose",
+                          "value": "x",
+                          "source": "test",
+                          "at_ms": 1798693078631
+                        },
+                        {
+                          "field": "maker",
+                          "value": "Apple (internal component of the Apple Studio Display, not a standalone product)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158844
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "2022",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158845
+                        },
+                        {
+                          "field": "specs",
+                          "value": "USB 3.2 Gen 2 hub chip inside the 27-inch Studio Display; 10 Gbps (USB3 Gen2) on its upstream link; PID 0x101e is catalogued on the Apple Wiki as 'Studio Display - USB3 Gen2 Hub'. The display exposes three downstream USB-C ports at up to 10Gb/s from it.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158846
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Fans out the Studio Display's three downstream USB-C data ports for peripherals, storage and Ethernet dongles, so the Mac reaches them through the display rather than direct ports.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158847
+                        },
+                        {
+                          "field": "note",
+                          "value": "Identified by USB product ID 0x101e documented as the Studio Display's USB3 Gen2 hub; it appears and disappears with the Studio Display (PID 0x1114).",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158847
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=Apple+Studio+Display&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500519
+                        },
+                        {
+                          "field": "manual",
+                          "value": "https://support.apple.com/guide/studio-display/welcome/mac - this is an internal hub component of the Studio Display, not a sold product, so it has no manual of its own; Apple documents the display that contains it",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945384
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "name": "USB3.1 Hub",
+                "icon": "hub",
+                "value": "1 link",
+                "state": "none",
+                "raw": {
+                  "saved": {
+                    "key": "usb:1e91:3006:000000001",
+                    "name": "USB3.1 Hub",
+                    "vendor": "Other World Computing",
+                    "kind": "hub",
+                    "findings": {
+                      "current": [
+                        {
+                          "field": "maker",
+                          "value": "Other World Computing (OWC)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158854
+                        },
+                        {
+                          "field": "specs",
+                          "value": "USB 3.1 Gen 2 hub device (10 Gbps), vendor ID 0x1e91 = Other World Computing; PID 0x3006 is not in public USB ID tables. Appears with the OWC Gemini dock (same first-seen timestamp as the Gemini and the OWC card reader) and also on the bare port earlier.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158855
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "The internal USB 3.1 Gen 2 hub that gives the OWC Gemini dock's USB-A ports and built-in card reader their 10 Gbps data path.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158855
+                        },
+                        {
+                          "field": "note",
+                          "value": "OWC and 10 Gbps are certain from the USB IDs and negotiated link; the exact model (hub chip inside the Gemini vs. a standalone OWC hub) is an inference from timestamps, not confirmed by a product ID.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158856
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=OWC+USB+3.1+Gen+2+hub+10Gb%2Fs&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500525
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "unknown - OWC vendor is certain from VID 0x1e91, but PID 0x3006 is not in public USB ID tables and the exact hub model is unconfirmed, so no year can be given",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703506179
+                        },
+                        {
+                          "field": "manual",
+                          "value": "unconfirmed - VID 0x1e91 is OWC but PID 0x3006 is not in public USB ID tables, so no manual can be matched to this exact hub. If it is the hub inside the OWC Gemini dock it is covered by https://www.owc.com/solutions/gemini",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945388
+                        }
+                      ],
+                      "history": [
+                        {
+                          "field": "maker",
+                          "value": "Other World Computing (OWC)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158854
+                        },
+                        {
+                          "field": "specs",
+                          "value": "USB 3.1 Gen 2 hub device (10 Gbps), vendor ID 0x1e91 = Other World Computing; PID 0x3006 is not in public USB ID tables. Appears with the OWC Gemini dock (same first-seen timestamp as the Gemini and the OWC card reader) and also on the bare port earlier.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158855
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "The internal USB 3.1 Gen 2 hub that gives the OWC Gemini dock's USB-A ports and built-in card reader their 10 Gbps data path.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158855
+                        },
+                        {
+                          "field": "note",
+                          "value": "OWC and 10 Gbps are certain from the USB IDs and negotiated link; the exact model (hub chip inside the Gemini vs. a standalone OWC hub) is an inference from timestamps, not confirmed by a product ID.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158856
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=OWC+USB+3.1+Gen+2+hub+10Gb%2Fs&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500525
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "unknown - OWC vendor is certain from VID 0x1e91, but PID 0x3006 is not in public USB ID tables and the exact hub model is unconfirmed, so no year can be given",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703506179
+                        },
+                        {
+                          "field": "manual",
+                          "value": "unconfirmed - VID 0x1e91 is OWC but PID 0x3006 is not in public USB ID tables, so no manual can be matched to this exact hub. If it is the hub inside the OWC Gemini dock it is covered by https://www.owc.com/solutions/gemini",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945388
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "children": []
+            },
+            {
+              "type": "pkind",
+              "props": {
+                "label": "MIDI"
+              },
+              "children": []
+            },
+            {
+              "type": "prow",
+              "props": {
+                "name": "MPKmini2",
+                "icon": "midi",
+                "value": "2 links",
+                "state": "none",
+                "raw": {
+                  "saved": {
+                    "key": "usb:2011:0715:0001",
                     "name": "MPKmini2",
                     "vendor": "AKAI",
                     "kind": "midi",
-                    "link": "12 Mb/s",
-                    "offered_w": null,
-                    "supplies_w": null,
-                    "battery": null,
-                    "note": null,
-                    "guessed": false,
-                    "last_known_on_port": null,
-                    "state": "powered",
-                    "children": [],
-                    "detail": {
-                      "serial": "0001",
-                      "usb_id": "2011:0715",
-                      "firmware": "",
-                      "speed": "12 Mb/s"
-                    },
-                    "link_bps": 12000000,
-                    "seen_max_bps": 12000000,
-                    "placement": "matched_thunderbolt_device"
-                  },
-                  "where": ""
-                },
-                "depth": 3,
-                "guides": [
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "blank"
-                  },
-                  {
-                    "kind": "last",
-                    "w": 1
+                    "findings": {
+                      "current": [
+                        {
+                          "field": "maker",
+                          "value": "Akai Professional (inMusic Brands); USB vendor ID 0x2011 is the Modern Device/HEXIN-style ID the MPKmini2 firmware reports, while Akai's main VID is 0x09e8",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158863
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "2015 (MPK mini mkII announcement; commonly cited, not confirmed by the vendor page in this lookup)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158864
+                        },
+                        {
+                          "field": "specs",
+                          "value": "Akai MPK mini mkII (MPKmini2) USB-MIDI controller: 25 velocity-sensitive mini keys, 8 backlit MPC-style pads, 4-way thumbstick, 8 assignable knobs, built-in arpeggiator, USB 2.0 Full Speed (12 Mbps) bus-powered, class-compliant MIDI, no audio interface.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158865
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Compact USB MIDI keyboard and pad controller for beat making and DAW control; powers from the Mac over USB and sends only MIDI, which is why it negotiates 12 Mbps USB Full Speed.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158866
+                        },
+                        {
+                          "field": "note",
+                          "value": "The USB strings 'AKAI' and 'MPKmini2' identify the model; the 12 Mbps link is the correct Full-Speed rate for a class-compliant USB-MIDI device.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158867
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=Akai+Professional+MPK+mini+mkII&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500530
+                        },
+                        {
+                          "field": "manual",
+                          "value": "https://www.akaipro.com/downloads-and-support/downloads/?product=MPK+Mini+MKII - Akai Professional's official MPK Mini MKII downloads page with the User Guide and Editor Guide PDFs",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945393
+                        }
+                      ],
+                      "history": [
+                        {
+                          "field": "maker",
+                          "value": "Akai Professional (inMusic Brands); USB vendor ID 0x2011 is the Modern Device/HEXIN-style ID the MPKmini2 firmware reports, while Akai's main VID is 0x09e8",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158863
+                        },
+                        {
+                          "field": "release_year",
+                          "value": "2015 (MPK mini mkII announcement; commonly cited, not confirmed by the vendor page in this lookup)",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158864
+                        },
+                        {
+                          "field": "specs",
+                          "value": "Akai MPK mini mkII (MPKmini2) USB-MIDI controller: 25 velocity-sensitive mini keys, 8 backlit MPC-style pads, 4-way thumbstick, 8 assignable knobs, built-in arpeggiator, USB 2.0 Full Speed (12 Mbps) bus-powered, class-compliant MIDI, no audio interface.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158865
+                        },
+                        {
+                          "field": "purpose",
+                          "value": "Compact USB MIDI keyboard and pad controller for beat making and DAW control; powers from the Mac over USB and sends only MIDI, which is why it negotiates 12 Mbps USB Full Speed.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158866
+                        },
+                        {
+                          "field": "note",
+                          "value": "The USB strings 'AKAI' and 'MPKmini2' identify the model; the 12 Mbps link is the correct Full-Speed rate for a class-compliant USB-MIDI device.",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798693158867
+                        },
+                        {
+                          "field": "amazon",
+                          "value": "https://www.amazon.com/s?k=Akai+Professional+MPK+mini+mkII&tag=ghskyf-20",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703500530
+                        },
+                        {
+                          "field": "manual",
+                          "value": "https://www.akaipro.com/downloads-and-support/downloads/?product=MPK+Mini+MKII - Akai Professional's official MPK Mini MKII downloads page with the User Guide and Editor Guide PDFs",
+                          "source": "DeepSeek V4.1 Flash",
+                          "at_ms": 1798703945393
+                        }
+                      ]
+                    }
                   }
-                ],
-                "collapsible": false,
-                "collapsed": false
+                }
               },
               "children": []
             }

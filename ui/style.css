@@ -38,6 +38,8 @@ main { flex: 1; }
 .tab { border: none; background: none; font: inherit; color: var(--muted); padding: 5px 12px; border-radius: 7px; cursor: pointer; }
 .tab:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .tab[aria-selected="true"] { color: var(--ink); background: var(--panel); font-weight: 600; }
+.tab-badge { margin-left: 6px; font-size: 11px; font-weight: 600; line-height: 1; padding: 2px 6px; border-radius: 999px; color: var(--muted); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.tab-badge[hidden] { display: none; }
 .agent { display: flex; align-items: center; gap: 10px; position: relative; }
 .agent-btn {
   display: inline-flex; align-items: center; gap: 8px;
@@ -222,12 +224,8 @@ footer { display: grid; gap: 10px; }
 .finding-value.link:hover { text-decoration: underline; }
 
 /* Saved devices: every annotated device, grouped by type, shown plugged in or not. */
-#saved { margin-top: var(--space-8); }
-.saved-head { font-size: var(--font-size-heading); font-weight: 600; margin: 0 0 var(--space-3); }
-.saved-group { margin-bottom: var(--space-5); }
-.saved-kind { font-size: var(--font-size-small); color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; padding: 0 0 var(--space-2); }
-.saved-row { display: flex; align-items: baseline; gap: var(--space-3); width: 100%; text-align: left; border: none; background: none; color: var(--ink); font: inherit; padding: 8px 2px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); cursor: pointer; }
-.saved-row:last-child { border-bottom: none; }
-.saved-row:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
-.saved-name { flex: 1 1 auto; }
-.saved-meta { color: var(--muted); font-size: var(--font-size-small); white-space: nowrap; }
+#saved { margin-top: var(--space-4); }
+/* Saved rows are the same prow the table draws; only the type heading is bespoke. It
+   spans the grid, groups the rows under it, and the first one needs no top gap. */
+.saved-kind { grid-column: 1 / -1; font-size: var(--font-size-small); color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; padding: 20px 0 6px; }
+.saved-kind:first-child { padding-top: 0; }

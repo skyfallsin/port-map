@@ -6,7 +6,7 @@ import {
   num, watts, amps, supplierState, batteryOf, powerOf, chipOf, node, cleanVendor, formalName,
   maxBpsOfPort, bpsLabel, bottleneck, deviceRow, macBat, portIcon, portCaps, portNuance,
   buildNested, flatten, tableFor, deviceDetailBlocks, macDetailBlocks,
-  netDetailBlocks, diskDetailBlocks,
+  netDetailBlocks, diskDetailBlocks, savedPanel,
 } from "./model.js";
 
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -16,6 +16,7 @@ function openDrawer(r) {
   // a panel. Clicking a group toggles it instead, so nothing here can throw on a row
   // that has nothing to describe.
   const raw = r.raw || {};
+  if (raw.saved) { openSavedDrawer(raw.saved); return; }
   const block = raw.net
     ? netDetailBlocks(raw.net, raw.where || "")
     : raw.disk ? diskDetailBlocks(raw.disk)
@@ -153,15 +154,6 @@ hooks.openDrawer = openDrawer;
 hooks.closeDrawer = closeDrawer;
 
 // ----- Saved devices: everything with findings, grouped by type, plugged in or not -----
-const KIND_LABELS = {
-  display: "Displays", audio: "Audio", midi: "MIDI", interface: "Audio interfaces",
-  headphones: "Headphones", airpods: "AirPods", network: "Network", storage: "Storage",
-  hub: "Hubs & docks", dock: "Hubs & docks", keyboard: "Keyboards", mouse: "Mice",
-  camera: "Cameras", phone: "Phones", headset: "Headsets", charger: "Chargers",
-  card: "Card readers", cardreader: "Card readers", device: "Devices", other: "Other",
-};
-function kindLabel(k) { return KIND_LABELS[k] || (k ? k[0].toUpperCase() + k.slice(1) : "Other"); }
-
 function openSavedDrawer(d) {
   const body = document.querySelector("#drawer .drawer-body");
   body.replaceChildren();
@@ -185,6 +177,8 @@ async function renderSaved() {
   if (!host || !window.__TAURI__) return;
   let list = [];
   try { list = await window.__TAURI__.core.invoke("saved_devices"); } catch { return; }
+  const badge = document.getElementById("saved-count");
+  if (badge) { badge.textContent = String(list.length); badge.hidden = list.length === 0; }
   host.replaceChildren();
   if (!list.length) {
     const empty = document.createElement("p");
@@ -192,32 +186,7 @@ async function renderSaved() {
     host.appendChild(empty);
     return;
   }
-
-  const byKind = new Map();
-  for (const d of list) {
-    const k = d.kind || "other";
-    if (!byKind.has(k)) byKind.set(k, []);
-    byKind.get(k).push(d);
-  }
-  for (const [kind, devs] of [...byKind].sort((a, b) => kindLabel(a[0]).localeCompare(kindLabel(b[0])))) {
-    const group = document.createElement("div");
-    group.className = "saved-group";
-    const gh = document.createElement("div");
-    gh.className = "saved-kind"; gh.textContent = kindLabel(kind);
-    group.appendChild(gh);
-    for (const d of devs.sort((a, b) => (a.name || "").localeCompare(b.name || ""))) {
-      const row = document.createElement("button");
-      row.type = "button"; row.className = "saved-row";
-      const nm = document.createElement("span"); nm.className = "saved-name"; nm.textContent = d.name || d.key;
-      const links = ((d.findings && d.findings.current) || []).filter((e) => /^https?:\/\//.test(e.value)).length;
-      const meta = document.createElement("span"); meta.className = "saved-meta";
-      meta.textContent = links ? links + (links === 1 ? " link" : " links") : "";
-      row.append(nm, meta);
-      row.addEventListener("click", () => openSavedDrawer(d));
-      group.appendChild(row);
-    }
-    host.appendChild(group);
-  }
+  host.appendChild(renderNode(savedPanel(list), adapter, { data: {} }));
 }
 setInterval(renderSaved, 20000);
 renderSaved();

@@ -93,12 +93,13 @@ function rowEl(r) {
       ? cellBattery({ word: r.stateWord === r.link ? "" : r.stateWord, state: r.state })
       : batteryCell);
   if (r.collapsible) { row.classList.add("clickable"); row.addEventListener("click", () => hooks.toggleGroup(r.group)); }
-  else if (r.raw && (r.raw.device || r.raw.mac || r.raw.net || r.raw.disk)) { row.classList.add("clickable"); row.addEventListener("click", () => hooks.openDrawer(r)); }
+  else if (r.raw && (r.raw.device || r.raw.mac || r.raw.net || r.raw.disk || r.raw.saved)) { row.classList.add("clickable"); row.addEventListener("click", () => hooks.openDrawer(r)); }
   return row;
 }
 const header = () => { const h = el("div", "prow head"); ["Device", "Link", "Power", "Battery"].forEach((t) => h.append(el("div", "cell", t))); return h; };
 const adapter = {
-  ptable: (p, kids) => { const t = el("div", "ptable"); t.append(header(), ...kids); return t; },
+  ptable: (p, kids) => { const t = el("div", "ptable"); if (!p.plain) t.append(header()); t.append(...kids); return t; },
+  pkind: (p) => el("div", "saved-kind", p.label),
   prow: (p) => rowEl(p),
   ppanel: (p, kids) => {
     const w = el("div", "panel");

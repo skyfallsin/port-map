@@ -5,7 +5,7 @@
 // data.json is one live snapshot (ports, devices, bluetooth, network), so the capture
 // shows the one table the window draws: the Mac's own subtree carries its interfaces.
 import { readFile, writeFile } from "node:fs/promises";
-import { tableFor, netDetailBlocks } from "../../ui/model.js";
+import { tableFor, netDetailBlocks, savedPanel } from "../../ui/model.js";
 
 const which = process.argv[2] || "screen";
 const readData = async () => JSON.parse(await readFile(new URL("./data.json", import.meta.url), "utf8"));
@@ -27,6 +27,7 @@ if (which === "drawer") {
   console.log("wrote capture-drawer.json for", hit.i.name);
 } else {
   const snap = await readData();
-  await writeFile(new URL("./capture.json", import.meta.url), JSON.stringify(page(snap), null, 2));
-  console.log("wrote capture.json");
+  const saved = savedPanel(snap.saved || []);
+  await writeFile(new URL("./capture.json", import.meta.url), JSON.stringify(page(snap, saved ? [saved] : []), null, 2));
+  console.log("wrote capture.json" + (saved ? " with both panels (ports + saved devices)" : ""));
 }
