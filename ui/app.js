@@ -165,17 +165,17 @@ function kindLabel(k) { return KIND_LABELS[k] || (k ? k[0].toUpperCase() + k.sli
 function openSavedDrawer(d) {
   const body = document.querySelector("#drawer .drawer-body");
   body.replaceChildren();
-  const title = document.createElement("div");
-  title.className = "saved-drawer-title";
-  title.textContent = d.name || d.key;
-  if (d.vendor) {
-    const vn = document.createElement("div");
-    vn.className = "saved-drawer-vendor"; vn.textContent = d.vendor;
-    body.append(title, vn);
-  } else {
-    body.appendChild(title);
-  }
-  mountFindings(body, partsFromKey(d.key), d.findings);
+  // Build the same detail block a connected device gets, so the header and sections look
+  // identical. A saved device may be unplugged, so it is shown as last-seen: no live link
+  // speed, just the identity we remembered plus whatever findings were written about it.
+  const parts = partsFromKey(d.key);
+  const dev = {
+    name: d.name, vendor: d.vendor || "", kind: d.kind, link: "", state: "none",
+    guessed: true, last_known_on_port: null,
+    detail: { usb_id: parts.usb_id, serial: parts.serial },
+  };
+  body.appendChild(renderNode(deviceDetailBlocks(dev, "", null), adapter, { data: {} }));
+  mountFindings(body, parts, { findings: d.findings });
   document.getElementById("drawer").hidden = false;
   document.getElementById("scrim").hidden = false;
 }
@@ -186,11 +186,12 @@ async function renderSaved() {
   let list = [];
   try { list = await window.__TAURI__.core.invoke("saved_devices"); } catch { return; }
   host.replaceChildren();
-  if (!list.length) return;
-
-  const head = document.createElement("h2");
-  head.className = "saved-head"; head.textContent = "Saved devices";
-  host.appendChild(head);
+  if (!list.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted fine"; empty.textContent = "No devices have findings recorded yet.";
+    host.appendChild(empty);
+    return;
+  }
 
   const byKind = new Map();
   for (const d of list) {
@@ -220,6 +221,22 @@ async function renderSaved() {
 }
 setInterval(renderSaved, 20000);
 renderSaved();
+
+// Two top tabs: the live port map, and the saved-devices list. Only one shows at a time;
+// the saved list is never on by default. Switching refreshes the saved list so it picks
+// up anything an agent wrote while the ports tab was open.
+function selectTab(name) {
+  const ports = name !== "saved";
+  document.getElementById("app").hidden = !ports;
+  document.getElementById("saved").hidden = ports;
+  for (const t of document.querySelectorAll(".tab")) {
+    t.setAttribute("aria-selected", t.dataset.tab === name ? "true" : "false");
+  }
+  if (!ports) renderSaved();
+}
+for (const t of document.querySelectorAll(".tab")) {
+  t.addEventListener("click", () => selectTab(t.dataset.tab));
+}
 
 const collapsed = new Set(["unused", "netother"]);
 if (new URLSearchParams(location.search).has("expand")) collapsed.clear();

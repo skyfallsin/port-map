@@ -33,7 +33,11 @@ main { flex: 1; }
 .banner.error { border-left-color: var(--draining); -webkit-user-select: text; user-select: text; }
 
 /* top-right: one button that copies the agent prompt */
-.topbar { display: flex; justify-content: flex-end; padding-bottom: 6px; }
+.topbar { display: flex; justify-content: space-between; align-items: center; padding-bottom: 6px; }
+.tabs { display: flex; gap: 2px; }
+.tab { border: none; background: none; font: inherit; color: var(--muted); padding: 5px 12px; border-radius: 7px; cursor: pointer; }
+.tab:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.tab[aria-selected="true"] { color: var(--ink); background: var(--panel); font-weight: 600; }
 .agent { display: flex; align-items: center; gap: 10px; position: relative; }
 .agent-btn {
   display: inline-flex; align-items: center; gap: 8px;
@@ -201,6 +205,7 @@ footer { display: grid; gap: 10px; }
 .findings-head { font-size: var(--font-size-small); color: var(--muted); font-weight: 600; margin-bottom: var(--space-3); }
 .findings-empty { font-size: var(--font-size-small); color: var(--muted); margin-bottom: var(--space-3); }
 .finding { display: grid; grid-template-columns: 9rem 1fr auto; gap: var(--space-3); align-items: baseline; padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); }
+.finding:last-of-type { border-bottom: none; }
 .finding-field { color: var(--muted); font-size: var(--font-size-small); }
 .finding-value { color: var(--ink); }
 .finding-src { color: var(--muted); font-size: var(--font-size-small); white-space: nowrap; }
@@ -222,8 +227,7 @@ footer { display: grid; gap: 10px; }
 .saved-group { margin-bottom: var(--space-5); }
 .saved-kind { font-size: var(--font-size-small); color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; padding: 0 0 var(--space-2); }
 .saved-row { display: flex; align-items: baseline; gap: var(--space-3); width: 100%; text-align: left; border: none; background: none; color: var(--ink); font: inherit; padding: 8px 2px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); cursor: pointer; }
+.saved-row:last-child { border-bottom: none; }
 .saved-row:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .saved-name { flex: 1 1 auto; }
 .saved-meta { color: var(--muted); font-size: var(--font-size-small); white-space: nowrap; }
-.saved-drawer-title { font-size: var(--font-size-heading); font-weight: 600; }
-.saved-drawer-vendor { color: var(--muted); font-size: var(--font-size-small); margin-top: 2px; }

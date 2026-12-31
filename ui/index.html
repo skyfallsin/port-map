@@ -10,6 +10,10 @@
 </head>
 <body>
   <header class="topbar">
+    <nav class="tabs" role="tablist" aria-label="View">
+      <button type="button" class="tab" id="tab-ports" role="tab" aria-selected="true" data-tab="ports">Ports</button>
+      <button type="button" class="tab" id="tab-saved" role="tab" aria-selected="false" data-tab="saved">Saved devices</button>
+    </nav>
     <div class="agent" id="agent">
       <span class="agent-hint" id="agent-hint" role="status" hidden></span>
       <div class="agent-menu-wrap">
@@ -31,7 +35,7 @@
 
   <main>
     <div id="app" aria-label="Power, devices and network interfaces, starting from the Mac"></div>
-    <section id="saved" aria-label="Saved devices, grouped by type"></section>
+    <section id="saved" aria-label="Saved devices, grouped by type" hidden></section>
   </main>
 
   <div id="scrim" hidden></div>
