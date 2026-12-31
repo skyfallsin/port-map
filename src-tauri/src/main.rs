@@ -50,6 +50,36 @@ async fn disks() -> Result<serde_json::Value, String> {
     .map_err(|e| e.to_string())
 }
 
+/// Every device that has findings recorded, joined with its remembered name, vendor and
+/// kind so the UI can list them grouped by type even when nothing is plugged in. A key
+/// with no remembered identity still appears, named from its own findings where it can.
+#[tauri::command]
+fn saved_devices() -> serde_json::Value {
+    let store = port_map::findings::Findings::load(&port_map::findings::path());
+    let mem = scan::Memory::load(&scan::memory_path());
+    let mut out: Vec<serde_json::Value> = Vec::new();
+    for (key, df) in &store.by_key {
+        let known = mem.devices.get(key);
+        let cur = df.current();
+        // Name: the remembered name, else a corrected `name` finding, else `maker`, else the key.
+        let name = known
+            .map(|k| k.name.clone())
+            .or_else(|| cur.get("name").map(|e| e.value.clone()))
+            .or_else(|| cur.get("maker").map(|e| e.value.clone()))
+            .unwrap_or_else(|| key.clone());
+        let vendor = known.map(|k| k.vendor.clone()).unwrap_or_default();
+        let kind = known.map(|k| k.kind.clone()).unwrap_or_else(|| "other".into());
+        out.push(serde_json::json!({
+            "key": key,
+            "name": name,
+            "vendor": vendor,
+            "kind": kind,
+            "findings": port_map::findings::view(Some(df)),
+        }));
+    }
+    serde_json::Value::Array(out)
+}
+
 /// A device's findings for the drawer, keyed the same way the MCP tools key them.
 #[tauri::command]
 fn device_findings(usb_id: Option<String>, serial: Option<String>, ecid: Option<String>) -> serde_json::Value {
@@ -238,6 +268,7 @@ fn main() {
             network,
             disks,
             device_findings,
+            saved_devices,
             record_device_finding,
             clear_device_findings,
             open_url,

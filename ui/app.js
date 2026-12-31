@@ -25,7 +25,7 @@ function openDrawer(r) {
   if (!block) return;
   const body = document.querySelector("#drawer .drawer-body");
   body.replaceChildren(renderNode(block, adapter, { data: {} }));
-  if (raw.device) mountFindings(body, raw.device);
+  if (raw.device) mountFindings(body, idParts(raw.device));
   document.getElementById("drawer").hidden = false;
   document.getElementById("scrim").hidden = false;
 }
@@ -41,9 +41,23 @@ function idParts(device) {
 }
 function hasIdentity(p) { return !!(p.usb_id || p.ecid); }
 
-async function mountFindings(body, device) {
+// A stored device key ("usb:05ac:1114:SERIAL" or "ecid:...") back into the identity
+// parts the findings commands take, so a saved device can be read, added to or cleared.
+function partsFromKey(key) {
+  if (typeof key === "string" && key.startsWith("usb:")) {
+    const seg = key.slice(4).split(":");
+    const usb_id = (seg[0] || "") + ":" + (seg[1] || "");
+    const serial = seg.slice(2).join(":");
+    return { usb_id, serial: serial || null, ecid: null };
+  }
+  if (typeof key === "string" && key.startsWith("ecid:")) {
+    return { usb_id: null, serial: null, ecid: key.slice(5) };
+  }
+  return { usb_id: null, serial: null, ecid: null };
+}
+
+async function mountFindings(body, parts, preloaded) {
   if (!window.__TAURI__) return;
-  const parts = idParts(device);
   const panel = document.createElement("div");
   panel.className = "findings";
   body.appendChild(panel);
@@ -105,6 +119,7 @@ async function mountFindings(body, device) {
         field: field.value.trim() || "note", value: value.value.trim(), source: "you",
       });
       render(out);
+      renderSaved();
     };
     add.addEventListener("click", save);
     value.addEventListener("keydown", (ev) => { if (ev.key === "Enter") save(); });
@@ -117,11 +132,13 @@ async function mountFindings(body, device) {
       clear.addEventListener("click", async () => {
         const out = await invoke("clear_device_findings", { usbId: parts.usb_id, serial: parts.serial, ecid: parts.ecid });
         render(out);
+        renderSaved();
       });
       panel.appendChild(clear);
     }
   };
 
+  if (preloaded) { render(preloaded); return; }
   if (!hasIdentity(parts)) { render(null); return; }
   try {
     render(await invoke("device_findings", { usbId: parts.usb_id, serial: parts.serial, ecid: parts.ecid }));
@@ -134,6 +151,75 @@ function closeDrawer() {
 
 hooks.openDrawer = openDrawer;
 hooks.closeDrawer = closeDrawer;
+
+// ----- Saved devices: everything with findings, grouped by type, plugged in or not -----
+const KIND_LABELS = {
+  display: "Displays", audio: "Audio", midi: "MIDI", interface: "Audio interfaces",
+  headphones: "Headphones", airpods: "AirPods", network: "Network", storage: "Storage",
+  hub: "Hubs & docks", dock: "Hubs & docks", keyboard: "Keyboards", mouse: "Mice",
+  camera: "Cameras", phone: "Phones", headset: "Headsets", charger: "Chargers",
+  card: "Card readers", cardreader: "Card readers", device: "Devices", other: "Other",
+};
+function kindLabel(k) { return KIND_LABELS[k] || (k ? k[0].toUpperCase() + k.slice(1) : "Other"); }
+
+function openSavedDrawer(d) {
+  const body = document.querySelector("#drawer .drawer-body");
+  body.replaceChildren();
+  const title = document.createElement("div");
+  title.className = "saved-drawer-title";
+  title.textContent = d.name || d.key;
+  if (d.vendor) {
+    const vn = document.createElement("div");
+    vn.className = "saved-drawer-vendor"; vn.textContent = d.vendor;
+    body.append(title, vn);
+  } else {
+    body.appendChild(title);
+  }
+  mountFindings(body, partsFromKey(d.key), d.findings);
+  document.getElementById("drawer").hidden = false;
+  document.getElementById("scrim").hidden = false;
+}
+
+async function renderSaved() {
+  const host = document.getElementById("saved");
+  if (!host || !window.__TAURI__) return;
+  let list = [];
+  try { list = await window.__TAURI__.core.invoke("saved_devices"); } catch { return; }
+  host.replaceChildren();
+  if (!list.length) return;
+
+  const head = document.createElement("h2");
+  head.className = "saved-head"; head.textContent = "Saved devices";
+  host.appendChild(head);
+
+  const byKind = new Map();
+  for (const d of list) {
+    const k = d.kind || "other";
+    if (!byKind.has(k)) byKind.set(k, []);
+    byKind.get(k).push(d);
+  }
+  for (const [kind, devs] of [...byKind].sort((a, b) => kindLabel(a[0]).localeCompare(kindLabel(b[0])))) {
+    const group = document.createElement("div");
+    group.className = "saved-group";
+    const gh = document.createElement("div");
+    gh.className = "saved-kind"; gh.textContent = kindLabel(kind);
+    group.appendChild(gh);
+    for (const d of devs.sort((a, b) => (a.name || "").localeCompare(b.name || ""))) {
+      const row = document.createElement("button");
+      row.type = "button"; row.className = "saved-row";
+      const nm = document.createElement("span"); nm.className = "saved-name"; nm.textContent = d.name || d.key;
+      const links = ((d.findings && d.findings.current) || []).filter((e) => /^https?:\/\//.test(e.value)).length;
+      const meta = document.createElement("span"); meta.className = "saved-meta";
+      meta.textContent = links ? links + (links === 1 ? " link" : " links") : "";
+      row.append(nm, meta);
+      row.addEventListener("click", () => openSavedDrawer(d));
+      group.appendChild(row);
+    }
+    host.appendChild(group);
+  }
+}
+setInterval(renderSaved, 20000);
+renderSaved();
 
 const collapsed = new Set(["unused", "netother"]);
 if (new URLSearchParams(location.search).has("expand")) collapsed.clear();

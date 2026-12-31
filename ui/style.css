@@ -215,3 +215,15 @@ footer { display: grid; gap: 10px; }
 .finding-clear:hover { color: var(--draining); }
 .finding-value.link { color: var(--charging); text-decoration: none; cursor: pointer; overflow-wrap: anywhere; }
 .finding-value.link:hover { text-decoration: underline; }
+
+/* Saved devices: every annotated device, grouped by type, shown plugged in or not. */
+#saved { margin-top: var(--space-8); }
+.saved-head { font-size: var(--font-size-heading); font-weight: 600; margin: 0 0 var(--space-3); }
+.saved-group { margin-bottom: var(--space-5); }
+.saved-kind { font-size: var(--font-size-small); color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; padding: 0 0 var(--space-2); }
+.saved-row { display: flex; align-items: baseline; gap: var(--space-3); width: 100%; text-align: left; border: none; background: none; color: var(--ink); font: inherit; padding: 8px 2px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); cursor: pointer; }
+.saved-row:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.saved-name { flex: 1 1 auto; }
+.saved-meta { color: var(--muted); font-size: var(--font-size-small); white-space: nowrap; }
+.saved-drawer-title { font-size: var(--font-size-heading); font-weight: 600; }
+.saved-drawer-vendor { color: var(--muted); font-size: var(--font-size-small); margin-top: 2px; }
