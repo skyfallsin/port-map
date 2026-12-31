@@ -1017,6 +1017,17 @@ Do these three things:
 3. Call portmap_snapshot once to confirm it works. That first call also switches Port Map's
    agent connection on, so the app shows "AI agent connected" from then on.
 
+4. Now enrich the map. Call portmap_devices to get every device with its stable key. For
+   each one, find out everything you can about that exact piece of hardware - what it is,
+   who makes it, the year it was released, its specs (speeds, capacity, ports, power), and
+   what it is typically used for - from what you already know and from the web if you have
+   a way to search. Write each fact back with portmap_record_finding, keyed by the
+   device's key, one fact per field (for example field "release_year" value "2022", field
+   "specs" value "...", field "purpose" value "..."), and set source to your own model
+   name. Record only what you are confident is true for that specific model; if you are
+   unsure, say so in the value rather than guessing. The hardware read never changes - you
+   are adding the colour it cannot report.
+
 It offers these tools. All read-only except the last one, which writes:
 
 - portmap_snapshot         - the whole map: the Mac's battery, every port and its devices, plus Bluetooth

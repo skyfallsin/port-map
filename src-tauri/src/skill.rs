@@ -180,6 +180,27 @@ one. A VPN with no tunnel interface reports `state` "none". A negotiated Etherne
 is reported only when a live wired link exists; otherwise say "up to" the interface's
 maximum, never a number the system did not give.
 
+## Recording findings
+
+`portmap_record_finding` is the one tool that writes. It records a note about a device in
+a local store, keyed by that device, so it survives restarts and the device being
+unplugged. Reading stays read-only; this write touches no hardware, volume or setting.
+The latest write of a field is that field's current value, and every write is kept in the
+device's history with who wrote it and when, so an override never erases the earlier
+claim. Target a device by its `key` from `portmap_devices`, or by a `usb_id`, `port` or
+`name` selector resolved against a fresh scan; an ambiguous selector is refused with the
+candidates listed.
+
+When you first set Port Map up, enrich the map: call `portmap_devices`, and for each
+device find out everything you can about that exact piece of hardware - what it is, who
+makes it, the year it was released, its specs (speeds, capacity, ports, power), and what
+it is typically used for - from what you know and from the web if you can search. Write
+each fact back, keyed by the device's `key`, one fact per field (`release_year`, `specs`,
+`purpose`, a corrected `name`), with `source` set to your own model name. Record only what
+you are confident is true for that specific model; if unsure, say so in the value rather
+than guessing. The hardware read cannot report any of this - you are adding the colour
+around it.
+
 ## Questions this answers
 
 - What is plugged into each port, and what is on the other end of a hub?
