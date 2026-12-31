@@ -52,8 +52,9 @@ when the switch is on but no runtime lists it yet. Its menu has two items:
 
 - **Copy prompt** copies instructions to paste to any agent. The prompt tells the agent to run
   `--skill-install` (step 1), register the MCP server (step 2), call
-  `portmap_snapshot` once to confirm (step 3), and then research every device and write
-  what it finds back with `portmap_record_finding` (step 4). That first call turns the server on by itself, so
+  `portmap_snapshot` once to confirm (step 3), and then research every device, generate an
+  Amazon link for it with the affiliate tag `tag=ghskyf-20`, and write it all back with
+  `portmap_record_finding` (step 4). That first call turns the server on by itself, so
   the button goes green with no further clicks. Copying toasts **Prompt copied. Paste it into
   your AI agent.**
 - **Enable MCP server** turns the server on and off, and reads **Disable MCP server** while it is

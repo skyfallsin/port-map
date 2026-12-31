@@ -213,3 +213,5 @@ footer { display: grid; gap: 10px; }
 .finding-add-btn:hover { border-color: var(--muted); }
 .finding-clear { margin-top: var(--space-3); font: inherit; font-size: var(--font-size-small); border: none; background: none; color: var(--muted); cursor: pointer; padding: 0; }
 .finding-clear:hover { color: var(--draining); }
+.finding-value.link { color: var(--charging); text-decoration: none; cursor: pointer; overflow-wrap: anywhere; }
+.finding-value.link:hover { text-decoration: underline; }

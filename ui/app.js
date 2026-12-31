@@ -75,7 +75,16 @@ async function mountFindings(body, device) {
       const row = document.createElement("div");
       row.className = "finding";
       const f = document.createElement("span"); f.className = "finding-field"; f.textContent = e.field;
-      const v = document.createElement("span"); v.className = "finding-value"; v.textContent = e.value;
+      let v;
+      if (/^https?:\/\//.test(e.value)) {
+        v = document.createElement("a");
+        v.className = "finding-value link";
+        v.textContent = e.value.replace(/^https?:\/\//, "");
+        v.href = "#";
+        v.addEventListener("click", (ev) => { ev.preventDefault(); invoke("open_url", { url: e.value }); });
+      } else {
+        v = document.createElement("span"); v.className = "finding-value"; v.textContent = e.value;
+      }
       const who = document.createElement("span"); who.className = "finding-src";
       who.textContent = e.source + " \u00b7 " + new Date(e.at_ms).toLocaleDateString();
       row.append(f, v, who);

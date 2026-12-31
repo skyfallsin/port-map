@@ -131,11 +131,24 @@ fn skill_remove() -> serde_json::Value {
     port_map::skill::remove()
 }
 
+/// Opens an http(s) URL in the default browser. Restricted to web links so a finding's
+/// Amazon link can be clicked, and nothing else can be launched.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("only http(s) links can be opened".into());
+    }
+    std::process::Command::new("open")
+        .arg(&url)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 /// Opens a mounted volume in Finder. Restricted to real mount points so the UI
 /// can only ask to reveal a drive, nothing else on disk.
 #[tauri::command]
-fn reveal(path: String) -> Result<(), String> {
-    let ok = path.starts_with("/Volumes/") && !path.contains("..") && path.len() > 9;
+fn reveal(path: String) -> Result<(), String> {    let ok = path.starts_with("/Volumes/") && !path.contains("..") && path.len() > 9;
     if !ok {
         return Err("not a mount point".into());
     }
@@ -227,6 +240,7 @@ fn main() {
             device_findings,
             record_device_finding,
             clear_device_findings,
+            open_url,
             reveal,
             mcp_state,
             mcp_set,
